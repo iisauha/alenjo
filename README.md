@@ -69,7 +69,7 @@ One file, split by `// ====` section headers, in this order:
 | Settings → Accounts, Appearance, Notifications | Account order and totals, Light / Dark / Adaptive, Web Push setup and switches. |
 | Plaid Link, Load accounts, Bank connection health | Connecting and reconnecting banks, loading accounts, banks that need you to sign in again. |
 | Logo.dev, Balance helpers, Render accounts | Logos, which balance to show, and the Home cards. |
-| Home insights, Investment holdings | 30-day trend, this month's spending, budgets, holdings and loans. |
+| Home totals, Investment holdings | Assets and Liabilities beside Available, budgets, holdings and loans. |
 | Transactions | Activity: month view, chart, category pills, list, search, export. |
 | Add manual transaction, Transaction action sheet | Adding one by hand, and the popup where you edit a single transaction. |
 | Utils | Dates, money formatting and small helpers. |
