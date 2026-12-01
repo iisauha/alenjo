@@ -1105,7 +1105,7 @@ var resumeRefreshInFlight = false;
 // Pinch a chart to change its range: fingers apart = shorter range (zoom in), together = longer.
 // It steps through the range buttons under the chart, one step each time the pinch grows enough.
 (function pinchCharts() {
-  [['#act-bars', '#act-range']].forEach(function(pair) {
+  [['#home-chart', '#home-ranges'], ['#act-bars', '#act-range']].forEach(function(pair) {
     var area = $(pair[0]), group = $(pair[1]);
     if (!area || !group) return;
     var d0 = 0;
@@ -2647,7 +2647,7 @@ function setHideMoney(v) {
   hideMoney = !!v;
   try { localStorage.setItem('alenjo_hide_money', hideMoney ? '1' : '0'); } catch (e) {}
   syncMoneyEye();
-  if (cachedAccounts) renderAccounts(cachedAccounts);
+  if (cachedAccounts) { renderAccounts(cachedAccounts); renderHomeInsights(); }
   if (txData && txData.length) renderTransactionMonth();
   if (actionTx && actionSheet && actionSheet.classList.contains('visible')) renderTxSheet(actionTx);
   if (navigator.vibrate) navigator.vibrate(10);
@@ -2687,7 +2687,7 @@ document.querySelectorAll('.hero-stat').forEach(function(btn) {
     localStorage.setItem('alenjo_show_available', showAvailable ? 'true' : 'false');
     var pref = $('#pref-after-pending');
     if (pref) pref.checked = !showAvailable;
-    if (cachedAccounts) renderAccounts(cachedAccounts);
+    if (cachedAccounts) { renderAccounts(cachedAccounts); renderHomeInsights(); }
     showToast(showAvailable ? 'Posted balances only' : 'Including pending charges');
   });
 });
@@ -2942,7 +2942,7 @@ if (prefAfterPending) {
   prefAfterPending.addEventListener('change', function() {
     showAvailable = !this.checked;
     localStorage.setItem('alenjo_show_available', showAvailable ? 'true' : 'false');
-    if (cachedAccounts) renderAccounts(cachedAccounts);
+    if (cachedAccounts) { renderAccounts(cachedAccounts); renderHomeInsights(); }
   });
 }
 
@@ -4111,6 +4111,7 @@ function renderAccounts(accounts) {
     var heroCredit = credits.filter(inTotals).reduce(function(s, a) { return s + getDisplayBalance(a, 'credit').amount; }, 0);
     var bankSum = heroBank, creditSum = heroCredit;
     var availableCash = bankSum - creditSum;
+    lastAvailableCash = availableCash;
     netCashEl.hidden = false;
 
     var availEl = $('#available-value');
@@ -4125,14 +4126,145 @@ function renderAccounts(accounts) {
 
   renderAccountsSettings();
   renderAccountOrderList();
-  renderBalanceSplit();
+  renderHomeInsights();
   if (hideMoney) requestAnimationFrame(alignMoneyEye);
 }
 
 // ============================================
-// HOME TOTALS (Assets and Liabilities beside Available)
+// HOME CHART (Available over time, under the totals)
 // ============================================
+var lastAvailableCash = null;
+// Available, Assets and Liabilities rebuilt day by day by walking back through
+// transactions from today's balances. Drag across the line and the totals
+// above show that day. Ranges: 7, 30, 90, 365 days, "ytd" or "all".
+var HOME_RANGES = ['7', '30', '90', 'ytd', '365', 'all'];
+var homeRange = (function() {
+  var r = localStorage.getItem('alenjo_home_range') || '7';
+  return HOME_RANGES.indexOf(r) >= 0 ? r : '7';
+})();
+var homeSeries = null, homeSpanClamped = false;
 function heroMoney(v) { return (v < 0 && !hideMoney ? '-' : '') + formatMoney(Math.abs(v)); }
+function homeRangeDays(today) {
+  if (homeRange === 'all') return Infinity;
+  if (homeRange === 'ytd') return Math.max(1, Math.round((today - new Date(today.getFullYear(), 0, 1)) / 86400000));
+  return parseInt(homeRange, 10);
+}
+function renderHomeInsights() {
+  var label = $('#home-trend-label'), chart = $('#home-chart'), ranges = $('#home-ranges');
+  if (!label || !chart) return;
+  renderBalanceSplit();
+  if (!txData || !txData.length || lastAvailableCash === null || !cachedAccounts) {
+    label.hidden = true; chart.hidden = true; ranges.hidden = true; homeSeries = null;
+    return;
+  }
+  var kind = {}, assets = 0, liabs = 0;
+  cachedAccounts.forEach(function(a) {
+    if (a.is_hidden || a.exclude_from_totals || a.closed_at) return;
+    if (a.type === 'credit') { liabs += Math.max(0, getDisplayBalance(a, 'credit').amount); if (a.plaid_account_id) kind[a.plaid_account_id] = 'credit'; }
+    else if (a.type === 'loan') liabs += Math.abs(getDisplayBalance(a, 'loan').amount);
+    else if (a.type === 'investment') assets += getInvestmentValue(a);
+    else if (a.type === 'depository') { assets += Math.max(0, getDisplayBalance(a, 'bank').amount); if (a.plaid_account_id) kind[a.plaid_account_id] = a.subtype === 'savings' ? 'savings' : 'bank'; }
+  });
+  var dayKey = function(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  // With "after pending" on, today's balances already include pending charges and
+  // payments, so walk back through them too. Otherwise a pending card payment shows
+  // as money leaving checking without reaching the card: a drop that never happened.
+  var usePending = !showAvailable;
+  var byDay = {}, earliest = null;
+  txData.forEach(function(tx) {
+    var k = kind[tx.plaid_account_id];
+    if (!k || (tx.pending && !usePending)) return;
+    var o = byDay[tx.date] || (byDay[tx.date] = { bank: 0, savings: 0, credit: 0 });
+    o[k] += parseFloat(tx.amount || 0);
+    if (!earliest || tx.date < earliest) earliest = tx.date;
+  });
+  var today = new Date(); today.setHours(0, 0, 0, 0);
+  // Never draw further back than the transactions we have
+  var want = homeRangeDays(today), span = want === Infinity ? 365 : want;
+  if (earliest) {
+    var p = earliest.split('-'), first = new Date(+p[0], +p[1] - 1, +p[2]);
+    span = Math.max(1, Math.min(want, Math.round((today - first) / 86400000) + 1));
+  }
+  homeSpanClamped = span < want && want !== Infinity;
+  var pts = [], av = lastAvailableCash, as = assets, li = liabs;
+  for (var i = 0; i <= span; i++) {
+    var d = new Date(today); d.setDate(d.getDate() - i);
+    pts.unshift({ date: d, available: av, assets: as, liabs: li });
+    var o = byDay[dayKey(d)];
+    if (!o) continue;
+    // Before a charge, cash was higher / the card owed less (Plaid: charges are positive)
+    av += o.bank + o.credit;
+    as += o.bank + o.savings;
+    li -= o.credit;
+  }
+  homeSeries = pts;
+  var vals = pts.map(function(x) { return x.available; });
+  var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals), range = (max - min) || 1;
+  var n = pts.length - 1 || 1;
+  // viewBox 300 x 120, with room above and below for the glowing end dot
+  pts.forEach(function(x, idx) { x.x = idx / n * 300; x.y = 108 - ((x.available - min) / range) * 96; });
+  // Stepped line: each day holds flat, then jumps to the next day's balance
+  var line = 'M' + pts[0].x.toFixed(1) + ',' + pts[0].y.toFixed(1);
+  for (var j = 1; j < pts.length; j++) line += ' H' + pts[j].x.toFixed(1) + ' V' + pts[j].y.toFixed(1);
+  $('#home-trend-path').setAttribute('d', line);
+  ranges.querySelectorAll('button').forEach(function(b) { b.classList.toggle('on', b.dataset.range === homeRange); });
+  chart.hidden = false; ranges.hidden = false; label.hidden = false;
+  showHomePoint(null);
+}
+function shortDate(d) {
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined });
+}
+function homePeriodLabel(sinceDate) {
+  if (homeRange === 'all' || homeSpanClamped) return 'since ' + shortDate(sinceDate);
+  return { '7': 'past week', '30': 'past month', '90': 'past 3 months', 'ytd': 'this year', '365': 'past year' }[homeRange];
+}
+// "▼ $126.89 past week" (dollars only: a percent of a balance below zero reads backwards)
+function homeChangeLabel(from, to, sinceDate) {
+  var change = to - from;
+  if (Math.abs(change) < 0.005) return 'No change ' + homePeriodLabel(sinceDate);
+  return (change < 0 ? '▼ ' : '▲ ') + formatMoney(Math.abs(change)) + ' ' + homePeriodLabel(sinceDate);
+}
+function showHomePoint(idx) {
+  var s = homeSeries; if (!s || !s.length) return;
+  var last = s.length - 1, i = idx === null ? last : idx, pt = s[i];
+  var availEl = $('#available-value');
+  availEl.textContent = heroMoney(pt.available);
+  availEl.className = 'hero-stat-value ' + (pt.available >= 0 ? 'balance-positive' : 'balance-negative');
+  $('#hero-assets').textContent = formatMoney(pt.assets);
+  $('#hero-liabs').textContent = formatMoney(pt.liabs);
+  if (hideMoney) requestAnimationFrame(alignMoneyEye);
+  var dot = $('#home-trend-dot'), glow = $('#home-trend-glow');
+  dot.style.left = glow.style.left = (pt.x / 3) + '%';
+  dot.style.top = glow.style.top = (pt.y / 120 * 100) + '%';
+  // The glow marks today; while dragging only the small dot moves
+  glow.hidden = i !== last;
+  $('#home-trend-label').textContent = idx === null
+    ? homeChangeLabel(s[0].available, pt.available, s[0].date)
+    : shortDate(pt.date) + (i === last ? ' · today' : '');
+}
+(function wireHomeChart() {
+  var chart = $('#home-chart'), ranges = $('#home-ranges');
+  if (!chart) return;
+  var scrubbing = false;
+  var pick = function(e) {
+    if (!homeSeries) return;
+    var r = chart.getBoundingClientRect();
+    var f = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    showHomePoint(Math.round(f * (homeSeries.length - 1)));
+  };
+  chart.addEventListener('pointerdown', function(e) { scrubbing = true; pick(e); });
+  chart.addEventListener('pointermove', function(e) { if (scrubbing || e.pointerType === 'mouse') pick(e); });
+  var end = function() { scrubbing = false; showHomePoint(null); };
+  chart.addEventListener('pointerup', end);
+  chart.addEventListener('pointercancel', end);
+  chart.addEventListener('pointerleave', end);
+  ranges.addEventListener('click', function(e) {
+    var b = e.target.closest('button[data-range]'); if (!b) return;
+    homeRange = b.dataset.range;
+    try { localStorage.setItem('alenjo_home_range', homeRange); } catch (err) {}
+    renderHomeInsights();
+  });
+})();
 
 // Assets and Liabilities beside the big Available number
 function renderBalanceSplit() {
@@ -5619,6 +5751,7 @@ async function loadTransactions() {
   selectIfPresent(cardFilter, prevCardSel);
 
   renderTransactionMonth();
+  renderHomeInsights();
   if (restoredView && restoredView.scroll) {
     var txTab = document.getElementById('tab-transactions');
     if (txTab) requestAnimationFrame(function() { txTab.scrollTop = restoredView.scroll; });

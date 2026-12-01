@@ -1854,7 +1854,25 @@ body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; colo
 .signin-footer p { margin: 0; font-size: 0.75rem; color: var(--text-muted); }
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; min-height: 0 !important; }
 
-/* Home: trend line and monthly spending (from the mockup) */
+/* Home: "Available" label in Alenjo green */
+#hero-available .hero-stat-label { color: var(--accent); }
+
+/* Home chart: Available over time under the totals. Stepped line that brightens
+   toward today, a glowing dot on today, drag to scrub, range pills under it. */
+.home-trend-label { margin: 4px 0 0; font-size: 0.875rem; color: var(--text-muted); text-align: left; font-variant-numeric: tabular-nums; min-height: 1.3em; }
+.home-trend-label[hidden] { display: none; }
+.home-chart { position: relative; height: 150px; margin-top: 12px; touch-action: pan-y; cursor: crosshair; -webkit-user-select: none; user-select: none; }
+.home-chart[hidden] { display: none; }
+.home-trend { display: block; width: 100%; height: 100%; overflow: visible; }
+.home-trend-stop-start { stop-color: var(--accent); stop-opacity: 0.3; }
+.home-trend-stop-mid { stop-color: var(--accent); stop-opacity: 0.9; }
+.home-trend-stop-end { stop-color: var(--text); stop-opacity: 1; }
+.home-trend-dot { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--text); pointer-events: none; }
+.home-trend-glow { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--accent) 50%, transparent), transparent 65%); pointer-events: none; animation: homeGlow 3s ease-in-out infinite; }
+.home-trend-glow[hidden] { display: none; }
+@keyframes homeGlow { 0%, 100% { opacity: 0.9; } 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .home-trend-glow { animation: none; } }
+.home-ranges.home-chart-ranges { justify-content: space-between; margin-top: 14px; }
 
 /* Settings: grouped lists, nothing hidden behind collapsible headers */
 .page-title { font-family: var(--serif); font-size: 2rem; font-weight: 500; margin: 8px 4px 16px; color: var(--text); }
