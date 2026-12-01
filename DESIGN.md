@@ -311,7 +311,24 @@ Each component lists its look, its states, and the rules that keep it consistent
 
 ### Home totals (`.hero-stats`)
 - Labels in muted text over Newsreader 41.6px numbers, left aligned, no card behind them.
-  Totals stay `--text` whether positive or negative; the sign carries the meaning.
+  The "Available" label is `--accent` green. Totals stay `--text` whether positive or
+  negative; the sign carries the meaning.
+
+### Home chart (`.home-chart`)
+- Sits right under the totals, which stay where they are. A small muted change line first
+  ("▼ $126.89 past week"): dollars only, never a percent, because a percent of a balance
+  below zero reads backwards.
+- A stepped line of Available, one step per day. Its stroke fades from `--accent` at 30% on
+  the left to `--text` at today, where a small `--text` dot sits in a soft `--accent` glow
+  that breathes slowly (it holds still with reduced motion). No gridlines, no fill, no axis. The line
+  stays green whether the balance went up or down: red is only for real problems.
+- Drag across it and the three totals above show that day, the change line shows the date,
+  and the dot follows; letting go goes back to today. Pinch to step through ranges.
+- Range pills under it, spread across the width: 1W 1M 3M YTD 1Y ALL, the chosen one on
+  `--bg-elevated` in `--accent`. A range longer than the transaction history draws what
+  there is and says "since" the first day.
+- With "after pending" on, pending transactions count, so a card payment that is still
+  pending never looks like money that disappeared.
 
 ## Accessibility
 
