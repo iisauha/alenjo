@@ -35,11 +35,12 @@ const money = (n) => '$' + Math.abs(n).toLocaleString('en-US', { minimumFraction
 const isDeposit = (t) => t.amount < 0;
 function line(t) { return (isDeposit(t) ? '+' : '') + money(t.amount); }
 
-// One notification per transaction for one or two; grouped for three or more.
+// One notification per transaction up to five; a bigger batch (or the overnight summary) is grouped.
+// Grouped bodies name up to six transactions so none is silently hidden.
 export function buildMessages(items, overnight) {
   if (!items.length) return [];
   const url = '/?tab=transactions';
-  if (items.length <= 2 && !overnight) {
+  if (items.length <= 5 && !overnight) {
     return items.map((t) => ({
       title: t.name,
       body: line(t) + ' · ' + t.account + (t.pending ? ' · Pending' : ''),
@@ -52,8 +53,8 @@ export function buildMessages(items, overnight) {
     : ins.length && !buys.length ? ins.length + ' new deposit' + (ins.length === 1 ? '' : 's') + ' · +' + money(ins.reduce((s, t) => s + t.amount, 0))
     : items.length + ' new transactions';
   if (overnight) title = 'Overnight · ' + title;
-  const shown = items.slice(0, 3).map((t) => t.name + ' ' + line(t)).join(', ');
-  return [{ title, body: shown + (items.length > 3 ? ' + ' + (items.length - 3) + ' more' : ''), tag: 'tx-group-' + Date.now(), url }];
+  const shown = items.slice(0, 6).map((t) => t.name + ' ' + line(t)).join(', ');
+  return [{ title, body: shown + (items.length > 6 ? ' + ' + (items.length - 6) + ' more' : ''), tag: 'tx-group-' + Date.now(), url }];
 }
 
 // SA-011: only ever POST to real browser push services
