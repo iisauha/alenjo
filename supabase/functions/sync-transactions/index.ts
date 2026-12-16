@@ -49,8 +49,6 @@ function buildTxRow(tx: any, userId: string, itemId: string) {
     enriched_location_lat: typeof tx.location?.lat === 'number' ? tx.location.lat : null,
     enriched_location_lon: typeof tx.location?.lon === 'number' ? tx.location.lon : null,
     enriched_location_store: tx.location?.store_number || null,
-    // Sent again by Plaid: no longer set aside as removed
-    removed_at: null,
   };
 }
 
@@ -332,20 +330,15 @@ Deno.serve(async (req: Request) => {
         for (const tx of removed) {
           const { data: row } = await adminClient.from('synced_transactions')
             .select('pending').eq('id', tx.transaction_id).eq('user_id', user.id).maybeSingle();
-          if (row && !row.pending) {
-            // A posted transaction your bank withdrew: never deleted silently. It's set aside
-            // (not counted) so you can keep it if it really happened, or delete it.
-            await adminClient.from('synced_transactions')
-              .update({ removed_at: new Date().toISOString() })
-              .eq('id', tx.transaction_id).eq('user_id', user.id);
-          } else {
-            // A pending charge going away is normal (it posted under a new id, or dropped).
-            // Its edits already moved to the posted copy above; clear anything left over.
-            await adminClient.from('transaction_actions').delete()
-              .eq('user_id', user.id).eq('transaction_id', tx.transaction_id);
-            await adminClient.from('synced_transactions').delete()
-              .eq('id', tx.transaction_id).eq('user_id', user.id);
-          }
+          // A posted transaction stays in Activity and keeps counting: Plaid's removals are often wrong.
+          // You can ignore it yourself if it really was a duplicate.
+          if (row && !row.pending) continue;
+          // A pending charge going away is normal (it posted under a new id, or dropped).
+          // Its edits already moved to the posted copy above; clear anything left over.
+          await adminClient.from('transaction_actions').delete()
+            .eq('user_id', user.id).eq('transaction_id', tx.transaction_id);
+          await adminClient.from('synced_transactions').delete()
+            .eq('id', tx.transaction_id).eq('user_id', user.id);
           totalRemoved++;
         }
       }

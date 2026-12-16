@@ -95,7 +95,7 @@ export async function sendBillReminders(admin, { dry = false, asOf = null, now =
     let payments = [];
     if (ids.length) {
       const { data } = await admin.from('synced_transactions').select('plaid_account_id, date, amount, category')
-        .eq('user_id', uid).in('plaid_account_id', ids).lt('amount', 0).is('removed_at', null).gte('date', addDays(today, -60));
+        .eq('user_id', uid).in('plaid_account_id', ids).lt('amount', 0).gte('date', addDays(today, -60));
       payments = data || [];
     }
     const due = [];

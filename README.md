@@ -85,7 +85,7 @@ and writes need a session that passed two-step sign-in. The main tables:
 | `plaid_items` | One row per connected bank: encrypted Plaid token, sync cursor, errors and notices. |
 | `plaid_link_sessions` | Plaid Link sessions in progress (connect or reconnect). |
 | `accounts` | Each account: name, number and balances (encrypted, as Plaid sent them), your nickname, order, totals choice, card design, sign-up bonus and "counts from". |
-| `synced_transactions` | Transactions from Plaid (kept when the bank removes one, marked `removed_at`). |
+| `synced_transactions` | Transactions from Plaid (a posted one is kept, and still counts, if Plaid later removes it; `removed_at` is no longer used). |
 | `transaction_actions` | Your edits to one transaction: category, name, logo, amount, date, split, reimbursed, ignored, note. |
 | `user_category_map` | Your renamed, deleted and added categories. |
 | `category_budgets` | Monthly budgets per category, money out and money in. |

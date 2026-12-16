@@ -2623,11 +2623,6 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .add-tx-dir button { flex: 1; min-height: 36px; border: none; border-radius: 8px; background: transparent; color: var(--text-muted); font: 500 0.875rem 'Inter', sans-serif; cursor: pointer; }
 .add-tx-dir button[aria-pressed="true"] { background: var(--accent-subtle); color: var(--accent); font-weight: 600; box-shadow: inset 0 0 0 1px var(--accent); }
 
-/* Transactions your bank removed: set aside for you to review */
-.txs-removed { margin: 4px 0 12px; padding: 12px 14px; border-radius: 12px; background: var(--bg-elevated); display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
-.txs-removed p { margin: 0; font-size: 0.8125rem; line-height: 1.45; color: var(--text-muted); }
-.txs-removed b { color: var(--text); font-weight: 600; }
-
 /* Two-step sign-in */
 #mfa-code { text-align: center; letter-spacing: 0.3em; font-variant-numeric: tabular-nums; }
 #btn-mfa-toggle { white-space: nowrap; }
@@ -2684,7 +2679,7 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .delete-title, .manage-card h3 { font-size: 1.625rem; letter-spacing: -0.01em; }
 
 /* Grouped lists (Settings, sheets, account popup, transaction sheet, budgets) */
-.set-group, .manage-group, .txs-group, .bt-group, .set-profile-card, .txs-removed { background: var(--group-bg); border: none; border-radius: 16px; }
+.set-group, .manage-group, .txs-group, .bt-group, .set-profile-card { background: var(--group-bg); border: none; border-radius: 16px; }
 .set-row, .set-nav, .txs-row, .manage-row { border-top: none !important; position: relative; }
 .set-group > * + .set-row::before, .set-group > * + .set-nav::before, .set-group > * + .set-disclosure::before,
 .manage-group > * + .manage-row::before, .txs-group > * + .txs-row::before {

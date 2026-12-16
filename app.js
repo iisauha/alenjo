@@ -172,7 +172,7 @@ function buildDemo() {
       merchant_name: o.name, pending: false, type: o.amount < 0 ? 'income' : 'expense', enriched_logo_url: null,
       enriched_website: o.site || null, enriched_category_detailed: o.detailed, enriched_payment_channel: o.channel || 'in store',
       enriched_location_city: null, enriched_location_region: null, enriched_location_address: null, enriched_location_postal_code: null,
-      enriched_location_lat: null, enriched_location_lon: null, enriched_location_store: null, removed_at: null
+      enriched_location_lat: null, enriched_location_lon: null, enriched_location_store: null
     }, { name: o.name, amount: o.amount, date: d, category: o.category, subcategory: o.detailed }, o.extra || {}));
   }
   var owedA = 0, owedB = 0;
@@ -5809,11 +5809,8 @@ function getEffectiveTx(tx) {
     splitPortion: action ? action.split_portion : null,
     reimbursement: 0,
     nickname: null, note: null, date: swipeDate(tx),
-    isSplit: false, isAdjusted: false, isRecategorized: false,
-    removedByBank: !!tx.removed_at
+    isSplit: false, isAdjusted: false, isRecategorized: false
   };
-  // Your bank withdrew it: not counted until you choose to keep it
-  if (tx.removed_at) { result.excluded = true; result.amount = 0; }
   // From before you added this account (its "count from" day): shown, not counted
   var cf = accountCountFrom(tx.plaid_account_id);
   if (cf && swipeDate(tx) < cf) { result.excluded = true; result.amount = 0; result.beforeTracking = true; }
@@ -6168,7 +6165,6 @@ function renderTransactionMonth() {
       var income = tx.amount < 0;
       var tags = '';
       if (tx.pending) tags += '<span class="act-tag act-tag-pending">Pending</span>';
-      if (eff.removedByBank) tags += '<span class="act-tag act-tag-pending">Removed by bank</span>';
       if (eff.beforeTracking) tags += '<span class="act-tag">Before tracking</span>';
       if (movedEarlier[tx.id]) tags += '<span class="act-tag act-tag-pending">Moved to ' + MONTH_LONG[parseInt(movedEarlier[tx.id].substring(5, 7), 10) - 1] + '</span>';
       else if (eff.date !== swipeDate(tx)) tags += '<span class="act-tag">Moved</span>';
@@ -6520,7 +6516,7 @@ function exportRows(month) {
   txData.forEach(function(tx) {
     if (cardId !== 'all' && tx.plaid_account_id !== cardId) return;
     var eff = getEffectiveTx(tx);
-    // Only what counts, same as Activity's totals: nothing ignored, reimbursed or removed by your bank
+    // Only what counts, same as Activity's totals: nothing ignored or reimbursed
     if (eff.excluded) return;
     if (month && eff.date.slice(0, 7) !== month) return;
     var status = tx.pending ? 'Pending'
@@ -6931,8 +6927,7 @@ function renderTxSheetInner(tx) {
   amtTag.hidden = eff.excluded || !(eff.isSplit || eff.isAdjusted);
   amtTag.textContent = eff.isAdjusted ? 'Adjusted' : eff.splitWays ? 'Split ' + eff.splitWays + ' ways' : 'Split';
   amtTag.className = 'txs-adj ' + (eff.isAdjusted ? 'is-adjusted' : 'is-split');
-  $('#txs-amt-sub').textContent = eff.removedByBank ? 'Removed by your bank · not counted'
-    : eff.beforeTracking ? 'Before you added this account · not counted' : eff.excluded ? (eff.actionType === 'reimbursed' ? 'Reimbursed · not counted in spending' : 'Ignored · not counted in spending')
+  $('#txs-amt-sub').textContent = eff.beforeTracking ? 'Before you added this account · not counted' : eff.excluded ? (eff.actionType === 'reimbursed' ? 'Reimbursed · not counted in spending' : 'Ignored · not counted in spending')
     : tx.pending ? 'Pending' : '';
 
   $('#txs-cat-val').textContent = normalizeCategory(eff.category);
@@ -6944,19 +6939,11 @@ function renderTxSheetInner(tx) {
   });
   var changed = !!(action.action_type || action.split_ways || action.split_portion || action.amount_override != null || action.category_override || action.nickname || action.date_override || action.note);
   document.querySelector('.action-option-clear').hidden = !changed;
-  $('#btn-delete-tx').hidden = !(tx.id && (tx.id.indexOf('manual_') === 0 || tx.removed_at));
+  $('#btn-delete-tx').hidden = !(tx.id && tx.id.indexOf('manual_') === 0);
   var delBtn = $('#btn-delete-tx');
   if (delBtn._armed) { clearTimeout(delBtn._t); delBtn._armed = false; delBtn.textContent = delBtn._label; }
   var st = $('#tx-action-status');
-  if (tx.removed_at) {
-    var when = new Date(tx.removed_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    st.className = 'txs-removed';
-    st.innerHTML = '<p><b>Your bank removed this on ' + esc(when) + '.</b> That usually means it was a duplicate or got reversed, so it isn’t counted. If it really happened, keep it.</p>' +
-      '<button type="button" class="btn-primary-sm" id="txs-keep">Keep it</button>';
-    st.hidden = false;
-  } else {
-    st.hidden = true; st.innerHTML = ''; st.className = '';
-  }
+  st.hidden = true; st.innerHTML = ''; st.className = '';
   renderMonthMove(tx);
 }
 
@@ -7301,7 +7288,7 @@ function renderMonthMove(tx) {
 
 // Transaction details: status, how it was paid, the card it was on, where, and the store's site
 function renderTxFacts(tx) {
-  $('#txs-status').textContent = tx.pending ? 'Pending' : tx.removed_at ? 'Removed by bank' : 'Completed';
+  $('#txs-status').textContent = tx.pending ? 'Pending' : 'Completed';
   var ch = tx.enriched_payment_channel;
   $('#txs-paid').textContent = ch === 'in store' ? 'In store' : ch === 'online' ? 'Online' : !tx.plaid_account_id ? 'Added by you' : 'Other';
   // The card or account it was on, with your card art
@@ -7491,7 +7478,7 @@ $('#txs-reset-yes').addEventListener('click', function() {
 $('#btn-delete-tx').addEventListener('click', function() {
   if (!actionTxId) return;
   var delTx = txData.find(function(t) { return t.id === actionTxId; });
-  if (!delTx || !(actionTxId.indexOf('manual_') === 0 || delTx.removed_at)) return;
+  if (!delTx || actionTxId.indexOf('manual_') !== 0) return;
   // Two taps: the first asks, the second deletes
   var btn = this;
   if (!btn._armed) {
@@ -7517,19 +7504,6 @@ $('#btn-delete-tx').addEventListener('click', function() {
       renderTransactionMonth();
       showToast("Couldn't delete it. Try again.");
     }
-  });
-});
-
-// Keep a transaction your bank removed: it counts again
-document.addEventListener('click', function(e) {
-  if (!e.target.closest('#txs-keep') || !actionTx) return;
-  var t = actionTx;
-  t.removed_at = null;
-  renderTxSheet(t);
-  renderTransactionMonth();
-  showToast('Kept · it counts again');
-  sb.from('synced_transactions').update({ removed_at: null }).eq('id', t.id).eq('user_id', currentUser.id).then(function(r) {
-    if (r.error) showToast('Could not save');
   });
 });
 
