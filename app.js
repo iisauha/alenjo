@@ -3051,16 +3051,26 @@ async function subscribeAndRegister(reg) {
   if (r.error) throw r.error;
   return j;
 }
-// After a server key change, quietly move this device to the new key on open.
+// Remembers that you turned notifications on here, so a subscription the phone drops can be restored
+function pushOnKey() { return 'alenjo_push_on_' + (currentUser ? currentUser.id : ''); }
+function rememberPush(on) { try { if (on) localStorage.setItem(pushOnKey(), '1'); else localStorage.removeItem(pushOnKey()); } catch (e) {} }
+// On open: move this device to a new server key, or bring back a subscription the phone dropped.
 // If the browser wants a tap first, Settings shows "Turn on for this device" again.
 async function refreshStalePush() {
   try {
-    if (!pushSupported || Notification.permission !== 'granted') return;
+    if (!currentUser || !pushSupported || Notification.permission !== 'granted') return;
     var reg = await swReady;
-    var sub = reg && await reg.pushManager.getSubscription();
-    if (!sub || subUsesCurrentKey(sub)) return;
-    await dropStaleSubscription(sub);
+    if (!reg) return;
+    var sub = await reg.pushManager.getSubscription();
+    if (sub && subUsesCurrentKey(sub)) {
+      var r = await sb.from('push_devices').select('id').eq('endpoint', sub.endpoint).maybeSingle();
+      if (!r.error && r.data) rememberPush(true);
+      return;
+    }
+    if (!sub && localStorage.getItem(pushOnKey()) !== '1') return;   // never turned on here, or you removed it
+    if (sub) await dropStaleSubscription(sub);
     await subscribeAndRegister(reg);
+    rememberPush(true);
   } catch (e) { console.warn('Push refresh needs a tap in Settings', e); }
 }
 
@@ -3187,15 +3197,11 @@ async function sendTestPush(endpoint) {
       var reg = await swReady;
       if (!reg) throw new Error('no service worker');
       var existing = await reg.pushManager.getSubscription();
-      if (existing && !subUsesCurrentKey(existing)) { await dropStaleSubscription(existing); existing = null; }
-      var j;
-      if (existing) {
-        j = existing.toJSON();
-        var r = await sb.rpc('register_push_device', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_label: deviceLabel() });
-        if (r.error) throw r.error;
-      } else {
-        j = await subscribeAndRegister(reg);
-      }
+      // This button only shows when the server doesn't have this device, often because the push
+      // service said its old subscription is dead. Always start with a fresh one.
+      if (existing) await dropStaleSubscription(existing);
+      var j = await subscribeAndRegister(reg);
+      rememberPush(true);
       await saveNotifSettings({});
       sendTestPush(j.endpoint);
       showToast('Notifications are on');
@@ -3236,7 +3242,7 @@ async function sendTestPush(endpoint) {
     if (!b) return;
     b.disabled = true;
     await sb.from('push_devices').delete().eq('id', b.dataset.removeDevice);
-    if (b.dataset.mine) { try { var s = await currentSubscription(); if (s) await s.unsubscribe(); } catch (x) {} }
+    if (b.dataset.mine) { rememberPush(false); try { var s = await currentSubscription(); if (s) await s.unsubscribe(); } catch (x) {} }
     renderNotifications();
   });
 })();
@@ -7022,6 +7028,7 @@ function setTxEditing(on) {
 // Save everything at once. Returns false if something needs fixing first.
 function saveTxEdits() {
   var r = txPendingEdits(true);
+  if (splitError) r.error = splitError;
   if (r.error) { showToast(r.error); return false; }
   var tx = actionTx, any = Object.keys(r.updates).length > 0 || r.logo !== undefined;
   txEditing = false; txDraft = {}; txDraftLogo = undefined;
@@ -7381,6 +7388,7 @@ actionSheet.addEventListener('click', function(e) {
 
 // Back to main options from any sub-picker
 function showMainOptions() {
+  splitBase = null; splitError = null;
   $('#tx-action-options').hidden = false;
   $('#split-picker').hidden = true;
   $('#edit-picker').hidden = true;
@@ -7508,7 +7516,23 @@ $('#btn-delete-tx').addEventListener('click', function() {
 });
 
 // Split: type what you owe OR what you got back; the other fills in. Evenly buttons fill both.
-var splitWaysPicked = null;
+// Every change goes straight into your unsaved edits, so the sheet's one Save button covers it.
+var splitWaysPicked = null, splitBase = null, splitError = null;
+function holdSplit() {
+  if (!actionTx || !txEditing || !splitBase) return;
+  var total = splitTotal(), mine = parseFloat($('#split-mine').value), theirs = parseFloat($('#split-theirs').value);
+  txDraft = Object.assign({}, splitBase);
+  splitError = isNaN(mine) ? 'Enter what you owe or what you got back'
+    : mine > total + 0.004 || theirs > total + 0.004 ? 'Can’t be more than ' + formatMoney(total)
+    : mine < 0 || theirs < 0 ? 'Enter an amount of $0 or more' : null;
+  if (!splitError) {
+    delete txDraft._amt;
+    Object.assign(txDraft, Math.abs(mine - total) < 0.005 ? { split_ways: null, split_portion: null }
+      : splitWaysPicked ? { split_ways: splitWaysPicked, split_portion: null, amount_override: null }
+      : { split_ways: null, split_portion: Math.round(mine * 100) / 100, amount_override: null });
+  }
+  renderTxSheet(actionTx);
+}
 function splitTotal() { return actionTx ? Math.abs(actionTx.amount) : 0; }
 function setSplitFields(mine, ways) {
   var total = splitTotal();
@@ -7524,6 +7548,7 @@ function updateSplitPreview() {
   $('#split-preview').textContent = isNaN(mine) ? '' : 'Counts ' + formatMoney(mine) + ' toward your spending' + (theirs > 0 ? ' · ' + formatMoney(theirs) + ' comes back to you' : '');
 }
 function openSplitPicker() {
+  splitBase = Object.assign({}, txDraft); splitError = null;
   var a = txDraftAction(), total = splitTotal();
   $('#split-total').textContent = 'of ' + formatMoney(total);
   $('#split-custom-ways').value = '';
@@ -7548,31 +7573,25 @@ function openSplitPicker() {
     var ways = +b.dataset.ways;
     $('#split-custom-ways').value = '';
     setSplitFields(Math.ceil(splitTotal() * 100 / ways) / 100, ways);
+    holdSplit();
   });
   $('#split-custom-ways').addEventListener('input', function() {
     var ways = parseInt(this.value, 10);
-    if (ways >= 2 && ways <= 50) setSplitFields(Math.ceil(splitTotal() * 100 / ways) / 100, ways);
+    if (ways >= 2 && ways <= 50) { setSplitFields(Math.ceil(splitTotal() * 100 / ways) / 100, ways); holdSplit(); }
   });
   $('#split-mine').addEventListener('input', function() {
     var v = parseFloat(this.value), total = splitTotal();
     splitWaysPicked = null; document.querySelectorAll('.split-even button').forEach(function(b) { b.classList.remove('on'); });
     $('#split-theirs').value = isNaN(v) ? '' : Math.max(0, total - v).toFixed(2);
     updateSplitPreview();
+    holdSplit();
   });
   $('#split-theirs').addEventListener('input', function() {
     var v = parseFloat(this.value), total = splitTotal();
     splitWaysPicked = null; document.querySelectorAll('.split-even button').forEach(function(b) { b.classList.remove('on'); });
     $('#split-mine').value = isNaN(v) ? '' : Math.max(0, total - v).toFixed(2);
     updateSplitPreview();
-  });
-  $('#split-save').addEventListener('click', function() {
-    if (!actionTxId) return;
-    var total = splitTotal(), mine = parseFloat($('#split-mine').value);
-    if (isNaN(mine)) { showToast('Enter what you owe or what you got back'); return; }
-    if (mine > total + 0.004) { showToast('Can’t be more than ' + formatMoney(total)); return; }
-    if (Math.abs(mine - total) < 0.005) { stageOrSave({ split_ways: null, split_portion: null }); return; }
-    var updates = splitWaysPicked ? { split_ways: splitWaysPicked, split_portion: null, amount_override: null } : { split_ways: null, split_portion: Math.round(mine * 100) / 100, amount_override: null };
-    stageOrSave(updates);
+    holdSplit();
   });
 })();
 

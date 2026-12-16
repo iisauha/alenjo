@@ -1,12 +1,11 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { plaidRequest } from "./plaid.js";
-import { deliver } from "./notify.js";
 
 // Plaid calls this when something changes on a connection. Every ping must
 // carry Plaid's signature; anything else is rejected. New transactions are
 // pulled with the same free sync Alenjo runs at sign-in (sync-transactions),
-// then turned into notifications.
+// which also sends the notifications.
 const enc = new TextEncoder();
 const NOTICES = new Set(['PENDING_DISCONNECT', 'PENDING_EXPIRATION', 'USER_PERMISSION_REVOKED', 'USER_ACCOUNT_REVOKED', 'NEW_ACCOUNTS_AVAILABLE']);
 const keyCache = new Map<string, CryptoKey>();
@@ -61,15 +60,22 @@ async function handle(evt: any) {
   const refresh = (evt.webhook_type === 'TRANSACTIONS' && evt.webhook_code === 'SYNC_UPDATES_AVAILABLE')
     || ((evt.webhook_type === 'HOLDINGS' || evt.webhook_type === 'LIABILITIES') && evt.webhook_code === 'DEFAULT_UPDATE');
   if (refresh) {
-    const res = await fetch(Deno.env.get('SUPABASE_URL') + '/functions/v1/sync-transactions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') },
-      body: JSON.stringify({ internal: true, user_id: item.user_id, item_id: item.id }),
-    });
-    const out = await res.json().catch(() => ({}));
-    const fresh = out.new_transactions || [];
-    console.log('webhook sync', evt.webhook_type, res.status, 'new', fresh.length);
-    if (fresh.length) console.log('notify', JSON.stringify(await deliver(admin, item.user_id, fresh)));
+    // Plaid won't ping again for the same update, so a failed sync gets a second try
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      let status = 0, added = 0;
+      try {
+        const res = await fetch(Deno.env.get('SUPABASE_URL') + '/functions/v1/sync-transactions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') },
+          body: JSON.stringify({ internal: true, user_id: item.user_id, item_id: item.id }),
+        });
+        status = res.status;
+        added = (await res.json().catch(() => ({}))).added || 0;
+      } catch (e) { console.error('webhook sync error', e); }
+      console.log('webhook sync', evt.webhook_type, status, 'added', added);
+      if (status >= 200 && status < 500) break;
+      if (attempt === 1) await new Promise((r) => setTimeout(r, 5000));
+    }
     return;
   }
   if (evt.webhook_type === 'ITEM' && evt.webhook_code === 'ERROR' && evt.error?.error_code) {

@@ -2311,7 +2311,6 @@ input, select, textarea, .app-input { font-size: max(16px, 1rem); }
 .split-money { display: flex; align-items: center; gap: 2px; font: 600 1.125rem 'Inter', sans-serif; }
 .split-money input { flex: 1; min-width: 0; border: none; background: transparent; color: var(--text); font: 600 max(16px, 1.125rem) 'Inter', sans-serif; outline: none; padding: 0; }
 .split-field:focus-within { border-color: var(--accent); }
-#split-save { width: 100%; min-height: 46px; margin-top: 10px; }
 #tx-action-sheet .txs-seg .action-toggle { flex-direction: row; gap: 8px; padding: 0 12px; }
 #tx-action-sheet .txs-seg .action-toggle::before { width: 18px; height: 18px; }
 .split-amounts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

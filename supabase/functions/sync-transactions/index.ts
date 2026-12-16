@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { plaidRequest, webhookUrl } from "./plaid.js";
+import { deliver } from "./notify.js";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -120,7 +121,7 @@ Deno.serve(async (req: Request) => {
     const reqBody = await req.json().catch(() => ({}));
 
     // Two callers: you (signed in, all your banks) or Alenjo's own plaid-webhook
-    // (server key, one bank, wants the newly added transactions back).
+    // (server key, one bank). Either way, new transactions notify from here.
     let user: { id: string } | null = null;
     let onlyItemId: string | null = null;
     // SA-013: the server key must exist and match exactly (constant-time compare)
@@ -158,6 +159,7 @@ Deno.serve(async (req: Request) => {
       .eq('user_id', user.id);
 
     const cursorMap: Record<string, string> = {};
+    const justConnected = new Set<string>();   // in the last hour
     // Only keep history from the month before your first connection (two months back)
     let firstConn: Date | null = null;
     if (itemRows) {
@@ -165,6 +167,7 @@ Deno.serve(async (req: Request) => {
         if (row.tx_sync_cursor) cursorMap[row.id] = row.tx_sync_cursor;
         if (row.created_at) {
           const c = new Date(row.created_at);
+          if (Date.now() - c.getTime() < 3600000) justConnected.add(row.id);
           if (!firstConn || c < firstConn) firstConn = c;
         }
       }
@@ -221,8 +224,6 @@ Deno.serve(async (req: Request) => {
     // Notifications: only transactions dated in the last few days count as "new"
     const recentCutoff = new Date(Date.now() - 5 * 86400000).toISOString().slice(0, 10);
     let accountLabels: Record<string, string> | null = null;
-    const newTransactions: any[] = [];
-    const seenIds: string[] = [];
     const myWebhook = webhookUrl();
 
     let totalAdded = 0;
@@ -234,8 +235,8 @@ Deno.serve(async (req: Request) => {
 
     for (const item of items) {
       let cursor = cursorMap[item.id] || '';
-      // A bank's first sync brings in its whole history: never notify for that
-      const firstSync = !cursor;
+      // A bank you just connected brings in its history over the first few syncs: never notify for that
+      const firstSync = !cursor || justConnected.has(item.id);
       let hasMore = true;
       let savedCursor = cursor;
       // A connection that needs the user (password changed, bank wants a new
@@ -246,6 +247,7 @@ Deno.serve(async (req: Request) => {
 
       // Plaid: fetch every page of an update before saving any of it. If the bank changes
       // something mid-way, start the whole update over from the first cursor.
+      const newTransactions: any[] = [];
       let added: any[] = [], modified: any[] = [], removed: any[] = [];
       while (hasMore) {
         const data = await plaidRequest('/transactions/sync', {
@@ -289,29 +291,32 @@ Deno.serve(async (req: Request) => {
           );
           totalAdded++;
 
-          if (!firstSync) {
-            if (internal) {
-              const day = tx.authorized_date || tx.date;
-              if (day >= recentCutoff && tx.amount) {
-                if (!accountLabels) {
-                  const { data: labels } = await adminClient.rpc('get_account_labels', { p_user_id: user.id });
-                  accountLabels = Object.fromEntries((labels || []).map((l: any) => [l.plaid_account_id, l.label]));
-                }
-                newTransactions.push({
-                  id: tx.transaction_id,
-                  pending_id: tx.pending_transaction_id || null,
-                  name: tx.merchant_name || tx.name || 'New transaction',
-                  amount: tx.amount,
-                  account: accountLabels[tx.account_id] || 'Account',
-                  pending: !!tx.pending,
-                  kind: notifyKind(tx, plaidToAccount[tx.account_id]?.type),
-                });
+          if (!firstSync && tx.amount) {
+            // Some banks only report a purchase once it posts, days after the swipe: go by the later day
+            const day = tx.authorized_date > tx.date ? tx.authorized_date : tx.date;
+            if (day >= recentCutoff) {
+              if (!accountLabels) {
+                const { data: labels } = await adminClient.rpc('get_account_labels', { p_user_id: user.id });
+                accountLabels = Object.fromEntries((labels || []).map((l: any) => [l.plaid_account_id, l.label]));
               }
-            } else {
-              // You were in the app for this one: don't notify about it later
-              seenIds.push(tx.transaction_id);
+              newTransactions.push({
+                id: tx.transaction_id,
+                pending_id: tx.pending_transaction_id || null,
+                name: tx.merchant_name || tx.name || 'New transaction',
+                amount: tx.amount,
+                account: accountLabels[tx.account_id] || 'Account',
+                pending: !!tx.pending,
+                kind: notifyKind(tx, plaidToAccount[tx.account_id]?.type),
+              });
             }
           }
+        }
+
+        // Notify before the cursor is saved: if this run dies, the next one sees them again.
+        // Each transaction is claimed once, so two syncs at the same time can't notify twice.
+        if (newTransactions.length) {
+          try { console.log('notify', JSON.stringify(await deliver(adminClient, user.id, newTransactions))); }
+          catch (e) { console.error('notify failed', e); }
         }
 
         for (const tx of modified) {
@@ -566,13 +571,6 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    if (seenIds.length) {
-      await adminClient.from('notified_transactions').upsert(
-        seenIds.map((id) => ({ transaction_id: id, user_id: user!.id })),
-        { onConflict: 'transaction_id', ignoreDuplicates: true },
-      );
-    }
-
     return jsonResponse({
       success: true,
       added: totalAdded,
@@ -581,7 +579,6 @@ Deno.serve(async (req: Request) => {
       holdings_synced: holdingsSynced,
       liabilities_synced: liabilitiesSynced,
       needs_attention: needsAttention,
-      ...(internal ? { new_transactions: newTransactions } : {}),
     });
   } catch (err) {
     console.error('Sync error:', err);

@@ -107,7 +107,7 @@ per-transaction logos on November 24, 2026) and `mfa_recovery_codes` (empty, rep
 |---|---|---|
 | `plaid-link` | app | Connect a bank (Link token, token exchange) |
 | `sync-transactions` | app, `plaid-webhook` | Pull new transactions, balances, holdings, liabilities |
-| `plaid-webhook` | Plaid | Signed webhooks; syncs and sends notifications |
+| `plaid-webhook` | Plaid | Signed webhooks; runs the sync (tried twice), which notifies |
 | `push` | app, cron | Test push, quiet-hours flush, payment due reminders |
 | `cleanup-items` | app | Remove a bank connection |
 | `delete-account` | app | Delete your account and everything in it |
@@ -143,7 +143,10 @@ notifies (ignoring a transaction only hides it from totals), including money in 
 as a transfer, such as a Venmo or Zelle deposit. Settings has switches for purchases, deposits,
 card payments, transfers between your own accounts, a minimum amount, payment due reminders and
 quiet hours (10 PM to 7 AM). What arrives in quiet hours waits for one "Overnight" summary when
-they end. A send that doesn't reach the phone is retried every 15 minutes for up to a day.
+they end. A send that doesn't reach the phone is tried again right away, then every 15 minutes for
+up to a day. `sync-transactions` sends them itself, whether Plaid or the open app started the sync,
+so having Alenjo open never swallows one. If the phone drops its subscription, the app restores it
+the next time it opens.
 
 Payment due reminders (`bills.js`) cover credit cards and loans, using the due dates and amounts
 from Plaid Liabilities: one two days before the due date and one on the day, at 9 AM your time.

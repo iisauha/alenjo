@@ -70,7 +70,7 @@ export async function sendPush(sub, message, vapid, fetchImpl = fetch) {
       'Content-Encoding': 'aes128gcm',
       'Content-Type': 'application/octet-stream',
       'TTL': '86400',
-      'Urgency': 'normal',
+      'Urgency': 'high',   // you see every one of these: don't let the phone hold them back
       'Authorization': await vapidAuth(sub.endpoint, vapid.privateJwk, vapid.publicKey, vapid.subject),
     },
     body,
