@@ -114,7 +114,9 @@ export async function sendBillReminders(admin, { dry = false, asOf = null, now =
     const fresh = new Set((claimed || []).map((c) => c.liability_id + ':' + c.kind));
     const go = due.filter(({ r, rem }) => fresh.has(r.liability_id + ':' + rem.kind));
     if (!go.length) continue;
-    const res = await sendToUser(admin, uid, go.map(({ rem }) => ({ title: rem.title, body: rem.body, tag: rem.tag, url: rem.url })));
+    let res = { sent: 0 };
+    try { res = await sendToUser(admin, uid, go.map(({ rem }) => ({ title: rem.title, body: rem.body, tag: rem.tag, url: rem.url }))); }
+    catch (e) { console.error('bill reminder send failed', e); }
     if (!res.sent) {
       // Nothing reached a device: let the next hourly run try again
       for (const { r, rem } of go) {
