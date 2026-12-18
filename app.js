@@ -21,7 +21,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 var demo = null;
 function demoOn() { return !!demo; }
 // Data copies kept on this phone that would otherwise pick up fake values
-var DEMO_SHADOW = { alenjo_set_sums: 1, alenjo_last_name: 1, alenjo_last_avatar: 1, alenjo_tx_view: 1, alenjo_last_tx_sync: 1, alenjo_signed_urls: 1, alenjo_notif_settings: 1 };
+var DEMO_SHADOW = { alenjo_set_sums: 1, alenjo_last_name: 1, alenjo_last_avatar: 1, alenjo_tx_view: 1, alenjo_last_tx_sync: 1, alenjo_signed_urls: 1, alenjo_notif_settings: 1, alenjo_card_open: 1 };
 var demoStore = {};
 (function guardStorage() {
   var P = Storage.prototype, get = P.getItem, set = P.setItem, rem = P.removeItem;
@@ -5008,6 +5008,51 @@ function renderSection(listEl, items, type) {
       }, { passive: true });
     }
   } else if (dotsEl) dotsEl.remove();
+  wireCarouselHeight(listEl);
+}
+
+// The swipe row is as tall as the card you're on, not the tallest card in it.
+// While you swipe, the height blends between the two cards in view so it follows your finger;
+// opening or closing Details on a card eases the row to its new height.
+var carouselWide = window.matchMedia('(min-width: 900px)');
+function fitCarouselHeight(listEl, animate) {
+  var cards = listEl.children;
+  if (carouselWide.matches || cards.length < 2) { listEl.style.height = ''; return; }
+  var w = listEl.clientWidth;
+  if (!w) return;
+  var pos = Math.max(0, Math.min(cards.length - 1, listEl.scrollLeft / w));
+  var i = Math.floor(pos), f = pos - i;
+  var a = cards[i].offsetHeight, b = cards[Math.min(i + 1, cards.length - 1)].offsetHeight;
+  // Hidden tab: nothing measured yet, so leave it natural until it shows (the observer fires then)
+  if (!a) { listEl.style.height = ''; return; }
+  if (listEl._padY == null) { var cs = getComputedStyle(listEl); listEl._padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom); }
+  var h = Math.round(a + ((b || a) - a) * f + listEl._padY);
+  listEl.classList.toggle('h-anim', !!animate);
+  if (listEl.style.height !== h + 'px') listEl.style.height = h + 'px';
+}
+function wireCarouselHeight(listEl) {
+  if (!listEl._heightWired) {
+    listEl._heightWired = true;
+    var ticking = false;
+    listEl.addEventListener('scroll', function() {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(function() { fitCarouselHeight(listEl, false); ticking = false; });
+    }, { passive: true });
+    if (window.ResizeObserver) {
+      listEl._heightObs = new ResizeObserver(function(entries) {
+        // The row's own height is what we set, so only a width change (rotation, resize) or a card changing counts
+        var real = entries.some(function(e) { return e.target !== listEl || listEl.clientWidth !== listEl._lastW; });
+        listEl._lastW = listEl.clientWidth;
+        if (real) fitCarouselHeight(listEl, true);
+      });
+      listEl._heightObs.observe(listEl);
+    }
+    carouselWide.addEventListener && carouselWide.addEventListener('change', function() { fitCarouselHeight(listEl, false); });
+  }
+  // Watch the cards themselves (Details opening, a sync changing a card, fonts loading)
+  if (listEl._heightObs) Array.prototype.forEach.call(listEl.children, function(c) { listEl._heightObs.observe(c); });
+  fitCarouselHeight(listEl, false);
 }
 
 function accountCard(account, type) {
@@ -6201,7 +6246,9 @@ function renderTransactionMonth() {
 }
 
 // Collapsible "more info" block on account cards; open state survives re-renders
-var openCardSections = {};
+// Remembered on this phone, so a card you left open is still open next time
+var CARD_OPEN_KEY = 'alenjo_card_open';
+var openCardSections = (function() { try { return JSON.parse(localStorage.getItem(CARD_OPEN_KEY) || '{}') || {}; } catch (e) { return {}; } })();
 function moreSection(key, summary, body) {
   return '<details class="card-more" data-key="' + esc(key) + '"' + (openCardSections[key] ? ' open' : '') + '>' +
     '<summary><span class="card-more-sum">' + summary + '</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>' +
@@ -6209,7 +6256,10 @@ function moreSection(key, summary, body) {
 }
 document.addEventListener('toggle', function(e) {
   var d = e.target;
-  if (d.classList && d.classList.contains('card-more')) openCardSections[d.dataset.key] = d.open;
+  if (!(d.classList && d.classList.contains('card-more'))) return;
+  if (!!openCardSections[d.dataset.key] === d.open) return;
+  if (d.open) openCardSections[d.dataset.key] = true; else delete openCardSections[d.dataset.key];
+  try { localStorage.setItem(CARD_OPEN_KEY, JSON.stringify(openCardSections)); } catch (x) {}
 }, true);
 
 // In-app picker sheet instead of the native select popup (keeps the app's look)

@@ -1954,8 +1954,10 @@ body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; colo
 /* Keep hidden cards hidden (the reset form only shows from a reset link) */
 .signin-card[hidden] { display: none !important; }
 
-/* Account cards: don't stretch short cards to the tallest one */
-.account-list { align-items: flex-start; }
+/* Account cards: don't stretch short cards to the tallest one; the row follows the card in view (fitCarouselHeight) */
+.account-list { align-items: flex-start; overflow-y: hidden; }
+.account-list.h-anim { transition: height 0.25s ease; }
+@media (prefers-reduced-motion: reduce) { .account-list.h-anim { transition: none; } }
 .account-apy { font-size: 0.8125rem; color: var(--success); font-weight: 500; }
 .account-flag { align-self: flex-start; margin-top: 2px; font-size: 0.6875rem; font-weight: 600; color: var(--text-muted); background: var(--bg-elevated); padding: 2px 6px; border-radius: 4px; }
 @media (min-width: 900px) {
