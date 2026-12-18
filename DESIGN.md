@@ -271,9 +271,14 @@ Each component lists its look, its states, and the rules that keep it consistent
 - Rows can be swiped for quick actions; a tap opens the transaction sheet.
 
 ### Transaction sheet (`.txs-*`)
-- Logo and editable name on top, the amount in Newsreader 32px under it, then grouped rows
-  (category, date, account, note), then toggles, then small links.
-- Every field is editable in place; each edit applies to this one transaction.
+- The amount big on top (Inter 600, 36px) with its tags under it (Split, Adjusted), then the
+  logo and name, the date, and a two-column grid (status, how it was paid, category, split).
+- Under the grid, one block per thing, each exactly 12px apart: the card it was on, Request on
+  Venmo (split only), the note, Reimbursed / Ignore. Done sticks to the bottom, 12px under the
+  last block. No merchant website or map (Plaid's location is too often wrong).
+- The pencil top right turns on editing: a small grey pencil appears next to everything you can
+  change, the amount and name are typed in place, and Done becomes Save. Each edit applies to
+  this one transaction.
 
 ### Category pill (`.cat-pill`)
 - 38 tall, fully round, 14 sides, `--bg-card` with a `--border` outline, Inter 500 14px.

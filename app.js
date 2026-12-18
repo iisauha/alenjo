@@ -7275,16 +7275,27 @@ function applyTxEditUi() {
   if (document.activeElement !== amt) amt.value = txDraft.hasOwnProperty('_amt') ? txDraft._amt : withTxPreview(function() { return txCountedAmount(tx); }).toFixed(2);
   fitInput(name); fitInput(amt);
 }
-// Size a text box to what's typed in it, so the pencil sits right after the text
-var fitCanvas;
+// Size a text box to what's typed in it, so the pencil sits right after the text.
+// Measured with a hidden copy in the same font settings: a canvas ignores tabular figures, so
+// on iPhone "$7.18" came out narrower than it draws and the last digit was cut off.
+var fitMirror;
 function fitInput(el) {
   if (!el || !el.offsetParent) return;
-  fitCanvas = fitCanvas || document.createElement('canvas');
-  var ctx = fitCanvas.getContext('2d'), cs = getComputedStyle(el);
-  ctx.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
-  var ls = parseFloat(cs.letterSpacing) || 0, txt = el.value || el.placeholder || ' ';
-  el.style.width = Math.ceil(ctx.measureText(txt).width + ls * txt.length + 6) + 'px';
+  if (!fitMirror) {
+    fitMirror = document.createElement('span');
+    fitMirror.setAttribute('aria-hidden', 'true');
+    fitMirror.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:pre;pointer-events:none';
+    document.body.appendChild(fitMirror);
+  }
+  var cs = getComputedStyle(el);
+  ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'fontStretch', 'letterSpacing', 'wordSpacing', 'fontVariantNumeric', 'fontFeatureSettings', 'fontKerning', 'textTransform'].forEach(function(k) { fitMirror.style[k] = cs[k]; });
+  fitMirror.textContent = el.value || el.placeholder || ' ';
+  var pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) + (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0);
+  // A few pixels extra for the caret, so the text never scrolls inside the box
+  el.style.width = Math.ceil(fitMirror.getBoundingClientRect().width + pad + 4) + 'px';
 }
+// Inter may finish loading after the sheet opened: measure again once it has
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(function() { ['#txs-name-input', '#txs-amt-input'].forEach(function(sel) { fitInput($(sel)); }); });
 (function wireTxEditing() {
   var tog = $('#txs-edit-btn');
   if (!tog) return;
@@ -7533,16 +7544,6 @@ function renderTxFacts(tx) {
     $('#txs-card-mask').textContent = [acct.institution, acct.mask ? shownMask(acct.mask) : ''].filter(Boolean).join(' · ');
     card.dataset.id = acct.id;
   }
-  // Where: the merchant's website. Map and address are off: Plaid rarely shares the spot, and
-  // the city it does send is often just the company's billing city (Amazon: Seattle).
-  var site = (tx.enriched_website || '').trim();
-  var sEl = $('#txs-site');
-  sEl.hidden = !site;
-  if (site) {
-    sEl.href = /^https?:\/\//.test(site) ? site : 'https://' + site;
-    $('#txs-site-text').textContent = site.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/$/, '');
-  }
-  $('#txs-places').hidden = !site;
 }
 (function() {
   var input = $('#tx-date-input');

@@ -2892,13 +2892,6 @@ button.txs-fact { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .txs-card-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .txs-card-text > span:first-child { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .txs-card-mask { color: var(--text-muted); }
-/* Map + address + website */
-.txs-places { margin: 0 4px 14px; }
-.txs-places[hidden] { display: none; }
-.txs-place { display: flex; align-items: center; color: var(--text); text-decoration: none; }
-.txs-place[hidden] { display: none; }
-.txs-place svg { flex: none; color: var(--text-muted); }
-#txs-site-text { color: var(--accent); }
 #tx-action-sheet .txs-group { margin-top: 4px; }
 
 /* ==== Account popup: name with a pencil, the card big and centered (like Robinhood) ==== */
@@ -2920,9 +2913,6 @@ button.txs-fact { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 /* Card art is cut out with a transparent background: show it as-is, no box behind it */
 .txs-card-art.is-art { background-color: transparent; background-size: contain; box-shadow: none; border-radius: 0; }
 .manage-cardface.has-art { background-color: transparent; background-size: contain; }
-/* Divider only between rows that are actually shown */
-.txs-place + .txs-place { border-top: none; }
-.txs-place:not([hidden]) ~ .txs-place:not([hidden]) { border-top: 1px solid var(--hairline); }
 /* Transaction popup, tighter so the map shows without scrolling */
 #tx-action-sheet .txs-amount { margin: 0 4px 2px; gap: 2px; }
 #tx-action-sheet .txs-amt { font-size: 2.25rem; }
@@ -2940,8 +2930,6 @@ button.txs-fact { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .txs-card-art { width: 60px; height: 38px; }
 .txs-card-text > span:first-child { font-size: 0.9375rem; }
 .txs-card-mask { font-size: 0.8125rem; }
-.txs-places { margin-bottom: 10px; }
-.txs-place { min-height: 46px; font-size: 0.9375rem; gap: 14px; }
 /* Account popup card: fills the width so its edges line up with the text; tap to flip */
 .manage-cardview { max-width: none; margin: 0 0 6px; perspective: 1200px; }
 .manage-cardface { display: block; width: 100%; padding: 0; border: none; background: none; cursor: pointer; transform-origin: center; -webkit-tap-highlight-color: transparent; }
@@ -3148,3 +3136,19 @@ html.boot-locked #screen-login { visibility: hidden; }
 .bonus-sheet > .action-sheet-cancel { box-shadow: none; }
 /* The $ sits right next to the amount: the field is as wide as what's typed (sizeBonusTarget) */
 #bonus-target { flex: none; }
+
+/* Transaction popup spacing: every block under the details grid is the same 12px apart
+   (card, Venmo, note, Reimbursed / Ignore, Undo), and Done or Save sits 12px under the last one.
+   The flex gap does the spacing, so the blocks carry no margins of their own. */
+#tx-action-sheet #tx-action-options { gap: 12px; margin-bottom: 0; }
+#tx-action-sheet .txs-facts { margin: 14px 4px 0; }
+#tx-action-sheet .txs-card, #tx-action-sheet .txs-venmo, #tx-action-sheet .txs-group,
+#tx-action-sheet .txs-seg, #tx-action-sheet .txs-links, #tx-action-sheet .is-editing .txs-links { margin-top: 0; margin-bottom: 0; }
+/* Done stays pinned while the popup scrolls; a solid band the size of the gap hides what scrolls
+   under it, without the soft fade that used to lie over the buttons above it */
+#tx-action-sheet .action-sheet > .action-sheet-cancel,
+#tx-action-sheet .action-sheet > .action-sheet-cancel.is-save { margin-top: 12px; box-shadow: 0 -12px 0 var(--sheet-bg); }
+#tx-action-sheet .action-sheet-sub { margin-bottom: 0; }
+/* The links row only takes up space (and a gap) when something in it shows */
+#tx-action-sheet .action-sheet:not(.is-editing) .txs-links:not(:has(#btn-delete-tx:not([hidden]))),
+#tx-action-sheet .is-editing .txs-links:not(:has(.action-option-clear:not([hidden]))) { display: none; }
