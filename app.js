@@ -5669,58 +5669,100 @@ nicknameInput.addEventListener('keydown', function(e) {
   if (e.key === 'Escape') { $('#account-edit-cancel').click(); }
 });
 
-// Sign-up bonus modal (opens from tapping the balance amount on a credit card)
-var bonusEditModal = $('#bonus-edit-modal');
+// Sign-up bonus sheet (opens from tapping the balance on a credit card)
+var bonusSheet = $('#bonus-sheet');
+var bonusTargetIn = $('#bonus-target'), bonusStartIn = $('#bonus-start'), bonusMonthsIn = $('#bonus-months');
 var editingBonusId = null;
+
+function bonusValues() {
+  var t = parseFloat(bonusTargetIn.value), s = bonusStartIn.value || '', m = parseInt(bonusMonthsIn.value, 10);
+  return { target: t, start: s, months: m, ok: t > 0 && !!s && m > 0 && m <= 60 };
+}
+// Save only once all three are filled in; the line under the fields says what it'll track
+function sizeBonusTarget() {
+  var len = (bonusTargetIn.value || bonusTargetIn.placeholder || '').length;
+  bonusTargetIn.style.width = (Math.max(2, len) + 1) + 'ch';
+}
+function updateBonusSheet() {
+  var v = bonusValues();
+  sizeBonusTarget();
+  $('#bonus-start-row').classList.toggle('is-empty', !v.start);
+  $('#bonus-edit-save').disabled = !v.ok;
+  var note = 'Purchases from the start date count toward it. Refunds count against the purchase they undo.';
+  if (v.ok) {
+    var end = new Date(v.start + 'T00:00:00');
+    end.setMonth(end.getMonth() + v.months);
+    note = 'Spend ' + formatMoney(v.target) + ' by ' + end.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + '. Refunds count against the purchase they undo.';
+  }
+  $('#bonus-note').textContent = note;
+}
+function openBonusSheet(id) {
+  editingBonusId = id;
+  var acct = cachedAccounts ? cachedAccounts.find(function(a) { return a.id === id; }) : null;
+  bonusTargetIn.value = acct && acct.bonus_target_amount ? acct.bonus_target_amount : '';
+  bonusStartIn.value = acct && acct.bonus_start_date ? acct.bonus_start_date : '';
+  bonusMonthsIn.value = acct && acct.bonus_months ? acct.bonus_months : '';
+  $('#bonus-card-name').textContent = acct ? (acct.nickname || acct.name || 'Credit card') + (acct.mask ? ' · ' + shownMask(acct.mask) : '') : '';
+  $('#bonus-edit-clear').hidden = !(acct && acct.bonus_target_amount);
+  updateBonusSheet();
+  bonusSheet.querySelector('.action-sheet').scrollTop = 0;
+  bonusSheet.classList.add('visible');
+  bonusSheet.setAttribute('aria-hidden', 'false');
+}
+function closeBonusSheet() {
+  if (bonusSheet.contains(document.activeElement)) document.activeElement.blur();
+  bonusSheet.classList.remove('visible');
+  bonusSheet.setAttribute('aria-hidden', 'true');
+  editingBonusId = null;
+}
+// Shows the change right away; if the save fails, puts it back and says so
+function saveBonus(data, doneMsg) {
+  if (!editingBonusId) return;
+  var id = editingBonusId;
+  var acct = cachedAccounts ? cachedAccounts.find(function(a) { return a.id === id; }) : null;
+  var prev = acct ? { bonus_target_amount: acct.bonus_target_amount, bonus_start_date: acct.bonus_start_date, bonus_months: acct.bonus_months } : null;
+  if (acct) Object.assign(acct, data);
+  if (cachedAccounts) renderAccounts(cachedAccounts);
+  closeBonusSheet();
+  showToast(doneMsg);
+  sb.from('accounts').update(data).eq('id', id).then(function(result) {
+    if (!result.error) return;
+    console.error('Bonus save error:', result.error);
+    if (acct && prev) { Object.assign(acct, prev); if (cachedAccounts) renderAccounts(cachedAccounts); }
+    showToast("Couldn't save the bonus. Check your connection and try again.");
+  });
+}
 
 document.addEventListener('click', function(e) {
   var amt = e.target.closest('.amount-bonus-trigger');
-  if (!amt || !amt.dataset.bonusId) return;
-  editingBonusId = amt.dataset.bonusId;
-  var acct = cachedAccounts ? cachedAccounts.find(function(a) { return a.id === editingBonusId; }) : null;
-  $('#bonus-target').value = acct && acct.bonus_target_amount ? acct.bonus_target_amount : '';
-  $('#bonus-start').value = acct && acct.bonus_start_date ? acct.bonus_start_date : '';
-  $('#bonus-months').value = acct && acct.bonus_months ? acct.bonus_months : '';
-  bonusEditModal.classList.add('visible');
+  if (amt && amt.dataset.bonusId) openBonusSheet(amt.dataset.bonusId);
 });
-
-$('#bonus-edit-clear').addEventListener('click', function() {
-  $('#bonus-target').value = '';
-  $('#bonus-start').value = '';
-  $('#bonus-months').value = '';
-});
-
-$('#bonus-edit-cancel').addEventListener('click', function() {
-  bonusEditModal.classList.remove('visible');
-  editingBonusId = null;
-});
-
-$('#bonus-edit-save').addEventListener('click', function() {
-  if (!editingBonusId) return;
-  var bTarget = parseFloat($('#bonus-target').value);
-  var bStart = $('#bonus-start').value || null;
-  var bMonths = parseInt($('#bonus-months').value);
-  var hasAll = bTarget > 0 && bStart && bMonths > 0;
-  var bonusData = hasAll
-    ? { bonus_target_amount: bTarget, bonus_start_date: bStart, bonus_months: bMonths }
-    : { bonus_target_amount: null, bonus_start_date: null, bonus_months: null };
-  if (cachedAccounts) {
-    cachedAccounts.forEach(function(a) {
-      if (a.id === editingBonusId) {
-        a.bonus_target_amount = bonusData.bonus_target_amount;
-        a.bonus_start_date = bonusData.bonus_start_date;
-        a.bonus_months = bonusData.bonus_months;
-      }
-    });
-  }
-  var saveId = editingBonusId;
-  sb.from('accounts').update(bonusData).eq('id', saveId).then(function(result) {
-    if (result.error) console.error('Bonus save error:', result.error);
+[bonusTargetIn, bonusStartIn, bonusMonthsIn].forEach(function(inp) {
+  inp.addEventListener('input', updateBonusSheet);
+  inp.addEventListener('change', updateBonusSheet);
+  inp.addEventListener('keydown', function(e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    if (bonusValues().ok) $('#bonus-edit-save').click(); else inp.blur();
   });
-  if (cachedAccounts) renderAccounts(cachedAccounts);
-  bonusEditModal.classList.remove('visible');
-  editingBonusId = null;
-  showToast(hasAll ? 'Bonus saved' : 'Bonus cleared');
+});
+// Tapping anywhere on the date row opens the date picker (iOS does this by itself)
+$('#bonus-start-row').addEventListener('click', function(e) {
+  if (e.target === bonusStartIn || !bonusStartIn.showPicker) return;
+  e.preventDefault();
+  try { bonusStartIn.showPicker(); } catch (x) { bonusStartIn.focus(); }
+});
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape' && bonusSheet.classList.contains('visible')) closeBonusSheet();
+});
+$('#bonus-edit-cancel').addEventListener('click', closeBonusSheet);
+$('#bonus-edit-save').addEventListener('click', function() {
+  var v = bonusValues();
+  if (!v.ok) return;
+  saveBonus({ bonus_target_amount: v.target, bonus_start_date: v.start, bonus_months: v.months }, 'Bonus saved');
+});
+$('#bonus-edit-clear').addEventListener('click', function() {
+  saveBonus({ bonus_target_amount: null, bonus_start_date: null, bonus_months: null }, 'Bonus removed');
 });
 
 // ============================================
@@ -8099,7 +8141,7 @@ function flashSaved(btn) {
     var t = e.target;
     if (!t.classList || !(t.classList.contains('modal-overlay') || t.classList.contains('action-sheet-overlay'))) return;
     if (downOn !== t) { e.stopImmediatePropagation(); return; }
-    if (t.classList.contains('modal-overlay') || t.id === 'disconnect-sheet' || t.id === 'purge-sheet' || t.id === 'budget-sheet' || t.id === 'export-sheet') {
+    if (t.classList.contains('modal-overlay') || t.id === 'disconnect-sheet' || t.id === 'purge-sheet' || t.id === 'budget-sheet' || t.id === 'export-sheet' || t.id === 'bonus-sheet') {
       var cancel = t.querySelector('[id$="-cancel"]');
       if (cancel) cancel.click();
     }

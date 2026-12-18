@@ -1162,13 +1162,6 @@ input.app-input[type="date"]::-webkit-calendar-picker-indicator {
   margin-top: 0.35rem;
 }
 
-.bonus-modal-help {
-  font-size: var(--text-xs);
-  color: var(--text-muted);
-  line-height: 1.45;
-  margin: 0 0 0.75rem;
-}
-
 .amount-bonus-trigger {
   cursor: pointer;
 }
@@ -3136,3 +3129,22 @@ html.boot-locked #screen-login { visibility: hidden; }
 .history-rec { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--bg); font: 600 0.6875rem 'Inter', sans-serif; font-style: normal; vertical-align: 2px; }
 .disc-option .history-warn { color: var(--danger); font-weight: 500; }
 .disc-option.is-rec { border-color: var(--accent); }
+
+/* Sign-up bonus sheet: same bottom sheet as the others, fields as one group */
+.bonus-group { margin-top: 14px; }
+.bonus-date { position: relative; flex: 1; display: flex; justify-content: flex-end; min-width: 0; }
+.bonus-date input { flex: 1; width: 100%; -webkit-appearance: none; appearance: none; text-align: right; }
+.bonus-date input::-webkit-date-and-time-value { text-align: right; margin: 0; }
+.bonus-date input::-webkit-calendar-picker-indicator { display: none; }
+.bonus-date-empty { position: absolute; right: 0; top: 50%; transform: translateY(-50%); color: var(--text-muted); opacity: 0.7; font-weight: 500; pointer-events: none; display: none; }
+.bonus-date-row.is-empty .bonus-date input { color: transparent; }
+.bonus-date-row.is-empty .bonus-date-empty { display: block; }
+.bonus-date-row { cursor: pointer; }
+.bonus-note { margin: 8px 4px 0; font-size: 0.8125rem; line-height: 1.45; color: var(--text-muted); }
+.bonus-save { min-height: 52px; margin-top: 18px; padding: 0; }
+.bonus-remove { display: block; width: 100%; min-height: 44px; margin-top: 6px; border: none; background: transparent; color: var(--danger); font: 500 0.9375rem 'Inter', sans-serif; cursor: pointer; }
+.bonus-remove[hidden] { display: none; }
+/* Short sheet: Cancel needs no fade over the Save button above it */
+.bonus-sheet > .action-sheet-cancel { box-shadow: none; }
+/* The $ sits right next to the amount: the field is as wide as what's typed (sizeBonusTarget) */
+#bonus-target { flex: none; }
