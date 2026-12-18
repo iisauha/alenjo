@@ -4966,6 +4966,7 @@ function morphChildren(oldP, newP) {
 }
 function morphEl(o, n) {
   if (o.isEqualNode(n)) return;
+  if (o._anim) { morphChildren(o, n); return; } // Details opening or closing: leave open/class alone until it lands
   Array.prototype.forEach.call(n.attributes, function(a) { if (o.getAttribute(a.name) !== a.value) o.setAttribute(a.name, a.value); });
   Array.prototype.slice.call(o.attributes).forEach(function(a) { if (!n.hasAttribute(a.name)) o.removeAttribute(a.name); });
   if (o.tagName === 'INPUT') { o.checked = n.checked; if (document.activeElement !== o) o.value = n.value; }
@@ -4983,16 +4984,17 @@ function renderSection(listEl, items, type) {
   morphInto(listEl, sorted.map(function(a) { return accountCard(a, type); }).join(''));
 
   // Page dots: kept in place (and on the card you were looking at) across refreshes
-  var dotsEl = listEl.parentElement.querySelector('.scroll-dots');
+  var section = listEl.closest('.account-section') || listEl.parentElement;
+  var dotsEl = section.querySelector('.scroll-dots');
   var syncDots = function() {
-    var d = listEl.parentElement.querySelector('.scroll-dots');
+    var d = section.querySelector('.scroll-dots');
     if (!d) return;
     var cardWidth = listEl.firstElementChild ? listEl.firstElementChild.offsetWidth : 1;
     var idx = Math.round(listEl.scrollLeft / (cardWidth || 1));
     d.querySelectorAll('.scroll-dot').forEach(function(dot, j) { dot.classList.toggle('active', j === idx); });
   };
   if (sorted.length > 1) {
-    if (!dotsEl) { dotsEl = document.createElement('div'); dotsEl.className = 'scroll-dots'; listEl.parentElement.appendChild(dotsEl); }
+    if (!dotsEl) { dotsEl = document.createElement('div'); dotsEl.className = 'scroll-dots'; section.appendChild(dotsEl); }
     if (dotsEl.children.length !== sorted.length) {
       dotsEl.innerHTML = '';
       for (var i = 0; i < sorted.length; i++) { var dot = document.createElement('div'); dot.className = 'scroll-dot'; dotsEl.appendChild(dot); }
@@ -5012,48 +5014,172 @@ function renderSection(listEl, items, type) {
 }
 
 // The swipe row is as tall as the card you're on, not the tallest card in it.
-// While you swipe, the height blends between the two cards in view so it follows your finger;
-// opening or closing Details on a card eases the row to its new height.
+// The row itself (.account-list) is never resized: changing a scroll-snap container's size
+// mid-swipe makes iOS drop the snap and leave you stuck between two cards. Instead the row
+// sits in a clip (.account-clip) whose height we set, so only what's under it moves.
+// While you swipe, the clip blends between the two cards in view (eased, so it starts and
+// lands softly) and a short fade hides the edge of a taller card that's still coming in.
 var carouselWide = window.matchMedia('(min-width: 900px)');
-function fitCarouselHeight(listEl, animate) {
-  var cards = listEl.children;
-  if (carouselWide.matches || cards.length < 2) { listEl.style.height = ''; return; }
-  var w = listEl.clientWidth;
-  if (!w) return;
+var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+var CARD_EASE = 'cubic-bezier(0.33, 0, 0.2, 1)', CARD_MS = 520;
+function carouselClip(listEl) {
+  var c = listEl.parentElement;
+  return c && c.classList.contains('account-clip') ? c : null;
+}
+function resetCarouselClip(clip) {
+  clip.classList.remove('h-anim');
+  clip.style.height = '';
+  clip.style.removeProperty('--clip-fade');
+  clip._fitted = false;
+}
+function fitCarouselHeight(listEl, ease) {
+  var clip = carouselClip(listEl);
+  if (!clip) return;
+  var cards = listEl.children, w = listEl.clientWidth;
+  if (carouselWide.matches || cards.length < 2 || !w) { resetCarouselClip(clip); return; }
   var pos = Math.max(0, Math.min(cards.length - 1, listEl.scrollLeft / w));
   var i = Math.floor(pos), f = pos - i;
-  var a = cards[i].offsetHeight, b = cards[Math.min(i + 1, cards.length - 1)].offsetHeight;
-  // Hidden tab: nothing measured yet, so leave it natural until it shows (the observer fires then)
-  if (!a) { listEl.style.height = ''; return; }
+  if (f < 0.004) f = 0; else if (f > 0.996) { i++; f = 0; }
+  i = Math.min(i, cards.length - 1);
+  var a = cards[i].offsetHeight, b = cards[Math.min(i + 1, cards.length - 1)].offsetHeight || a;
+  // Hidden tab: nothing to measure yet; the observer runs again once it shows
+  if (!a) { resetCarouselClip(clip); return; }
   if (listEl._padY == null) { var cs = getComputedStyle(listEl); listEl._padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom); }
-  var h = Math.round(a + ((b || a) - a) * f + listEl._padY);
-  listEl.classList.toggle('h-anim', !!animate);
-  if (listEl.style.height !== h + 'px') listEl.style.height = h + 'px';
+  var e = f * f * (3 - 2 * f);
+  var inner = a + (b - a) * e;
+  var h = Math.round(inner + listEl._padY);
+  // Fade only what's being cut off, and never far enough up to touch the shorter card
+  var fade = f ? Math.max(0, Math.min(22, Math.max(a, b) - inner, inner - Math.min(a, b))) : 0;
+  var doEase = !!ease && clip._fitted && !reduceMotion.matches;
+  clip.classList.toggle('h-anim', doEase);
+  if (!doEase) holdTabBottom(clip, h);
+  if (clip.style.height !== h + 'px') clip.style.height = h + 'px';
+  clip.style.setProperty('--clip-fade', fade.toFixed(1) + 'px');
+  clip._fitted = true;
 }
+
+// Shrinking a row near the bottom of Home would make the page jump (it can't stay scrolled past
+// its new end). While you swipe, a spacer at the bottom takes up the difference; once the row
+// settles the spacer eases away, so the page glides down instead of jumping.
+function holdTabBottom(clip, newH) {
+  var tab = clip.closest('.tab-content');
+  if (!tab) return;
+  var sp = tab._spacer, spH = sp ? sp.offsetHeight : 0;
+  var over = tab.scrollTop + tab.clientHeight - (tab.scrollHeight + newH - clip.offsetHeight);
+  if (over <= 0.5) return;
+  if (!sp) {
+    sp = tab._spacer = document.createElement('div');
+    sp.className = 'tab-spacer';
+    sp.setAttribute('aria-hidden', 'true');
+    tab.appendChild(sp);
+  }
+  sp.classList.remove('h-anim');
+  sp.style.height = (spH + Math.ceil(over)) + 'px';
+}
+function releaseTabBottom(listEl) {
+  var tab = listEl.closest('.tab-content'), sp = tab && tab._spacer;
+  if (!sp || !sp.offsetHeight) return;
+  if (reduceMotion.matches) { sp.style.height = '0px'; return; }
+  sp.classList.add('h-anim');
+  sp.style.height = '0px';
+}
+
 function wireCarouselHeight(listEl) {
+  if (!carouselClip(listEl)) return;
   if (!listEl._heightWired) {
     listEl._heightWired = true;
-    var ticking = false;
+    var ticking = false, settleTimer = null;
+    var settle = function() {
+      clearTimeout(settleTimer); settleTimer = null;
+      listEl._scrolling = false;
+      fitCarouselHeight(listEl, false);
+      releaseTabBottom(listEl);
+    };
     listEl.addEventListener('scroll', function() {
+      listEl._scrolling = true;
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(settle, 160);
       if (ticking) return;
       ticking = true;
-      requestAnimationFrame(function() { fitCarouselHeight(listEl, false); ticking = false; });
+      requestAnimationFrame(function() { ticking = false; fitCarouselHeight(listEl, false); });
     }, { passive: true });
+    listEl.addEventListener('scrollend', settle, { passive: true });
     if (window.ResizeObserver) {
       listEl._heightObs = new ResizeObserver(function(entries) {
-        // The row's own height is what we set, so only a width change (rotation, resize) or a card changing counts
-        var real = entries.some(function(e) { return e.target !== listEl || listEl.clientWidth !== listEl._lastW; });
-        listEl._lastW = listEl.clientWidth;
-        if (real) fitCarouselHeight(listEl, true);
+        var widthChanged = listEl.clientWidth !== listEl._lastW;
+        if (widthChanged) { listEl._lastW = listEl.clientWidth; listEl._padY = null; }
+        var cardChanged = entries.some(function(en) { return en.target !== listEl; });
+        if (!widthChanged && !cardChanged) return;
+        // A card's Details animating, or a swipe, already moves smoothly: follow it exactly.
+        // Anything else (new data, a font loading) eases to the new height.
+        fitCarouselHeight(listEl, cardChanged && !widthChanged && !listEl._scrolling && !listEl._animating);
       });
-      listEl._heightObs.observe(listEl);
     }
-    carouselWide.addEventListener && carouselWide.addEventListener('change', function() { fitCarouselHeight(listEl, false); });
+    if (carouselWide.addEventListener) carouselWide.addEventListener('change', function() { fitCarouselHeight(listEl, false); });
   }
-  // Watch the cards themselves (Details opening, a sync changing a card, fonts loading)
-  if (listEl._heightObs) Array.prototype.forEach.call(listEl.children, function(c) { listEl._heightObs.observe(c); });
+  // Watch the row (rotation, resize) and each card (Details, a sync changing a card)
+  if (listEl._heightObs) {
+    listEl._heightObs.disconnect();
+    listEl._heightObs.observe(listEl);
+    Array.prototype.forEach.call(listEl.children, function(c) { listEl._heightObs.observe(c); });
+  }
   fitCarouselHeight(listEl, false);
 }
+
+// Details on a card opens and closes with the same soft curve, and the row grows with it
+function cardMoreSave(key, open) {
+  if (!!openCardSections[key] === open) return;
+  if (open) openCardSections[key] = true; else delete openCardSections[key];
+  try { localStorage.setItem(CARD_OPEN_KEY, JSON.stringify(openCardSections)); } catch (x) {}
+}
+function toggleCardMore(d, open) {
+  cardMoreSave(d.dataset.key, open);
+  var list = d.closest('.account-list');
+  if (reduceMotion.matches || !d.animate) {
+    if (d._anim) finishCardMore(d, true);
+    d.open = open;
+    return;
+  }
+  var from = d.getBoundingClientRect().height;
+  var body = d.querySelector('.card-more-body');
+  // A tap mid-animation turns it around from wherever it is
+  var startOp = d._fade && body ? parseFloat(getComputedStyle(body).opacity) : (open ? 0 : 1);
+  var wasAnimating = !!d._anim;
+  if (d._anim) { d._anim.onfinish = null; d._anim.cancel(); }
+  if (d._fade) { d._fade.cancel(); d._fade = null; }
+  // Measure where it ends: the open height, or the closed one (summary only)
+  d.open = open;
+  var to = d.getBoundingClientRect().height;
+  if (!open) d.open = true; // stays open while it closes, so the content is there to fold away
+  if (Math.abs(to - from) < 1) { d._opening = open; finishCardMore(d, false); return; }
+  d._opening = open;
+  d.classList.toggle('closing', !open);
+  d.classList.add('animating');
+  if (!wasAnimating && list) list._animating = (list._animating || 0) + 1;
+  d._list = list;
+  var dist = Math.abs(to - from);
+  var ms = Math.round(Math.min(CARD_MS + 60, Math.max(320, CARD_MS * Math.sqrt(dist / 160))));
+  d._anim = d.animate([{ height: from + 'px' }, { height: to + 'px' }], { duration: ms, easing: CARD_EASE });
+  if (body) d._fade = body.animate(open ? [{ opacity: startOp, transform: wasAnimating ? 'none' : 'translateY(-4px)' }, { opacity: 1, transform: 'none' }] : [{ opacity: startOp }, { opacity: 0 }],
+    { duration: open ? ms * 0.8 : ms * 0.55, delay: open && !wasAnimating ? ms * 0.12 : 0, easing: open ? 'ease-out' : 'ease-in', fill: 'both' });
+  d._anim.onfinish = function() { finishCardMore(d, false); };
+}
+function finishCardMore(d, quiet) {
+  if (d._anim) { d._anim.onfinish = null; d._anim.cancel(); d._anim = null; if (d._list) d._list._animating = Math.max(0, (d._list._animating || 1) - 1); }
+  if (d._fade) { d._fade.cancel(); d._fade = null; }
+  if (!d._opening) d.open = false;
+  d.classList.remove('closing', 'animating');
+  var list = d._list || d.closest('.account-list');
+  d._list = null;
+  if (list && !quiet) { fitCarouselHeight(list, false); releaseTabBottom(list); }
+}
+document.addEventListener('click', function(e) {
+  var sum = e.target.closest && e.target.closest('summary');
+  var d = sum && sum.parentElement;
+  if (!d || !d.classList.contains('card-more')) return;
+  e.preventDefault();
+  toggleCardMore(d, d._anim ? !d._opening : !d.open);
+});
 
 function accountCard(account, type) {
   var bal = getDisplayBalance(account, type);
@@ -6256,10 +6382,8 @@ function moreSection(key, summary, body) {
 }
 document.addEventListener('toggle', function(e) {
   var d = e.target;
-  if (!(d.classList && d.classList.contains('card-more'))) return;
-  if (!!openCardSections[d.dataset.key] === d.open) return;
-  if (d.open) openCardSections[d.dataset.key] = true; else delete openCardSections[d.dataset.key];
-  try { localStorage.setItem(CARD_OPEN_KEY, JSON.stringify(openCardSections)); } catch (x) {}
+  if (!(d.classList && d.classList.contains('card-more')) || d._anim) return;
+  cardMoreSave(d.dataset.key, d.open);
 }, true);
 
 // In-app picker sheet instead of the native select popup (keeps the app's look)
