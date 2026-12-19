@@ -3191,5 +3191,11 @@ html.boot-locked #screen-login { visibility: hidden; }
 #parts-remove { display: block; margin: 8px auto 0; min-height: 40px; font-size: 0.8125rem; }
 #parts-remove[hidden] { display: none; }
 #tx-action-sheet .txs-breakdown { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M4 6h16M4 12h11M4 18h6'/%3E%3C/svg%3E"); }
-/* Three across leaves no room for icons; one across (editing) shows Breakdown's */
-#tx-action-sheet .action-sheet:not(.is-editing) .txs-seg .action-toggle::before { display: none; }
+/* Three across: each keeps its icon, a little smaller and closer so the words fit on narrow phones */
+#tx-action-sheet .action-sheet:not(.is-editing) .txs-seg { gap: 8px; }
+#tx-action-sheet .action-sheet:not(.is-editing) .txs-seg .action-toggle { gap: 6px; padding: 0 6px; font-size: 0.875rem; white-space: nowrap; }
+#tx-action-sheet .action-sheet:not(.is-editing) .txs-seg .action-toggle::before { flex: none; width: 16px; height: 16px; }
+/* Narrow phones: icon over the word, so "Reimbursed" never touches the edges */
+@media (max-width: 379px) {
+  #tx-action-sheet .action-sheet:not(.is-editing) .txs-seg .action-toggle { flex-direction: column; gap: 3px; font-size: 0.8125rem; }
+}
