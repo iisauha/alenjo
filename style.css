@@ -3152,3 +3152,44 @@ html.boot-locked #screen-login { visibility: hidden; }
 /* The links row only takes up space (and a gap) when something in it shows */
 #tx-action-sheet .action-sheet:not(.is-editing) .txs-links:not(:has(#btn-delete-tx:not([hidden]))),
 #tx-action-sheet .is-editing .txs-links:not(:has(.action-option-clear:not([hidden]))) { display: none; }
+
+/* Break up by category: on the transaction popup, the parts as a group (category left, amount
+   right, "the rest" last); tap it, or Breakdown, to change them. */
+#tx-action-sheet .txs-part { min-height: 44px; cursor: pointer; }
+.txs-part-cat { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9375rem; font-weight: 500; }
+.txs-part-cat small { margin-left: 4px; font-size: 0.75rem; font-weight: 400; color: var(--text-muted); }
+.txs-part-amt { flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: 0.9375rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+/* Reimbursed · Breakdown · Ignore. While editing, Reimbursed and Ignore step away (as before)
+   and Breakdown stays, full width, so a purchase can still be broken up from there. */
+#tx-action-sheet .txs-seg { grid-template-columns: 1fr 1fr 1fr; }
+#tx-action-sheet .is-editing .txs-seg { display: grid; grid-template-columns: 1fr; }
+#tx-action-sheet .is-editing .txs-seg .action-toggle[data-toggle] { display: none; }
+.recat-break { display: block; width: 100%; min-height: 44px; margin-bottom: 10px; border: none; border-radius: 14px; background: var(--group-bg); color: var(--accent); font: 600 0.9375rem 'Inter', sans-serif; cursor: pointer; }
+#recat-picker.editing .recat-break { display: none; }
+
+/* The picker: one row per part (category picker, amount, remove), then the rest */
+.parts-list { margin-top: 4px; }
+.parts-row { position: relative; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 8px 0 16px; }
+.parts-list > * + .parts-row::before { content: ''; position: absolute; top: 0; left: 16px; right: 0; height: 1px; background: var(--hairline); pointer-events: none; }
+.parts-cat { position: relative; flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 0.9375rem; font-weight: 500; color: var(--text); cursor: pointer; }
+.parts-cat > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.parts-cat > svg { flex: none; color: var(--text-muted); }
+.parts-cat.is-empty > span { color: var(--text-muted); font-weight: 400; }
+/* The phone's own picker opens on tap: the select covers the label, invisibly */
+.parts-cat select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.parts-amt { flex: none; display: inline-flex; align-items: center; gap: 2px; width: 104px; min-height: 40px; padding: 0 10px; border: 1.5px solid transparent; border-radius: 10px; background: var(--sheet-bg); font: 600 1rem 'Inter', sans-serif; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.parts-amt:focus-within { border-color: var(--accent); }
+.parts-amt input { flex: 1; min-width: 0; width: 100%; padding: 0; border: none; background: transparent; color: var(--text); font: 600 max(16px, 1rem) 'Inter', sans-serif; font-variant-numeric: tabular-nums; text-align: right; outline: none; }
+.parts-del { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 44px; padding: 0; border: none; background: none; color: var(--text-muted); cursor: pointer; }
+.parts-row.is-rest { padding-right: 16px; }
+.parts-rest { flex: none; display: flex; flex-direction: column; align-items: flex-end; }
+.parts-rest small { font-size: 0.6875rem; color: var(--text-muted); }
+.parts-rest b { font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.parts-rest b.is-over { color: var(--danger); }
+.parts-add { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 4px; padding: 0 4px; border: none; background: none; color: var(--accent); font: 600 0.9375rem 'Inter', sans-serif; cursor: pointer; }
+#parts-preview.is-error { color: var(--danger); }
+#parts-remove { display: block; margin: 8px auto 0; min-height: 40px; font-size: 0.8125rem; }
+#parts-remove[hidden] { display: none; }
+#tx-action-sheet .txs-breakdown { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M4 6h16M4 12h11M4 18h6'/%3E%3C/svg%3E"); }
+/* Three across leaves no room for icons; one across (editing) shows Breakdown's */
+#tx-action-sheet .action-sheet:not(.is-editing) .txs-seg .action-toggle::before { display: none; }

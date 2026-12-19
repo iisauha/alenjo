@@ -273,9 +273,15 @@ Each component lists its look, its states, and the rules that keep it consistent
 ### Transaction sheet (`.txs-*`)
 - The amount big on top (Inter 600, 36px) with its tags under it (Split, Adjusted), then the
   logo and name, the date, and a two-column grid (status, how it was paid, category, split).
-- Under the grid, one block per thing, each exactly 12px apart: the card it was on, Request on
-  Venmo (split only), the note, Reimbursed / Ignore. Done sticks to the bottom, 12px under the
-  last block. No merchant website or map (Plaid's location is too often wrong).
+- Under the grid, one block per thing, each exactly 12px apart: the breakdown (only when broken
+  up), the card it was on, Request on Venmo (split only), the note, Reimbursed / Breakdown /
+  Ignore. Done sticks to the bottom, 12px under the last block.
+- Breakdown: one purchase across categories ($70 at Amazon: $10 Gifts, $20 Home, the rest
+  Shopping). The parts are a group, category left and amount right, "the rest" last; Breakdown
+  shows as on when there are parts. Its picker has one row per part (the phone's own category
+  picker, an amount, ×), then the rest in the main category. Parts are out of the full receipt:
+  split or adjusted, each shrinks by the same share ("of $10.00" next to what counts). Each part
+  counts toward its own category in the chart, budgets, the category filter and the export. No merchant website or map (Plaid's location is too often wrong).
 - The pencil top right turns on editing: a small grey pencil appears next to everything you can
   change, the amount and name are typed in place, and Done becomes Save. Each edit applies to
   this one transaction.

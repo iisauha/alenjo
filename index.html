@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MwIhONDr9terlVgaDowJvFn9JMHPot58/xw+YcuJny8=' 'sha256-yvYH4vQhXKQUx2BdS0jID8RcuhoiygWYzIP5J2PP21c=' 'sha256-WvEh6WACgVlM9/shvfoweZtZMMCLE57IhrsPAEDmgU8=' 'sha256-Sx9+iPSs+ig2b4LprbNOdTvqUnHWR5cyJBFXkgkXjzI=' 'sha256-wyxfoJWXHZkdi4Yx9mkcS18RXTiJ9LIZToVt4VqU8k0=' 'sha256-/V+OC+/fp3WYmF8W/dhv8jP1P6ME5WetM8tkoma7esc=' 'sha256-A+/zbYPBdij3C7AdfbaNCjVSxWFATh/M4hTXb+6YPDs=' https://cdn.plaid.com https://cdn.jsdelivr.net; worker-src 'self'; connect-src 'self' https://itkufrockebnlzcroigc.supabase.co wss://itkufrockebnlzcroigc.supabase.co https://*.plaid.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; frame-src https://cdn.plaid.com https://*.plaid.com; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MwIhONDr9terlVgaDowJvFn9JMHPot58/xw+YcuJny8=' 'sha256-yvYH4vQhXKQUx2BdS0jID8RcuhoiygWYzIP5J2PP21c=' 'sha256-WvEh6WACgVlM9/shvfoweZtZMMCLE57IhrsPAEDmgU8=' 'sha256-GWvzHbaq35PsHb3Xm0TuoFhtWVjddJjuuON/mfefB5o=' 'sha256-wyxfoJWXHZkdi4Yx9mkcS18RXTiJ9LIZToVt4VqU8k0=' 'sha256-/V+OC+/fp3WYmF8W/dhv8jP1P6ME5WetM8tkoma7esc=' 'sha256-A+/zbYPBdij3C7AdfbaNCjVSxWFATh/M4hTXb+6YPDs=' https://cdn.plaid.com https://cdn.jsdelivr.net; worker-src 'self'; connect-src 'self' https://itkufrockebnlzcroigc.supabase.co wss://itkufrockebnlzcroigc.supabase.co https://*.plaid.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; frame-src https://cdn.plaid.com https://*.plaid.com; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -88,7 +88,7 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <!-- Version is stamped by ./release.sh; installed apps compare it with /version.json and update themselves -->
-  <script>var _v = '20261218181307';</script>
+  <script>var _v = '20261219195657';</script>
   <style>
     /* Paint the background and hide every screen until style.css arrives,
        so the raw page never flashes on load */
@@ -96,7 +96,7 @@
     html[data-theme="dark"], html[data-theme="dark"] body { background: #1C1B17; }
     .screen { display: none; }
   </style>
-  <link rel="stylesheet" href="style.css?v=20261218181307">
+  <link rel="stylesheet" href="style.css?v=20261219195657">
 </head>
 <body>
 
@@ -1014,6 +1014,7 @@
           <button type="button" class="txs-fact" id="txs-cat"><span class="txs-fact-label">Category</span><span class="txs-fact-val"><span id="txs-cat-val"></span><svg class="txs-pen" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg></span></button>
           <button type="button" class="txs-fact" id="txs-split"><span class="txs-fact-label">Split</span><span class="txs-fact-val"><span id="txs-split-val"></span><svg class="txs-pen" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg></span></button>
         </div>
+        <div class="txs-group txs-parts" id="txs-parts" hidden></div>
         <div class="txs-card" id="txs-card" hidden>
           <span class="txs-card-art" id="txs-card-art"></span>
           <span class="txs-card-text"><span id="txs-card-name"></span><span class="txs-card-mask" id="txs-card-mask"></span></span>
@@ -1025,8 +1026,9 @@
             <textarea id="tx-note" rows="1" maxlength="500" placeholder="Add a note"></textarea>
           </label>
         </div>
-        <div class="txs-seg" role="group" aria-label="Leave out of spending">
+        <div class="txs-seg" role="group" aria-label="Reimbursed, break down by category, or ignore">
           <button type="button" class="action-toggle" data-toggle="reimbursed">Reimbursed</button>
+          <button type="button" class="action-toggle txs-breakdown" id="txs-breakdown" aria-pressed="false">Breakdown</button>
           <button type="button" class="action-toggle" data-toggle="ignored">Ignore</button>
         </div>
         <div class="txs-links">
@@ -1051,6 +1053,14 @@
         <p id="split-preview" class="split-preview"></p>
         <button type="button" id="split-to-adjusted" class="signin-link" hidden>This wasn’t a split, it’s an adjusted amount</button>
         <button type="button" id="split-remove" class="signin-link txs-danger" hidden>Remove split</button>
+      </div>
+      <div id="parts-picker" class="action-sheet-sub" hidden>
+        <button class="sub-picker-back" id="parts-back">Back</button>
+        <p class="action-sub-title">Break up <span class="split-total" id="parts-total"></span></p>
+        <div class="txs-group parts-list" id="parts-list"></div>
+        <button type="button" class="parts-add" id="parts-add"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add a category</button>
+        <p id="parts-preview" class="split-preview" aria-live="polite"></p>
+        <button type="button" id="parts-remove" class="signin-link txs-danger" hidden>Remove breakdown</button>
       </div>
       <div id="logo-picker" class="action-sheet-sub" hidden>
         <button class="sub-picker-back" id="logo-back">Back</button>
@@ -1093,6 +1103,7 @@
           <input type="text" id="recat-custom-input" class="app-input" maxlength="40" placeholder="New category" enterkeyhint="done">
           <button class="btn-primary" id="recat-custom-apply" type="button">Add</button>
         </div>
+        <button type="button" class="recat-break" id="recat-break">Break up across categories</button>
         <div id="recat-list" class="recat-list"></div>
       </div>
       <button class="action-sheet-cancel" id="action-sheet-cancel">Done</button>
@@ -1100,7 +1111,7 @@
     <div class="txs-confirm" id="txs-reset-confirm" hidden>
       <div class="txs-confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="txs-reset-title">
         <p class="txs-confirm-title" id="txs-reset-title">Undo all your changes?</p>
-        <p class="txs-confirm-text">This goes back to what your bank sent: the name, amount, date and category, with no split, note, Reimbursed or Ignore. It can’t be undone.</p>
+        <p class="txs-confirm-text">This goes back to what your bank sent: the name, amount, date and category, with no split, breakdown, note, Reimbursed or Ignore. It can’t be undone.</p>
         <button type="button" class="txs-confirm-btn is-danger" id="txs-reset-yes">Undo all changes</button>
         <button type="button" class="txs-confirm-btn" id="txs-reset-no">Cancel</button>
       </div>
