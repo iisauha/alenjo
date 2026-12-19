@@ -4516,11 +4516,14 @@ function budgetSuggestion(cat, side) {
   (txData || []).forEach(function(tx) {
     var eff = getEffectiveTx(tx), k = (eff.date || tx.date || '').substring(0, 7);
     if (k) hasData[k] = true;
-    if (eff.excluded || tx.pending || isTransferCategory(baseCategory(eff.category))) return;
+    if (eff.excluded || tx.pending) return;
     if ((side === 'in') !== (eff.amount < 0)) return;
-    // The Income pill is all money in, so its average is too
-    if (!(side === 'in' && cat === 'Income') && normalizeCategory(eff.category) !== cat) return;
-    byMonth[k] = (byMonth[k] || 0) + Math.abs(eff.amount);
+    effSlices(eff).forEach(function(sl) {
+      if (isTransferCategory(baseCategory(sl.category))) return;
+      // The Income pill is all money in, so its average is too
+      if (!(side === 'in' && cat === 'Income') && normalizeCategory(sl.category) !== cat) return;
+      byMonth[k] = (byMonth[k] || 0) + Math.abs(sl.amount);
+    });
   });
   var months = Object.keys(hasData).filter(function(k) { return k < curKey; }).sort().reverse().slice(0, 3);
   if (!months.length && hasData[curKey]) months = [curKey];
@@ -4535,8 +4538,8 @@ function budgetCategories(side) {
   var seen = {};
   (txData || []).forEach(function(tx) {
     var eff = getEffectiveTx(tx);
-    if (eff.excluded || eff.amount >= 0 || isTransferCategory(baseCategory(eff.category))) return;
-    seen[normalizeCategory(eff.category)] = true;
+    if (eff.excluded || eff.amount >= 0) return;
+    effSlices(eff).forEach(function(sl) { if (!isTransferCategory(baseCategory(sl.category))) seen[normalizeCategory(sl.category)] = true; });
   });
   Object.keys(budgets).forEach(function(m) { Object.keys(budgets[m].in).forEach(function(c) { seen[c] = true; }); });
   return Object.keys(seen).filter(function(c) { return c && c !== 'Uncategorized'; }).sort(function(x, y) { return x.localeCompare(y); });
@@ -5886,7 +5889,7 @@ async function loadTransactions() {
   }
 
   // Load user actions and ignore rules
-  var actionsResult = await fetchAllRows(function() { return sb.from('transaction_actions').select('transaction_id, action_type, split_ways, split_portion, amount_override, category_override, nickname, note, date_override, logo_override').order('transaction_id'); });
+  var actionsResult = await fetchAllRows(function() { return sb.from('transaction_actions').select('transaction_id, action_type, split_ways, split_portion, amount_override, category_override, nickname, note, date_override, logo_override, category_parts').order('transaction_id'); });
   txActions = {};
   if (actionsResult.data) {
     actionsResult.data.forEach(function(a) { txActions[a.transaction_id] = a; });
@@ -6062,8 +6065,34 @@ function getEffectiveTx(tx) {
     result.isRecategorized = true;
     result.category = action.category_override;
   }
+  // Broken up by category: the parts are what was on the receipt (out of the full amount); the
+  // rest stays in the main category. Split or adjusted, every part shrinks by the same share
+  // ($70 split 2 ways with $10 Gifts: $5 Gifts), and the rest takes any rounding cent.
+  var cp = categoryParts(action);
+  if (cp.length && !result.excluded) {
+    var sign = result.amount < 0 ? -1 : 1, left = Math.round(Math.abs(result.amount) * 100), list = [];
+    var full = Math.abs(tx.amount), share = full > 0 ? Math.min(1, Math.abs(result.amount) / full) : 1;
+    result.partsShare = share;
+    cp.forEach(function(p) {
+      var c = Math.min(left, Math.round(p.amount * share * 100));
+      if (c > 0) { list.push({ category: p.category, amount: sign * c / 100, receipt: p.amount }); left -= c; }
+    });
+    if (list.length) {
+      result.isBrokenUp = true;
+      result.parts = (left > 0 ? [{ category: result.category, amount: sign * left / 100, rest: true }] : []).concat(list);
+    }
+  }
   return result;
 }
+// The parts saved on a transaction: [{ category, amount }] (amounts positive, in dollars)
+function categoryParts(action) {
+  var p = action && action.category_parts;
+  if (typeof p === 'string') { try { p = JSON.parse(p); } catch (e) { p = null; } }
+  if (!Array.isArray(p)) return [];
+  return p.filter(function(x) { return x && x.category && +x.amount > 0; }).map(function(x) { return { category: String(x.category), amount: Math.round(+x.amount * 100) / 100 }; });
+}
+// Where a transaction's counted money goes, category by category (one slice unless broken up)
+function effSlices(eff) { return eff.parts || [{ category: eff.category, amount: eff.amount }]; }
 
 var activeCategoryFilter = null;
 var showIgnoredTx = localStorage.getItem('alenjo_show_ignored') === 'true';
@@ -6184,8 +6213,8 @@ function renderTransactionMonth() {
   // Filter by active category if pie slice clicked
   if (activeCategoryFilter) {
     displayTx = displayTx.filter(function(tx) {
-      var eff = getEffectiveTx(tx);
-      return normalizeCategory(eff.category) === activeCategoryFilter;
+      // A transaction broken up by category shows under each of its categories
+      return effSlices(getEffectiveTx(tx)).some(function(sl) { return normalizeCategory(sl.category) === activeCategoryFilter; });
     });
   }
 
@@ -6197,7 +6226,7 @@ function renderTransactionMonth() {
   if (incomeMode) {
     displayTx = displayTx.filter(function(tx) {
       var eff = getEffectiveTx(tx);
-      return !eff.excluded && eff.amount < 0 && !isTransferCategory(baseCategory(eff.category));
+      return !eff.excluded && eff.amount < 0 && effSlices(eff).some(function(sl) { return !isTransferCategory(baseCategory(sl.category)); });
     });
   }
 
@@ -6207,18 +6236,21 @@ function renderTransactionMonth() {
   filtered.forEach(function(tx) {
     var eff = getEffectiveTx(tx);
     if (eff.excluded) return;
-    var cat = normalizeCategory(eff.category);
-    // Transfers stay out of spending even if you renamed or deleted that category
-    if (isTransferCategory(baseCategory(eff.category))) return;
-    // The chart, chips and big number follow whichever side you're looking at
-    var amt = Math.abs(eff.amount), isOut = eff.amount > 0;
-    if (isOut) { spent += amt; outByCat[cat] = (outByCat[cat] || 0) + amt; } else moneyIn += amt;
-    if (isOut === !incomeMode) {
-      byCategory[cat] = (byCategory[cat] || 0) + amt;
-      var day = parseInt(eff.date.substring(8, 10), 10);
-      byDay[day] = byDay[day] || {};
-      byDay[day][cat] = (byDay[day][cat] || 0) + amt;
-    }
+    // Broken up by category: each part counts toward its own category
+    effSlices(eff).forEach(function(sl) {
+      var cat = normalizeCategory(sl.category);
+      // Transfers stay out of spending even if you renamed or deleted that category
+      if (isTransferCategory(baseCategory(sl.category))) return;
+      // The chart, chips and big number follow whichever side you're looking at
+      var amt = Math.abs(sl.amount), isOut = eff.amount > 0;
+      if (isOut) { spent += amt; outByCat[cat] = (outByCat[cat] || 0) + amt; } else moneyIn += amt;
+      if (isOut === !incomeMode) {
+        byCategory[cat] = (byCategory[cat] || 0) + amt;
+        var day = parseInt(eff.date.substring(8, 10), 10);
+        byDay[day] = byDay[day] || {};
+        byDay[day][cat] = (byDay[day][cat] || 0) + amt;
+      }
+    });
   });
   if (activeCategoryFilter && !byCategory[activeCategoryFilter]) activeCategoryFilter = null;
   var shownSpent = activeCategoryFilter ? byCategory[activeCategoryFilter] : (incomeMode ? moneyIn : spent);
@@ -6380,6 +6412,12 @@ function renderTransactionMonth() {
       var eff = getEffectiveTx(tx);
       var name = eff.nickname || tx.enriched_merchant_name || tx.merchant_name || tx.name || 'Unknown';
       var cat = normalizeCategory(eff.category);
+      // Broken up: "Shopping +2". Filtered to one of its categories: that part and its amount
+      var partShown = null;
+      if (eff.parts) {
+        if (activeCategoryFilter) partShown = eff.parts.find(function(sl) { return normalizeCategory(sl.category) === activeCategoryFilter; }) || null;
+        cat = partShown ? normalizeCategory(partShown.category) + ' · part of ' + formatMoney(Math.abs(eff.amount)) : normalizeCategory(eff.parts[0].category) + ' +' + (eff.parts.length - 1);
+      }
       var acctName = accountMap[tx.plaid_account_id] || (tx.plaid_account_id ? 'Account' : 'Cash');
       var income = tx.amount < 0;
       var tags = '';
@@ -6396,7 +6434,7 @@ function renderTransactionMonth() {
       var logoSrc = pic(txLogoUrl(tx, eff));
       var avatar = '<span class="act-avatar" data-i="' + esc(name.charAt(0).toUpperCase()) + '">' +
         (logoSrc ? '<img src="' + esc(logoSrc) + '" alt="" loading="lazy" data-hide-broken>' : '') + '</span>';
-      var amountMain = (income ? '+' : '−') + formatMoney((eff.isSplit || eff.isAdjusted) && !eff.excluded ? eff.amount : tx.amount);
+      var amountMain = (income ? '+' : '−') + formatMoney(partShown ? partShown.amount : (eff.isSplit || eff.isAdjusted) && !eff.excluded ? eff.amount : tx.amount);
       html += '<div class="tx-row act-row' + (eff.excluded || movedEarlier[tx.id] ? ' is-excluded' : '') + '" role="button" tabindex="0" data-txid="' + esc(tx.id) + '">' +
         avatar +
         '<span class="act-row-main"><span class="act-row-name">' + esc(name) + '</span>' +
@@ -6745,11 +6783,14 @@ function exportRows(month) {
       : eff.isAdjusted ? 'Adjusted'
       : eff.isSplit ? (eff.splitWays ? 'Split ' + eff.splitWays + ' ways' : 'Split')
       : !tx.plaid_account_id ? 'Manual' : '';
-    rows.push({
-      date: eff.date, name: eff.nickname || tx.merchant_name || tx.name || 'Unknown',
-      category: normalizeCategory(eff.category),
-      account: tx.plaid_account_id ? acct[tx.plaid_account_id] || 'Account' : 'Cash',
-      amount: -eff.amount, full: -tx.amount, status: status, note: eff.note || ''
+    // Broken up by category: one row per part, so each category's total is right
+    effSlices(eff).forEach(function(sl) {
+      rows.push({
+        date: eff.date, name: eff.nickname || tx.merchant_name || tx.name || 'Unknown',
+        category: normalizeCategory(sl.category),
+        account: tx.plaid_account_id ? acct[tx.plaid_account_id] || 'Account' : 'Cash',
+        amount: -sl.amount, full: -tx.amount, status: status || (eff.parts ? 'Broken up' : ''), note: eff.note || ''
+      });
     });
   });
   return rows;
@@ -7104,6 +7145,7 @@ function openActionSheet(tx) {
 
   // Reset sub-pickers
   $('#split-picker').hidden = true;
+  $('#parts-picker').hidden = true;
   $('#recat-picker').hidden = true;
   $('#edit-picker').hidden = true;
   $('#logo-picker').hidden = true;
@@ -7152,14 +7194,15 @@ function renderTxSheetInner(tx) {
   $('#txs-amt-sub').textContent = eff.beforeTracking ? 'Before you added this account · not counted' : eff.excluded ? (eff.actionType === 'reimbursed' ? 'Reimbursed · not counted in spending' : 'Ignored · not counted in spending')
     : tx.pending ? 'Pending' : '';
 
-  $('#txs-cat-val').textContent = normalizeCategory(eff.category);
+  $('#txs-cat-val').textContent = eff.parts ? normalizeCategory(eff.parts[0].category) + ' +' + (eff.parts.length - 1) : normalizeCategory(eff.category);
+  renderTxParts(eff, income);
   $('#txs-split-val').textContent = action.split_ways > 1 ? action.split_ways + ' ways' : action.split_portion > 0 ? 'Custom' : 'Off';
   renderVenmoRequest(tx, eff, action, income);
-  document.querySelectorAll('#tx-action-options .action-toggle').forEach(function(btn) {
+  document.querySelectorAll('#tx-action-options .action-toggle[data-toggle]').forEach(function(btn) {
     btn.classList.toggle('active', action.action_type === btn.dataset.toggle);
     btn.setAttribute('aria-pressed', action.action_type === btn.dataset.toggle);
   });
-  var changed = !!(action.action_type || action.split_ways || action.split_portion || action.amount_override != null || action.category_override || action.nickname || action.date_override || action.note);
+  var changed = !!(action.action_type || action.split_ways || action.split_portion || action.amount_override != null || action.category_override || action.nickname || action.date_override || action.note || categoryParts(action).length);
   document.querySelector('.action-option-clear').hidden = !changed;
   $('#btn-delete-tx').hidden = !(tx.id && tx.id.indexOf('manual_') === 0);
   var delBtn = $('#btn-delete-tx');
@@ -7229,9 +7272,12 @@ function txPendingEdits(validate) {
   }
   if (txDraftLogo !== undefined) upd.logo_override = txDraftLogo === 'auto' ? null : txDraftLogo;
   var saved = txActions[tx.id] || {};
-  Object.keys(upd).forEach(function(k) { if (!sameVal(upd[k], saved[k])) out.updates[k] = upd[k]; });
+  Object.keys(upd).forEach(function(k) {
+    if (k === 'category_parts') { if (JSON.stringify(categoryParts({ category_parts: upd[k] })) !== JSON.stringify(categoryParts(saved))) out.updates[k] = upd[k]; return; }
+    if (!sameVal(upd[k], saved[k])) out.updates[k] = upd[k];
+  });
   // Splitting or adjusting something you'd ignored counts it again (same as before)
-  if ((out.updates.split_ways || out.updates.split_portion || out.updates.category_override) && (saved.action_type === 'ignored' || saved.action_type === 'reimbursed')) out.updates.action_type = null;
+  if ((out.updates.split_ways || out.updates.split_portion || out.updates.category_override || (out.updates.category_parts && out.updates.category_parts.length)) && (saved.action_type === 'ignored' || saved.action_type === 'reimbursed')) out.updates.action_type = null;
   return out;
 }
 function txHasEdits() { var r = txPendingEdits(false); return Object.keys(r.updates).length > 0 || r.logo !== undefined; }
@@ -7245,6 +7291,7 @@ function setTxEditing(on) {
 function saveTxEdits() {
   var r = txPendingEdits(true);
   if (splitError) r.error = splitError;
+  if (partsError) r.error = partsError;
   if (r.error) { showToast(r.error); return false; }
   var tx = actionTx, any = Object.keys(r.updates).length > 0 || r.logo !== undefined;
   txEditing = false; txDraft = {}; txDraftLogo = undefined;
@@ -7605,9 +7652,10 @@ actionSheet.addEventListener('click', function(e) {
 
 // Back to main options from any sub-picker
 function showMainOptions() {
-  splitBase = null; splitError = null;
+  splitBase = null; splitError = null; partsBase = null; partsError = null;
   $('#tx-action-options').hidden = false;
   $('#split-picker').hidden = true;
+  $('#parts-picker').hidden = true;
   $('#edit-picker').hidden = true;
   $('#recat-picker').hidden = true;
   if ($('#logo-picker')) $('#logo-picker').hidden = true;
@@ -7622,6 +7670,7 @@ function showSubPicker(pickerId) {
   // Hide main options and detail/status
   $('#tx-action-options').hidden = true;
   $('#split-picker').hidden = true;
+  $('#parts-picker').hidden = true;
   $('#edit-picker').hidden = true;
   $('#recat-picker').hidden = true;
   if ($('#logo-picker')) $('#logo-picker').hidden = true;
@@ -7638,7 +7687,7 @@ $('#edit-back').addEventListener('click', showMainOptions);
 $('#recat-back').addEventListener('click', showMainOptions);
 
 // Toggle click handlers
-document.querySelectorAll('.action-toggle').forEach(function(btn) {
+document.querySelectorAll('.action-toggle[data-toggle]').forEach(function(btn) {
   btn.addEventListener('click', function() {
     if (!actionTxId) return;
     var toggle = btn.dataset.toggle;
@@ -7812,6 +7861,133 @@ function openSplitPicker() {
   });
 })();
 
+// ---- Break up by category: one purchase, several categories ($70 at Amazon: $10 Gifts, $20 Home,
+// the rest Shopping). Each part counts toward its own category; whatever you don't assign stays in
+// the main category. Like the split, every change goes into your unsaved edits until Save.
+var PEN_SVG = '<svg class="txs-pen" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg>';
+function renderTxParts(eff) {
+  var box = $('#txs-parts'), btn = $('#txs-breakdown');
+  if (!box) return;
+  // Breakdown sits between Reimbursed and Ignore; it shows as on when the purchase is broken up
+  btn.classList.toggle('active', !!eff.parts);
+  btn.setAttribute('aria-pressed', !!eff.parts);
+  if (!eff.parts) { box.hidden = true; box.innerHTML = ''; return; }
+  box.hidden = false;
+  var rest = eff.parts.filter(function(sl) { return sl.rest; });
+  box.innerHTML = eff.parts.filter(function(sl) { return !sl.rest; }).concat(rest).map(function(sl) {
+    return '<button type="button" class="txs-row txs-part" data-parts-open>' +
+      // Split or adjusted: the receipt amount next to what counts ("of $10.00")
+      '<span class="txs-part-cat">' + esc(normalizeCategory(sl.category)) + (sl.rest ? ' <small>the rest</small>' : eff.partsShare < 0.9995 && sl.receipt ? ' <small>of ' + formatMoney(sl.receipt) + '</small>' : '') + '</span>' +
+      '<span class="txs-part-amt">' + formatMoney(Math.abs(sl.amount)) + PEN_SVG + '</span></button>';
+  }).join('');
+}
+var partsBase = null, partsError = null, partsRows = [], partsMain = '', partsTotalAmt = 0;
+function partsBankCat() { return normalizeCategory(actionTx.enriched_category_primary || actionTx.category); }
+function openPartsPicker() {
+  if (!actionTx) return;
+  if (!txEditing) setTxEditing(true);
+  partsBase = Object.assign({}, txDraft); partsError = null;
+  var a = txDraftAction();
+  // Parts are out of the full receipt; a split then shrinks each one by the same share
+  partsTotalAmt = Math.abs(actionTx.amount);
+  partsMain = normalizeCategory(a.category_override || actionTx.enriched_category_primary || actionTx.category);
+  partsRows = categoryParts(a).map(function(p) { return { category: normalizeCategory(p.category), amount: p.amount.toFixed(2) }; });
+  if (!partsRows.length) partsRows.push({ category: '', amount: '' });
+  $('#parts-total').textContent = formatMoney(partsTotalAmt);
+  $('#parts-remove').hidden = !categoryParts(a).length;
+  showSubPicker('#parts-picker');
+  renderPartsList();
+}
+function partsCatSelect(value, i) {
+  var cats = allCategories().filter(function(c) { return !isTransferCategory(c); });
+  if (value && cats.indexOf(value) < 0) cats.unshift(value);
+  return '<label class="parts-cat' + (value ? '' : ' is-empty') + '"><span>' + esc(value || 'Category') + '</span>' +
+    '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>' +
+    '<select data-cat-i="' + i + '" aria-label="Category">' + (value ? '' : '<option value="" selected disabled>Pick a category</option>') +
+    cats.map(function(c) { return '<option' + (c === value ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></label>';
+}
+function renderPartsList() {
+  var html = partsRows.map(function(r, i) {
+    return '<div class="parts-row">' + partsCatSelect(r.category, i) +
+      '<span class="parts-amt">$<input type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" data-amt-i="' + i + '" value="' + esc(r.amount) + '" aria-label="Amount for ' + esc(r.category || 'this part') + '"></span>' +
+      '<button type="button" class="parts-del" data-del-i="' + i + '" aria-label="Remove this part"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>';
+  }).join('');
+  // The rest stays in the main category (pick a different one here too)
+  html += '<div class="parts-row is-rest">' + partsCatSelect(partsMain, 'main') +
+    '<span class="parts-rest"><small>The rest</small><b id="parts-rest-amt"></b></span></div>';
+  $('#parts-list').innerHTML = html;
+  holdParts();
+}
+function holdParts() {
+  if (!actionTx || !txEditing || !partsBase) return;
+  var cents = Math.round(partsTotalAmt * 100), used = 0, list = [];
+  partsError = null;
+  partsRows.forEach(function(r) {
+    var v = parseFloat(r.amount);
+    if (r.amount === '' || isNaN(v)) { if (r.category && r.amount !== '' && !partsError) partsError = 'Enter an amount for ' + r.category; return; }
+    if (v < 0) { partsError = partsError || 'Enter an amount of $0 or more'; return; }
+    if (!r.category) { if (v > 0) partsError = partsError || 'Pick a category for ' + formatMoney(v); return; }
+    var c = Math.round(v * 100);
+    if (c > 0) { list.push({ category: r.category, amount: c / 100 }); used += c; }
+  });
+  var left = cents - used;
+  if (left < 0) partsError = partsError || 'That’s ' + formatMoney(-left / 100) + ' more than ' + formatMoney(partsTotalAmt);
+  var restEl = $('#parts-rest-amt');
+  if (restEl) { restEl.textContent = formatMoney(Math.max(0, left) / 100); restEl.classList.toggle('is-over', left < 0); }
+  var prev = $('#parts-preview');
+  prev.classList.toggle('is-error', !!partsError);
+  var counted = withTxPreview(function() { return txCountedAmount(actionTx); }), share = partsTotalAmt > 0 ? counted / partsTotalAmt : 1;
+  prev.textContent = partsError || (!list.length ? 'Pick a category and how much of the receipt went to it.'
+    : share < 0.9995 ? 'You count ' + formatMoney(counted) + ' of this, so each part counts at ' + (Math.round(share * 1000) / 10) + '% toward its category.'
+    : 'Each part counts toward its own category in your spending and budgets.');
+  txDraft = Object.assign({}, partsBase);
+  var bank = partsBankCat();
+  txDraft.category_override = partsMain === bank ? null : partsMain;
+  if (!partsError) txDraft.category_parts = list.length ? list : null;
+  renderTxSheet(actionTx);
+}
+(function wireParts() {
+  var list = $('#parts-list');
+  if (!list) return;
+  $('#txs-breakdown').addEventListener('click', openPartsPicker);
+  $('#txs-parts').addEventListener('click', function(e) { if (e.target.closest('[data-parts-open]')) openPartsPicker(); });
+  // Back keeps what you entered; if something doesn't add up, say so and stay here
+  $('#parts-back').addEventListener('click', function() { if (partsError) { showToast(partsError); return; } showMainOptions(); });
+  $('#recat-break').addEventListener('click', openPartsPicker);
+  list.addEventListener('change', function(e) {
+    var sel = e.target.closest('select[data-cat-i]');
+    if (!sel) return;
+    var i = sel.getAttribute('data-cat-i');
+    if (i === 'main') partsMain = sel.value; else partsRows[+i].category = sel.value;
+    // Picked a category: straight to its amount if it doesn't have one yet
+    var focusAmt = i !== 'main' && !partsRows[+i].amount;
+    renderPartsList();
+    if (focusAmt) { var inp = list.querySelector('[data-amt-i="' + i + '"]'); if (inp) inp.focus(); }
+  });
+  list.addEventListener('input', function(e) {
+    var inp = e.target.closest('input[data-amt-i]');
+    if (!inp) return;
+    partsRows[+inp.getAttribute('data-amt-i')].amount = inp.value;
+    holdParts();
+  });
+  list.addEventListener('keydown', function(e) { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); e.target.blur(); } });
+  list.addEventListener('click', function(e) {
+    var del = e.target.closest('[data-del-i]');
+    if (!del) return;
+    partsRows.splice(+del.getAttribute('data-del-i'), 1);
+    if (!partsRows.length) partsRows.push({ category: '', amount: '' });
+    renderPartsList();
+  });
+  $('#parts-add').addEventListener('click', function() {
+    partsRows.push({ category: '', amount: '' });
+    renderPartsList();
+  });
+  $('#parts-remove').addEventListener('click', function() {
+    partsRows = [{ category: '', amount: '' }];
+    stageOrSave({ category_parts: null });
+  });
+})();
+
 // Recurring picker
 
 // Re-categorize picker
@@ -7826,7 +8002,7 @@ function allCategories() {
   var src = {};
   Object.keys(CATEGORY_NAMES).forEach(function(k) { src[CATEGORY_NAMES[k]] = true; });
   txData.forEach(function(tx) { src[baseCategory(tx.enriched_category_primary || tx.category)] = true; });
-  Object.keys(txActions).forEach(function(id) { var c = txActions[id] && txActions[id].category_override; if (c) src[baseCategory(c)] = true; });
+  Object.keys(txActions).forEach(function(id) { var c = txActions[id] && txActions[id].category_override; if (c) src[baseCategory(c)] = true; categoryParts(txActions[id]).forEach(function(p) { src[baseCategory(p.category)] = true; }); });
   Object.keys(catMap).forEach(function(k) { src[k] = true; });
   var out = {};
   Object.keys(src).forEach(function(s) { var d = normalizeCategory(s); if (d && d !== 'Uncategorized') out[d] = true; });
@@ -7861,7 +8037,7 @@ function deleteCategory(name) {
   var probe = {};
   Object.keys(CATEGORY_NAMES).forEach(function(k) { probe[CATEGORY_NAMES[k]] = true; });
   txData.forEach(function(tx) { probe[baseCategory(tx.enriched_category_primary || tx.category)] = true; });
-  Object.keys(txActions).forEach(function(id) { var c = txActions[id] && txActions[id].category_override; if (c) probe[baseCategory(c)] = true; });
+  Object.keys(txActions).forEach(function(id) { var c = txActions[id] && txActions[id].category_override; if (c) probe[baseCategory(c)] = true; categoryParts(txActions[id]).forEach(function(p) { probe[baseCategory(p.category)] = true; }); });
   Object.keys(catMap).forEach(function(k) { probe[k] = true; });
   Object.keys(probe).forEach(function(s) { if (s !== name && normalizeCategory(s) === name) sources.push(s); });
   saveCatMap(sources.map(function(s) { return { source: s, display: null }; }));
@@ -7980,10 +8156,12 @@ async function saveMultiAction(txId, updates, opts) {
     nickname: updates.hasOwnProperty('nickname') ? updates.nickname : (existing.nickname != null ? existing.nickname : null),
     note: updates.hasOwnProperty('note') ? updates.note : (existing.note != null ? existing.note : null),
     date_override: updates.hasOwnProperty('date_override') ? updates.date_override : (existing.date_override != null ? existing.date_override : null),
-    logo_override: updates.hasOwnProperty('logo_override') ? updates.logo_override : (existing.logo_override != null ? existing.logo_override : null)
+    logo_override: updates.hasOwnProperty('logo_override') ? updates.logo_override : (existing.logo_override != null ? existing.logo_override : null),
+    category_parts: updates.hasOwnProperty('category_parts') ? updates.category_parts : (existing.category_parts != null ? existing.category_parts : null)
   };
+  if (row.category_parts && !categoryParts(row).length) row.category_parts = null;
   // Nothing left to remember: remove the record instead of saving an empty one
-  var hasAny = ['action_type','split_ways','split_portion','amount_override','category_override','nickname','note','date_override','logo_override'].some(function(k) { return row[k] != null && row[k] !== ''; });
+  var hasAny = ['action_type','split_ways','split_portion','amount_override','category_override','nickname','note','date_override','logo_override','category_parts'].some(function(k) { return row[k] != null && row[k] !== ''; });
   if (!hasAny) {
     if (!opts.quiet) showToast(opts.silent ? 'Note saved' : 'Saved');
     clearTxAction(txId);

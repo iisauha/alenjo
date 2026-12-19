@@ -5,7 +5,7 @@ A personal finance app for iPhone, installed from Safari as a Home Screen app (P
 due dates, and investments from banks connected through Plaid.
 
 It does what other finance apps skip: every transaction is yours to correct. You can
-recategorize, rename, change the logo, split, adjust, mark as reimbursed, ignore or move
+recategorize, rename, change the logo, split, break up across categories, adjust, mark as reimbursed, ignore or move
 it to another month, and each change applies to that one transaction only. No ads, no
 upsells, no guessing.
 
@@ -86,7 +86,7 @@ and writes need a session that passed two-step sign-in. The main tables:
 | `plaid_link_sessions` | Plaid Link sessions in progress (connect or reconnect). |
 | `accounts` | Each account: name, number and balances (encrypted, as Plaid sent them), your nickname, order, totals choice, card design, sign-up bonus and "counts from". |
 | `synced_transactions` | Transactions from Plaid (a posted one is kept, and still counts, if Plaid later removes it; `removed_at` is no longer used). |
-| `transaction_actions` | Your edits to one transaction: category, name, logo, amount, date, split, reimbursed, ignored, note. |
+| `transaction_actions` | Your edits to one transaction: category, name, logo, amount, date, split, breakdown by category (`category_parts`), reimbursed, ignored, note. |
 | `user_category_map` | Your renamed, deleted and added categories. |
 | `category_budgets` | Monthly budgets per category, money out and money in. |
 | `liabilities` | Card and loan details from Plaid Liabilities (due dates, minimums, rates). |
