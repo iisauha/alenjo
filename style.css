@@ -1894,9 +1894,24 @@ body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; colo
 /* Banks: a plain vertical list instead of a swipe carousel */
 #tab-settings .accounts-manage-list { display: block; overflow: visible; padding: 0; scroll-snap-type: none; }
 #tab-settings .scroll-dots { display: none; }
+#tab-settings .settings-institution { display: flex; align-items: center; gap: 12px; width: auto; min-width: 0; margin: 0; padding: 12px 16px; border: none; border-top: 1px solid var(--border); border-radius: 0; background: transparent; box-shadow: none; }
+#tab-settings .settings-institution:first-child { border-top: none; }
+#tab-settings .settings-inst-top { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; margin: 0; }
+#tab-settings .settings-inst-logo { width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0; background-size: cover; background-color: var(--bg-elevated); }
+#tab-settings .settings-inst-name { font-size: 0.9375rem; font-weight: 600; color: var(--text); }
+#tab-settings .settings-inst-detail { font-size: 0.8125rem; color: var(--text-muted); }
+#tab-settings .settings-inst-actions { display: flex; gap: 6px; flex-shrink: 0; margin: 0; }
+#tab-settings .settings-inst-actions button { min-height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--text); font: 500 0.8125rem 'Inter', sans-serif; width: auto; }
+#tab-settings .settings-inst-actions .btn-disconnect-inst { color: var(--danger); }
 #tab-settings .accounts-manage-list > p { padding: 14px 16px; margin: 0; }
+#tab-settings .settings-institution { flex-direction: row; justify-content: space-between; text-align: left; }
+#tab-settings .settings-inst-top { justify-content: flex-start; }
+#tab-settings .settings-inst-info { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left; min-width: 0; }
 #tab-settings .card-designs-grid:empty { display: none; }
 #tab-settings { padding-bottom: 96px; }
+#tab-settings .settings-inst-top { overflow: hidden; }
+#tab-settings .settings-inst-info { flex: 1; overflow: hidden; }
+#tab-settings .settings-inst-name, #tab-settings .settings-inst-detail { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Calmer sign-in: anchored to the top so the keyboard and Face ID sheet
    don't re-center it, and a soft fade between screens */
@@ -2275,10 +2290,15 @@ input, select, textarea, .app-input { font-size: max(16px, 1rem); }
 .txs-danger { color: var(--danger) !important; }
 .txs-links:not(:has(:not([hidden]))) { display: none; }
 /* category picker */
+.recat-new { display: flex; gap: 8px; margin-bottom: 10px; }
+.recat-new .app-input { flex: 1; min-width: 0; }
+.recat-new .btn-primary { flex: 0 0 auto; min-width: 72px; }
 .recat-list { flex-direction: column; overflow-y: auto; }
 #split-remove { display: block; margin: 8px auto 0; }
 #split-remove[hidden] { display: none; }
 .txs-edit[hidden], .txs-amt-edit[hidden], .txs-input[hidden] { display: none; }
+.recat-new .btn-primary { width: auto; padding: 0 18px; min-height: 44px; }
+.recat-new .app-input { min-height: 44px; }
 /* Pending: clearly orange, not red */
 :root { --pending: #A95E0C; }
 :root[data-theme="dark"] { --pending: #EE9A45; }
@@ -2306,12 +2326,21 @@ input, select, textarea, .app-input { font-size: max(16px, 1rem); }
 .action-sheet { overflow-x: hidden; }
 .split-preview { text-align: left; font-size: 0.8125rem; color: var(--text-muted); margin: 10px 2px 0; }
 /* Category picker: wrapping pills (no long list), edit mode to rename/delete */
+.recat-head { display: flex; align-items: center; justify-content: space-between; }
+.recat-head .action-sub-title { margin: 0; }
+.recat-head .signin-link { min-height: 40px; font-size: 0.875rem; font-weight: 600; }
 .recat-list { display: block; max-height: none; overflow: visible; border: none; background: transparent; border-radius: 0; }
 .cat-pills { display: flex; flex-wrap: wrap; gap: 8px; }
 .cat-pill { display: inline-flex; align-items: center; min-height: 38px; padding: 0 14px; border: 1px solid var(--border); border-radius: 19px; background: var(--bg-card); color: var(--text); font: 500 0.875rem 'Inter', sans-serif; cursor: pointer; }
 .cat-pill.on { background: var(--accent-subtle); color: var(--accent); border-color: transparent; font-weight: 600; }
+.cat-pill.edit { padding: 0 0 0 4px; gap: 0; cursor: default; }
+.cat-pill-name { min-height: 36px; padding: 0 6px 0 10px; border: none; background: transparent; color: var(--text); font: 500 0.875rem 'Inter', sans-serif; cursor: text; text-decoration: underline dotted var(--text-muted); text-underline-offset: 3px; }
+.cat-pill-del { min-width: 36px; min-height: 36px; padding: 0 10px; border: none; border-left: 1px solid var(--border); border-radius: 0 19px 19px 0; background: transparent; color: var(--text-muted); font: 600 1rem 'Inter', sans-serif; cursor: pointer; }
+.cat-pill-del.confirm { background: var(--danger); color: #fff; font-size: 0.8125rem; border-left-color: transparent; }
 .cat-pill-input { width: 140px; min-height: 36px; padding: 0 10px; border: none; border-radius: 19px; background: transparent; color: var(--text); font: 500 max(16px, 0.875rem) 'Inter', sans-serif; outline: none; }
+.cat-pill.edit:has(.cat-pill-input) { border-color: var(--accent); }
 .cat-reset { display: block; width: 100%; min-height: 40px; margin-bottom: 10px; border: none; background: transparent; color: var(--text-muted); font: 500 0.8125rem 'Inter', sans-serif; text-align: left; cursor: pointer; padding: 0 2px; }
+.cat-help { margin: 12px 2px 0; font-size: 0.75rem; color: var(--text-muted); }
 .txs-adj { flex-shrink: 0; font: 600 0.6875rem 'Inter', sans-serif; padding: 2px 7px; border-radius: 6px; background: var(--accent-subtle); color: var(--accent); }
 .txs-adj[hidden] { display: none; }
 /* Split vs adjusted vs renamed tags */
@@ -2652,8 +2681,7 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .action-sheet, .modal-card { background: var(--sheet-bg); border: none; box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.12); }
 .action-sheet { border-radius: 24px 24px 0 0; padding-left: 16px; padding-right: 16px; }
 .action-sheet::before { width: 40px; height: 5px; border-radius: 3px; margin-bottom: 14px; background: color-mix(in srgb, var(--text) 18%, transparent); }
-/* A solid band the size of the gap hides what scrolls under the pinned button, with no fade over the button above */
-.action-sheet > .action-sheet-cancel { box-shadow: 0 -12px 0 var(--sheet-bg); }
+.action-sheet > .action-sheet-cancel { box-shadow: 0 -14px 14px var(--sheet-bg); }
 .delete-title, .manage-card h3 { font-size: 1.625rem; letter-spacing: -0.01em; }
 
 /* Grouped lists (Settings, sheets, account popup, transaction sheet, budgets) */
@@ -2910,34 +2938,72 @@ button.txs-fact { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .manage-cardface.has-art img { display: block; width: 100%; height: auto; filter: drop-shadow(0 10px 18px rgba(0,0,0,.2)); pointer-events: none; }
 .manage-cardface:not(.has-art) { text-align: left; font: inherit; }
 .mcf-mask { padding-bottom: 0; }
+.manage-hint { margin: 8px 0 14px; text-align: center; font-size: 0.75rem; color: var(--text-muted); }
+.manage-hint[hidden] { display: none; }
+.flip-out { animation: card-flip-out 0.17s ease-in forwards; }
+.flip-in { animation: card-flip-in 0.24s ease-out; }
+@keyframes card-flip-out { to { transform: rotateY(90deg); opacity: 0.6; } }
+@keyframes card-flip-in { from { transform: rotateY(-90deg); opacity: 0.6; } to { transform: none; opacity: 1; } }
+.hint-tilt { animation: card-hint 0.9s ease-in-out 0.35s 1; }
+@keyframes card-hint { 0%, 100% { transform: none; } 35% { transform: rotateY(-14deg); } 70% { transform: rotateY(6deg); } }
+@media (prefers-reduced-motion: reduce) { .hint-tilt, .flip-out, .flip-in { animation: none; } }
 /* Back of the card: a small card to flip back, then the details */
 .manage-details { transform-origin: center; }
+.manage-back-head { display: flex; align-items: center; gap: 12px; width: 100%; margin-bottom: 10px; padding: 10px 12px; border: none; border-radius: 14px; background: var(--group-bg); color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+.manage-back-thumb { flex: none; display: flex; align-items: center; justify-content: center; width: 54px; height: 34px; border-radius: 5px; background: var(--sheet-bg); color: var(--text-muted); font-weight: 600; box-shadow: 0 0 0 1px var(--hairline); }
+.manage-back-thumb.has-art { background: none; box-shadow: none; }
+.manage-back-thumb img { width: 100%; height: 100%; object-fit: contain; }
+.manage-back-text { display: flex; flex-direction: column; }
+.manage-back-text span { font-weight: 600; }
+.manage-back-text small { font-size: 0.75rem; color: var(--text-muted); }
 
 /* Set before the first paint when reopening with Face ID: lock screen up, sign-in page never shown */
 html.boot-locked #lock-screen[hidden] { display: flex !important; }
 html.boot-locked #screen-login { visibility: hidden; }
 
-/* ---- Transaction popup: no edit mode. Tap the amount, name, date, logo, category or split to
-   change it; each change saves straight away with an Undo toast. ---- */
+/* ---- Transaction popup: one Edit button, everything editable at once ---- */
 #tx-action-sheet .action-sheet { position: relative; }
-#tx-action-sheet .txs-pen, #tx-action-sheet .txs-avatar-badge { display: none; }
-#tx-action-sheet .txs-input { min-width: 2ch; max-width: 100%; min-height: 0; padding: 0; border: none; border-radius: 0; background: transparent; color: var(--text); font: inherit; letter-spacing: inherit; outline: none; caret-color: var(--accent); }
-#tx-action-sheet .txs-amt-edit { display: inline-flex; align-items: center; gap: 0; max-width: 100%; font: 600 2.25rem/1.05 'Inter', sans-serif; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--text); border-bottom: 2px solid var(--accent); }
-#tx-action-sheet .txs-name-edit { display: inline-flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; font: 500 1.375rem/1.15 'Inter', sans-serif; letter-spacing: -0.015em; color: var(--text); border-bottom: 2px solid var(--accent); }
-#tx-action-sheet .txs-name-edit[hidden], #tx-action-sheet .txs-amt-edit[hidden] { display: none; }
-#tx-action-sheet .txs-edit, #tx-action-sheet .txs-when, #tx-action-sheet button.txs-fact { cursor: pointer; -webkit-tap-highlight-color: transparent; }
-#tx-action-sheet .txs-edit:active, #tx-action-sheet .txs-when:active, #tx-action-sheet button.txs-fact:active, #tx-action-sheet .txs-avatar-btn:active { opacity: 0.6; }
-/* "Undo all my changes…" sits with Delete as a quiet red link under the buttons */
-#tx-action-sheet .txs-links { display: flex; justify-content: center; gap: 20px; }
-/* A picker (category, split, breakdown, logo) gets the whole sheet: the amount, name and date
-   step aside, Back names the purchase, and the picker's title is a serif heading */
-#tx-action-sheet .action-sheet.is-sub .txs-amount,
-#tx-action-sheet .action-sheet.is-sub .txs-head,
-#tx-action-sheet .action-sheet.is-sub .txs-when-row,
-#tx-action-sheet .action-sheet.is-sub #tx-date-sub { display: none; }
-#tx-action-sheet .is-sub .sub-picker-back { min-height: 44px; margin: 0; font-size: 1rem; }
-#tx-action-sheet .is-sub .action-sub-title { margin: 0 2px 14px; font: 500 1.75rem/1.15 var(--serif); color: var(--text); }
+.txs-edit-toggle { position: absolute; top: 12px; right: 12px; z-index: 2; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; height: 44px; padding: 0 12px; border: none; border-radius: 22px; background: transparent; color: var(--text-muted); font: 500 0.9375rem 'Inter', sans-serif; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.txs-edit-toggle span { display: none; }
+.txs-edit-toggle.is-on svg { display: none; }
+.txs-edit-toggle.is-on span { display: inline; color: var(--text); }
+/* Viewing: nothing looks or acts editable */
+#tx-action-sheet .action-sheet:not(.is-editing) .txs-pen,
+#tx-action-sheet .action-sheet:not(.is-editing) .txs-avatar-badge { display: none; }
+#tx-action-sheet .action-sheet:not(.is-editing) .txs-edit,
+#tx-action-sheet .action-sheet:not(.is-editing) .txs-avatar-btn,
+#tx-action-sheet .action-sheet:not(.is-editing) button.txs-fact,
+#tx-action-sheet .action-sheet:not(.is-editing) .txs-when { pointer-events: none; cursor: default; }
+#tx-action-sheet .action-sheet:not(.is-editing) #tx-date-reset { display: none; }
+/* Editing: same layout as viewing. Everything you can change just gets a small grey pencil
+   next to it; the amount and name are typed right where they show. */
+#tx-action-sheet .is-editing .txs-pen { opacity: 1; color: var(--text-muted); cursor: pointer; }
+#tx-action-sheet .is-editing .txs-input { min-width: 2ch; max-width: 100%; min-height: 0; padding: 0; border: none; border-radius: 0; background: transparent; color: var(--text); font: inherit; letter-spacing: inherit; outline: none; caret-color: var(--accent); }
+#tx-action-sheet .is-editing .txs-amt-edit { display: inline-flex; align-items: center; gap: 0; max-width: 100%; font: 600 2.25rem/1.05 'Inter', sans-serif; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--text); }
+#tx-action-sheet .is-editing .txs-amt-edit .txs-pen { margin-left: 10px; }
+#tx-action-sheet .txs-name-edit { display: inline-flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; font: 500 1.375rem/1.15 'Inter', sans-serif; letter-spacing: -0.015em; color: var(--text); }
+#tx-action-sheet .txs-name-edit[hidden] { display: none; }
+#tx-action-sheet .txs-name-edit .txs-pen { flex: none; }
+#tx-action-sheet .is-editing .txs-seg { display: none; }
+#tx-action-sheet .is-editing .txs-card { pointer-events: none; }
+/* "Undo all my changes" only lives in edit mode, as a quiet red row under the note */
+#tx-action-sheet .action-sheet:not(.is-editing) .action-option-clear { display: none !important; }
+#tx-action-sheet .is-editing #btn-delete-tx { display: none !important; }
+#tx-action-sheet .is-editing .txs-links { display: block; margin-top: 4px; }
+#tx-action-sheet .is-editing .action-option-clear { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; border-radius: 14px; background: var(--group-bg); color: var(--danger) !important; font: 500 1rem 'Inter', sans-serif; text-decoration: none; }
+#tx-action-sheet .action-sheet-cancel.is-save { background: var(--accent); color: var(--on-accent); font-weight: 600; box-shadow: none; }
 #tx-action-sheet .action-sheet { padding-top: 14px; }
+#tx-action-sheet .txs-amount { padding-right: 56px; }
+/* Unsaved-changes prompt */
+.txs-confirm { position: fixed; inset: 0; z-index: 300; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(0, 0, 0, 0.45); }
+.txs-confirm[hidden] { display: none !important; }
+.txs-confirm-card { width: 100%; max-width: 300px; padding: 20px 16px 12px; border-radius: 18px; background: var(--sheet-bg); text-align: center; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); }
+.txs-confirm-title { margin: 0 0 6px; font-size: 1.0625rem; font-weight: 600; color: var(--text); }
+.txs-confirm-text { margin: 0 0 16px; font-size: 0.875rem; color: var(--text-muted); }
+.txs-confirm-btn { display: block; width: 100%; min-height: 44px; margin-top: 8px; border: none; border-radius: 12px; background: var(--group-bg); color: var(--text); font: 500 1rem 'Inter', sans-serif; cursor: pointer; }
+.txs-confirm-btn.is-save { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.txs-confirm-btn.is-discard { color: var(--danger); }
+.txs-confirm-btn.is-danger { background: var(--danger); color: #fff; font-weight: 600; }
 #tx-action-sheet .txs-name-edit .txs-input { max-width: calc(100% - 26px); text-overflow: ellipsis; }
 
 /* ---- Two-step sign-in: code entry and setup ---- */
@@ -3038,6 +3104,8 @@ html.boot-locked #screen-login { visibility: hidden; }
 .manage-cardface.is-bank .mcf-bank { display: flex; align-items: center; gap: 10px; }
 .manage-cardface.is-bank .mcf-mask { color: rgba(255,255,255,0.85); }
 .mcf-logo { width: 30px; height: 30px; flex-shrink: 0; border-radius: 8px; background: #FFFFFF center / 80% no-repeat; }
+.manage-back-thumb { position: relative; }
+.manage-back-thumb .acct-bank-logo { top: 50%; left: 50%; transform: translate(-50%, -50%); }
 
 /* Request your share of a split on Venmo */
 .txs-venmo { display: flex; align-items: center; gap: 12px; min-height: 52px; margin: 12px 0 0; padding: 0 16px; border-radius: 14px; background: var(--group-bg); color: var(--text); font-weight: 600; text-decoration: none; -webkit-tap-highlight-color: transparent; }
@@ -3075,13 +3143,15 @@ html.boot-locked #screen-login { visibility: hidden; }
 #tx-action-sheet #tx-action-options { gap: 12px; margin-bottom: 0; }
 #tx-action-sheet .txs-facts { margin: 14px 4px 0; }
 #tx-action-sheet .txs-card, #tx-action-sheet .txs-venmo, #tx-action-sheet .txs-group,
-#tx-action-sheet .txs-seg, #tx-action-sheet .txs-links { margin-top: 0; margin-bottom: 0; }
+#tx-action-sheet .txs-seg, #tx-action-sheet .txs-links, #tx-action-sheet .is-editing .txs-links { margin-top: 0; margin-bottom: 0; }
 /* Done stays pinned while the popup scrolls; a solid band the size of the gap hides what scrolls
    under it, without the soft fade that used to lie over the buttons above it */
-#tx-action-sheet .action-sheet > .action-sheet-cancel { margin-top: 12px; box-shadow: 0 -12px 0 var(--sheet-bg); }
+#tx-action-sheet .action-sheet > .action-sheet-cancel,
+#tx-action-sheet .action-sheet > .action-sheet-cancel.is-save { margin-top: 12px; box-shadow: 0 -12px 0 var(--sheet-bg); }
 #tx-action-sheet .action-sheet-sub { margin-bottom: 0; }
 /* The links row only takes up space (and a gap) when something in it shows */
-#tx-action-sheet .txs-links:not(:has(:not([hidden]))) { display: none; }
+#tx-action-sheet .action-sheet:not(.is-editing) .txs-links:not(:has(#btn-delete-tx:not([hidden]))),
+#tx-action-sheet .is-editing .txs-links:not(:has(.action-option-clear:not([hidden]))) { display: none; }
 
 /* Break up by category: on the transaction popup, the parts as a group (category left, amount
    right, "the rest" last); tap it, or Breakdown, to change them. */
@@ -3089,8 +3159,13 @@ html.boot-locked #screen-login { visibility: hidden; }
 .txs-part-cat { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9375rem; font-weight: 500; }
 .txs-part-cat small { margin-left: 4px; font-size: 0.75rem; font-weight: 400; color: var(--text-muted); }
 .txs-part-amt { flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: 0.9375rem; font-weight: 500; font-variant-numeric: tabular-nums; }
-/* Reimbursed · Breakdown · Ignore */
+/* Reimbursed · Breakdown · Ignore. While editing, Reimbursed and Ignore step away (as before)
+   and Breakdown stays, full width, so a purchase can still be broken up from there. */
 #tx-action-sheet .txs-seg { grid-template-columns: 1fr 1fr 1fr; }
+#tx-action-sheet .is-editing .txs-seg { display: grid; grid-template-columns: 1fr; }
+#tx-action-sheet .is-editing .txs-seg .action-toggle[data-toggle] { display: none; }
+.recat-break { display: block; width: 100%; min-height: 44px; margin-bottom: 10px; border: none; border-radius: 14px; background: var(--group-bg); color: var(--accent); font: 600 0.9375rem 'Inter', sans-serif; cursor: pointer; }
+#recat-picker.editing .recat-break { display: none; }
 
 /* The picker: one row per part (category picker, amount, remove), then the rest */
 .parts-list { margin-top: 4px; }
@@ -3117,93 +3192,6 @@ html.boot-locked #screen-login { visibility: hidden; }
 #parts-remove[hidden] { display: none; }
 #tx-action-sheet .txs-breakdown { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M4 6h16M4 12h11M4 18h6'/%3E%3C/svg%3E"); }
 /* Three across: icon over the word, at every width */
-#tx-action-sheet .txs-seg { gap: 8px; }
-#tx-action-sheet .txs-seg .action-toggle { flex-direction: column; gap: 3px; padding: 0 6px; font-size: 0.8125rem; white-space: nowrap; }
-#tx-action-sheet .txs-seg .action-toggle::before { flex: none; width: 16px; height: 16px; }
-
-/* Category picker: search on top, the ones you use most, then all; "New category" is the last pill */
-.recat-search { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 14px; border-radius: 12px; background: var(--group-bg); color: var(--text-muted); }
-.recat-search input { flex: 1; min-width: 0; border: none; background: none; color: var(--text); font: 400 max(16px, 1rem) 'Inter', sans-serif; outline: none; padding: 0; }
-.recat-search input::-webkit-search-cancel-button { -webkit-appearance: none; }
-.recat-label { margin: 18px 4px 8px; font-size: 0.75rem; font-weight: 600; color: var(--text-muted); }
-.cat-pill.is-new { border-style: dashed; color: var(--accent); background: none; gap: 6px; }
-.recat-foot { margin: 16px 4px 0; font-size: 0.8125rem; line-height: 1.45; color: var(--text-muted); }
-
-/* Toast with Undo */
-.toast.has-action { display: flex; align-items: center; gap: 14px; padding: 6px 8px 6px 18px; pointer-events: auto; background: var(--text); color: var(--bg); border-color: transparent; font-size: 0.875rem; white-space: nowrap; }
-.toast-action { min-height: 36px; padding: 0 10px; border: none; border-radius: 16px; background: none; color: inherit; font: 600 0.875rem 'Inter', sans-serif; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-
-/* The one "are you sure?" sheet, over every other popup */
-.confirm-overlay { z-index: 3100; }
-#confirm-sheet .delete-title { margin-top: 4px; }
-#confirm-sheet .delete-lead[hidden] { display: none; }
-#confirm-sheet .delete-btn { width: 100%; min-height: 52px; margin-top: 18px; border-radius: 14px; }
-#confirm-sheet .delete-btn.is-safe { background: var(--accent); color: var(--on-accent); }
-
-/* Settings → Categories */
-.set-page-lead { margin: -4px 4px 14px; font-size: 0.875rem; line-height: 1.45; color: var(--text-muted); }
-.cat-row { display: flex; align-items: center; gap: 10px; min-height: 52px; padding-right: 6px; }
-.cat-row-name { flex: 1; min-width: 0; min-height: 44px; padding: 0; border: none; background: none; color: var(--text); font: 400 max(16px, 1rem) 'Inter', sans-serif; outline: none; }
-.cat-row-name:focus { box-shadow: inset 0 -2px 0 var(--accent); }
-.cat-row-count { flex: none; }
-.cat-row-del { flex: none; width: 44px; height: 44px; border: none; background: none; color: var(--text-muted); cursor: pointer; }
-#tx-action-sheet .action-option-clear { color: var(--danger); }
-#tx-action-sheet .split-total { font-family: 'Inter', sans-serif; }
-
-/* Bank connections: one plain row per bank; Reconnect only where needed; the rest in the bank's sheet */
-.bank-row { position: relative; display: flex; align-items: center; gap: 8px; padding-right: 12px; }
-.accounts-manage-list > .bank-row + .bank-row::before { content: ''; position: absolute; top: 0; left: 64px; right: 0; height: 1px; background: var(--hairline); }
-.bank-row-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 0 4px 0 16px; border: none; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.bank-row-main:active { opacity: 0.6; }
-.bank-row-logo { position: relative; flex: none; width: 36px; height: 36px; border-radius: 10px; overflow: hidden; background: var(--bg-elevated); display: flex; align-items: center; justify-content: center; }
-.bank-row-logo::before { content: attr(data-i); font-weight: 600; font-size: 0.875rem; color: var(--text-muted); }
-.bank-row-logo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.bank-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.bank-row-name { font-size: 1rem; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bank-row-sub { font-size: 0.8125rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bank-row-sub.is-error { color: var(--danger); }
-.bank-row-sub.is-warning { color: var(--warning); }
-.bank-row-reconnect { flex: none; min-height: 36px; padding: 0 14px; border: none; border-radius: 18px; background: var(--accent); color: var(--on-accent); font: 600 0.875rem 'Inter', sans-serif; cursor: pointer; }
-.bank-row-main .set-nav-chev { flex: none; color: var(--text-muted); }
-.set-foot { margin: 10px 20px 0; font-size: 0.8125rem; line-height: 1.45; color: var(--text-muted); }
-#bank-sheet .set-group { margin-top: 14px; }
-#bank-sheet .set-row-action { width: 100%; min-height: 52px; color: var(--accent); font-weight: 600; text-align: left; }
-.bank-sheet-alert { margin: 6px 2px 0; font-size: 0.9375rem; }
-.bank-sheet-alert.is-error { color: var(--danger); }
-.bank-sheet-alert.is-warning { color: var(--warning); }
-.bank-sheet-disconnect { display: block; width: 100%; min-height: 48px; margin-top: 10px; border: none; background: none; color: var(--danger); font: 600 1rem 'Inter', sans-serif; cursor: pointer; }
-
-/* Account popup: the card small on top beside the name (no flip), its numbers, then its settings */
-.manage-head { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
-.manage-head .manage-cardface { flex: none; width: 84px; aspect-ratio: 1.586; border-radius: 7px; padding: 6px 8px; cursor: default; box-shadow: 0 0 0 1px var(--hairline); }
-.manage-head .manage-cardface[hidden] { display: none; }
-.manage-head .manage-cardface:not(.has-art) .mcf-name, .manage-head .manage-cardface:not(.has-art) .mcf-bank { display: none; }
-.manage-head .manage-cardface .mcf-mask { margin-top: auto; font-size: 0.625rem; letter-spacing: 0.06em; }
-.manage-head .manage-cardface.has-art { padding: 0; box-shadow: none; }
-.manage-head .manage-cardface.has-art img { filter: none; }
-.manage-head-text { min-width: 0; flex: 1; }
-.manage-head .manage-name-row { min-height: 0; }
-.manage-head .manage-name-btn { font-size: 1.5rem; }
-.manage-head .manage-subtitle { margin: 2px 0 0; }
-.manage-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
-.manage-facts[hidden] { display: none; }
-.manage-fact { padding: 12px 14px; border-radius: 14px; background: var(--group-bg); }
-.manage-fact span { display: block; font-size: 0.75rem; color: var(--text-muted); }
-.manage-fact b { display: block; margin-top: 2px; font-size: 1.125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-#account-edit-modal .modal-actions > button { width: 100%; }
-
-/* Budgets with none set yet: a line on what they do, your biggest categories with one-tap Set */
-.bt-empty-lead { margin: 4px 4px 0; font-size: 0.9375rem; line-height: 1.5; color: var(--text-muted); }
-.bt-empty-label { margin: 18px 4px 8px; font-size: 0.75rem; font-weight: 600; color: var(--text-muted); }
-.bt-sug { min-height: 60px; padding-right: 12px; }
-.bt-sug .bt-name { flex: 1; display: flex; flex-direction: column; gap: 1px; }
-.bt-sug .bt-name small { font-size: 0.8125rem; font-weight: 400; color: var(--text-muted); }
-.bt-sug-set { flex: none; min-height: 36px; padding: 0 14px; border: none; border-radius: 18px; background: var(--accent-subtle); color: var(--accent); font: 600 0.875rem 'Inter', sans-serif; cursor: pointer; }
-.bt-group > .bt-row + .bt-row::before { content: ''; position: absolute; top: 0; left: 16px; right: 0; height: 1px; background: var(--hairline); }
-.toast { width: max-content; max-width: calc(100vw - 32px); text-align: center; }
-.bt-hero b[hidden] { display: none; }
-#bank-sheet .set-group > .set-row::before { display: none; }
-/* Renaming: the box takes the whole row, so long names never scroll inside it */
-#tx-action-sheet .txs-title { flex: 1; min-width: 0; }
-#tx-action-sheet .txs-name-edit { display: flex; width: 100%; }
-#tx-action-sheet .txs-name-edit .txs-input { flex: 1; width: 100% !important; }
+#tx-action-sheet .action-sheet:not(.is-editing) .txs-seg { gap: 8px; }
+#tx-action-sheet .action-sheet:not(.is-editing) .txs-seg .action-toggle { flex-direction: column; gap: 3px; padding: 0 6px; font-size: 0.8125rem; white-space: nowrap; }
+#tx-action-sheet .action-sheet:not(.is-editing) .txs-seg .action-toggle::before { flex: none; width: 16px; height: 16px; }
