@@ -1354,6 +1354,7 @@ function openSetPage(key) {
   if (!$('#set-main').hidden) setMainScroll = tab.scrollTop;
   $('#set-main').hidden = true;
   document.querySelectorAll('.set-page').forEach(function(p) { p.hidden = p !== page; });
+  if (key === 'categories') renderCategoryManager();
   tab.scrollTop = 0;
   syncSettingsHeader();
 }
@@ -1408,7 +1409,7 @@ function refreshSettingsSummary() {
     put('set-sum-notif', typeof Notification !== 'undefined' && Notification.permission === 'denied' ? 'Blocked in iPhone Settings' : 'Off');
   }
   if (cachedAccounts !== null) {
-    var banks = document.querySelectorAll('#accounts-list .settings-institution').length;
+    var banks = document.querySelectorAll('#accounts-list .bank-row').length;
     put('set-sum-banks', banks ? banks + ' connected' : 'None connected yet');
   }
   // Built only from this phone's settings (no server check), so it reads the same every time
@@ -2562,7 +2563,9 @@ document.addEventListener('click', async function(e) {
   var btn = e.target.closest('[data-delete-design]');
   if (!btn) return;
   var id = btn.dataset.deleteDesign;
-  if (!confirm('Delete this card design?')) return;
+  confirmSheet({ title: 'Delete this card design?', text: 'Cards using it go back to the bank’s look.', confirm: 'Delete design', onConfirm: function() { deleteCardDesign(id); } });
+});
+async function deleteCardDesign(id) {
   var design = getCardDesignById(id);
   if (!design) return;
 
@@ -2583,7 +2586,7 @@ document.addEventListener('click', async function(e) {
   renderCardDesignsSettings();
   if (cachedAccounts) renderAccounts(cachedAccounts);
   showToast('Design deleted');
-});
+}
 
 function renderCardDesignPicker(selectedId) {
   var el = $('#card-design-picker');
@@ -3603,13 +3606,12 @@ function setBackupOpen(open) {
   });
   var nw = $('#mfa-codes-new');
   nw.addEventListener('click', function() {
-    if (!nw._armed) {
-      nw._armed = true; nw.textContent = 'Tap again · old codes stop working';
-      clearTimeout(nw._t); nw._t = setTimeout(function() { nw._armed = false; nw.textContent = 'Get new codes'; }, 3500);
-      return;
-    }
-    clearTimeout(nw._t); nw._armed = false; nw.textContent = 'Get new codes';
-    loadBackupCodes(true).then(function() { showToast('New backup codes · save them'); });
+    confirmSheet({
+      title: 'Get new backup codes?',
+      text: 'Your old codes stop working right away. Save the new ones somewhere safe.',
+      confirm: 'Get new codes',
+      onConfirm: function() { loadBackupCodes(true).then(function() { showToast('New backup codes · save them'); }); }
+    });
   });
 })();
 // Tap the key to copy it (paste it into any authenticator app)
@@ -3633,15 +3635,17 @@ function closeMfaEnroll() { $('#mfa-enroll').hidden = true; $('#mfa-enroll-code'
 $('#btn-mfa-toggle').addEventListener('click', async function() {
   var btn = this;
   if (mfaFactor) {
-    if (!btn._armed) {
-      btn._armed = true; btn.textContent = 'Tap again to turn off';
-      setTimeout(function() { btn._armed = false; refreshMfaStatus(); }, 3000);
-      return;
-    }
-    btn._armed = false;
-    var r = await sb.auth.mfa.unenroll({ factorId: mfaFactor.id });
-    if (r.error) showToast('Couldn’t turn it off. Try again.'); else { clearTrusted(); showToast('Two-step sign-in is off'); }
-    refreshMfaStatus();
+    var factorId = mfaFactor.id;
+    confirmSheet({
+      title: 'Turn off two-step sign-in?',
+      text: 'Signing in will only need your password. Your backup codes stop working.',
+      confirm: 'Turn off',
+      onConfirm: async function() {
+        var r = await sb.auth.mfa.unenroll({ factorId: factorId });
+        if (r.error) showToast('Couldn’t turn it off. Try again.'); else { clearTrusted(); showToast('Two-step sign-in is off'); }
+        refreshMfaStatus();
+      }
+    });
     return;
   }
   btn.disabled = true;
@@ -4397,63 +4401,57 @@ async function renderAccountsSettings() {
     byItem[key].accounts.push(a);
   });
 
-  var html = '';
-  Object.keys(byItem).forEach(function(itemId) {
-    var group = byItem[itemId];
-    var instLogoUrl = getLogoUrl(group.accounts[0]);
-    html += '<div class="settings-institution">';
-    html += '<div class="settings-inst-top">';
-    html += (instLogoUrl ? '<div class="settings-inst-logo" style="background-image:url(' + instLogoUrl + ')"></div>' : '');
-    html += '<div class="settings-inst-info">';
-    html += '<span class="settings-inst-name">' + esc(group.institution) + '</span>';
-    var n = group.accounts.length;
-    var att = itemAttention(itemId);
-    html += '<span class="settings-inst-detail">' + n + ' account' + (n !== 1 ? 's' : '') + '</span>';
-    if (att) html += '<span class="settings-inst-alert ' + att.level + '">' + (att.level === 'error' ? 'Needs attention: ' : '') + esc(att.text) + '</span>';
-    html += '</div>';
-    html += '</div>';
-    html += '<div class="settings-inst-actions">';
-    if (att && att.canReconnect) html += '<button class="btn-reconnect-inst" data-reconnect="' + esc(itemId) + '">Reconnect</button>';
-    else html += '<button class="btn-add-card-inst" data-item="' + esc(itemId) + '">Manage</button>';
-    html += '<button class="btn-disconnect-inst" data-item="' + esc(itemId) + '">Disconnect</button>';
-    html += '</div>';
-    html += '</div>';
-  });
-
-
-  list.innerHTML = html;
-
-  // Horizontal scroll dots for institution carousel
-  var wrap = list.parentElement;
-  var existingDots = wrap.querySelector('.scroll-dots');
-  if (existingDots) existingDots.remove();
-  var cardCount = Object.keys(byItem).length;
-  if (cardCount > 1) {
-    var dots = document.createElement('div');
-    dots.className = 'scroll-dots';
-    for (var i = 0; i < cardCount; i++) {
-      var dot = document.createElement('div');
-      dot.className = 'scroll-dot' + (i === 0 ? ' active' : '');
-      dots.appendChild(dot);
-    }
-    wrap.appendChild(dots);
-    var ticking = false;
-    if (list._dotsScroll) list.removeEventListener('scroll', list._dotsScroll);
-    list._dotsScroll = function() {
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(function() {
-        var cardWidth = list.firstElementChild ? list.firstElementChild.offsetWidth : 1;
-        var idx = Math.round(list.scrollLeft / cardWidth);
-        dots.querySelectorAll('.scroll-dot').forEach(function(d, j) {
-          d.classList.toggle('active', j === idx);
-        });
-        ticking = false;
-      });
-    };
-    list.addEventListener('scroll', list._dotsScroll, { passive: true });
-  }
+  // One row per bank: logo, name, its accounts. Reconnect shows only on a bank that needs it;
+  // everything else (add or remove accounts, disconnect) is in the bank's own sheet.
+  var chev = '<svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+  list.innerHTML = Object.keys(byItem).map(function(itemId) {
+    var group = byItem[itemId], att = itemAttention(itemId), logo = getLogoUrl(group.accounts[0]);
+    var names = group.accounts.map(function(a) { return a.nickname || a.name || 'Account'; }).join(', ');
+    return '<div class="bank-row" data-bank="' + esc(itemId) + '">' +
+      '<button type="button" class="bank-row-main" data-open-bank="' + esc(itemId) + '">' +
+        '<span class="bank-row-logo" data-i="' + esc((group.institution || '?').charAt(0).toUpperCase()) + '">' + (logo ? '<img src="' + esc(logo) + '" alt="" data-hide-broken>' : '') + '</span>' +
+        '<span class="bank-row-text"><span class="bank-row-name">' + esc(group.institution) + '</span>' +
+        '<span class="bank-row-sub' + (att ? ' is-' + att.level : '') + '">' + esc(att ? att.text : names) + '</span></span>' +
+        (att && att.canReconnect ? '' : chev) +
+      '</button>' +
+      (att && att.canReconnect ? '<button type="button" class="bank-row-reconnect" data-reconnect="' + esc(itemId) + '">Reconnect</button>' : '') +
+    '</div>';
+  }).join('');
+  var wrap = list.parentElement, oldDots = wrap && wrap.querySelector('.scroll-dots');
+  if (oldDots) oldDots.remove();
 }
+// The bank sheet: its accounts, Add or remove accounts (Plaid), Disconnect (the keep / delete sheet)
+function openBankSheet(itemId) {
+  var group = (cachedAccounts || []).filter(function(a) { return a.plaid_item_id === itemId && !a.closed_at; });
+  if (!group.length) return;
+  var s = $('#bank-sheet'), att = itemAttention(itemId);
+  $('#bank-sheet-title').textContent = group[0].institution || 'Bank';
+  var alert = $('#bank-sheet-alert');
+  alert.hidden = !att; alert.textContent = att ? att.text : '';
+  alert.className = 'bank-sheet-alert' + (att ? ' is-' + att.level : '');
+  $('#bank-sheet-accounts').innerHTML = group.map(function(a) {
+    return '<div class="set-row"><span class="set-row-text"><span>' + esc(a.nickname || a.name || 'Account') + '</span><span class="set-hint">' +
+      esc([a.subtype ? a.subtype.charAt(0).toUpperCase() + a.subtype.slice(1) : '', a.mask ? '··' + shownMask(a.mask) : ''].filter(Boolean).join(' · ')) + '</span></span></div>';
+  }).join('');
+  var rc = $('#bank-sheet-reconnect');
+  rc.hidden = !(att && att.canReconnect);
+  rc.setAttribute('data-reconnect', itemId);
+  $('#bank-sheet-manage').setAttribute('data-item', itemId);
+  $('#bank-sheet-disconnect').setAttribute('data-item', itemId);
+  $('#bank-sheet-disconnect').textContent = 'Disconnect ' + (group[0].institution || 'this bank') + '…';
+  s.classList.add('visible'); s.setAttribute('aria-hidden', 'false');
+}
+function closeBankSheet() { var s = $('#bank-sheet'); s.classList.remove('visible'); s.setAttribute('aria-hidden', 'true'); }
+(function wireBankSheet() {
+  var s = $('#bank-sheet');
+  if (!s) return;
+  document.addEventListener('click', function(e) { var b = e.target.closest('[data-open-bank]'); if (b) openBankSheet(b.dataset.openBank); });
+  $('#bank-sheet-done').addEventListener('click', closeBankSheet);
+  s.addEventListener('click', function(e) { if (e.target === s) closeBankSheet(); });
+  // Its buttons hand off to the existing flows (Plaid, the disconnect sheet): close this one first.
+  // Runs before the document-level handlers that open those.
+  ['#bank-sheet-reconnect', '#bank-sheet-manage', '#bank-sheet-disconnect'].forEach(function(sel) { $(sel).addEventListener('click', closeBankSheet); });
+})();
 
 // Disconnect: keep the history (default) or delete everything. Plaid is disconnected either way.
 (function wireDisconnect() {
@@ -4596,6 +4594,33 @@ function renderBudgetSheet(preselect) {
   Object.keys(BO).forEach(function(c) { if (bs.order.indexOf(c) < 0) bs.order.push(c); });
   bs.order = bs.order.filter(function(c) { return BO[c]; });
   var pay = BIn.Income ? BIn.Income.amount : 0;
+  // No budgets yet: say what a budget does and offer your biggest categories, each one tap to set
+  // (at about your average). Take-home pay is asked for only once there's a budget.
+  if (!Object.keys(BO).length && !Object.keys(BIn).length) {
+    var sugs = budgetCategories('out').map(function(c) { return { c: c, s: budgetSuggestion(c, 'out') }; })
+      .filter(function(x) { return x.s; }).sort(function(a, b) { return b.s.avg - a.s.avg; }).slice(0, 3);
+    var nice = function(v) { var step = v >= 1000 ? 100 : v >= 200 ? 50 : 10; return Math.max(step, Math.round(v / step) * step); };
+    var eh = '<p class="bt-empty-lead">Set a monthly limit for a category and Activity shows how you’re tracking.' + (sugs.length ? ' Start with one of your biggest:' : '') + '</p>';
+    if (sugs.length) {
+      var nm = sugs[0].s.months.length;
+      eh += '<p class="bt-empty-label">' + (nm > 1 ? 'Your average over the last ' + nm + ' months' : 'What you’ve spent so far') + '</p>';
+    }
+    eh += '<div class="bt-group">' + sugs.map(function(x) {
+      var amt = nice(x.s.avg);
+      var dollars = function(v) { return '$' + Math.round(v).toLocaleString('en-US'); };
+      return '<div class="bt-row bt-sug"><span class="bt-name"><span>' + esc(x.c) + '</span><small>' + dollars(x.s.avg) + ' a month</small></span>' +
+        '<button type="button" class="bt-sug-set" data-set-cat="' + esc(x.c) + '" data-set-amt="' + amt + '">Set ' + dollars(amt) + '</button></div>';
+    }).join('') + '<button type="button" class="bt-row bt-add-open" id="bt-add-open">+ ' + (sugs.length ? 'Another category' : 'Add a budget') + '</button></div>';
+    eh += '<p class="bt-foot">Once you have a budget, you can add your take-home pay to see what’s left each month.</p>';
+    $('#budget-table').innerHTML = eh;
+    var esel = $('#budget-add-cat'), ekeep = preselect || esel.value, efree = budgetCategories('out');
+    if (preselect && efree.indexOf(preselect) < 0) efree.unshift(preselect);
+    esel.innerHTML = '<option value="">Category</option>' + efree.map(function(c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('') + '<option value="__new">New category…</option>';
+    esel.value = ekeep && (ekeep === '__new' || efree.indexOf(ekeep) >= 0) ? ekeep : '';
+    budgetAddPicked();
+    renderBudgetCopy();
+    return;
+  }
   // One big number: what's left each month. Your pay sits in the line under it, tap to edit.
   var html = '<div class="bt-hero"><small>Left each month</small><b id="bt-left-m"></b>' +
     '<label class="bt-pay-line">from <span class="bt-pay-in"><span aria-hidden="true">$</span><input inputmode="decimal" autocomplete="off" enterkeyhint="done" data-side="in" data-cat="Income" id="bt-pay-m" value="' + (pay ? budgetAmtText(pay) : '') + '" placeholder="0" aria-label="Take-home pay each month"></span> take-home pay</label></div>';
@@ -4644,7 +4669,10 @@ function refreshBudgetTotals() {
   var outTot = Object.keys(BO).reduce(function(t, c) { return t + BO[c].amount; }, 0);
   var left = Math.round((inTot - outTot) * 100) / 100;
   var el = $('#bt-left-m'); if (!el) return;
-  el.textContent = inTot ? (left < 0 ? '−' : '') + wholeMoney(left) : '—';
+  // No pay entered yet: ask for it instead of showing an empty number
+  el.hidden = !inTot;
+  if (el.previousElementSibling) el.previousElementSibling.textContent = inTot ? 'Left each month' : 'Add your take-home pay to see what’s left each month';
+  el.textContent = inTot ? (left < 0 ? '−' : '') + wholeMoney(left) : '';
   el.classList.toggle('bad', !!inTot && left < 0);
   renderBudgetCopy();
 }
@@ -4694,6 +4722,16 @@ function saveMonthBudget(month, side, cat, amount) {
   });
   table.addEventListener('keydown', function(e) { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); e.target.blur(); } });
   table.addEventListener('click', function(e) {
+    // A suggested budget: one tap sets it at about your average (change it in the list after)
+    var sug = e.target.closest('[data-set-cat]');
+    if (sug) {
+      var bs0 = budgetSheet, c0 = sug.dataset.setCat;
+      saveMonthBudget(bs0.month, 'out', c0, parseFloat(sug.dataset.setAmt)).then(saved);
+      bs0.order.push(c0);
+      renderBudgetSheet();
+      showToast(c0 + ' budget set');
+      return;
+    }
     if (e.target.closest('#bt-add-open')) {
       sheet.querySelector('.budget-sheet').classList.add('adding');
       setTimeout(function() { $('#budget-add-amt').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); var h = sheet.querySelector('.budget-add .picker-hit'); if (h) h.click(); }, 60);
@@ -5514,12 +5552,6 @@ function renderManageCardFace(acct) {
   face.style.backgroundImage = '';
   face.style.backgroundColor = bankCol || '';
   var name = nicknameInput.value.trim() || acct.name || 'Account';
-  var thumb = $('#manage-back-thumb');
-  if (thumb) {
-    thumb.className = 'manage-back-thumb' + (design ? ' has-art' : '');
-    thumb.style.backgroundColor = bankCol || '';
-    thumb.innerHTML = design ? '<img src="' + esc(design.url) + '" alt="">' : bankCol ? '<span class="acct-bank-logo" style="background-image:url(' + esc(pic(logo)) + ')"></span>' : esc((acct.institution || name).charAt(0).toUpperCase());
-  }
   face.innerHTML = design ? '<img src="' + esc(design.url) + '" alt="' + esc(name) + ' card">' :
     '<span class="mcf-bank">' + (bankCol ? '<span class="mcf-logo" style="background-image:url(' + esc(pic(logo)) + ')"></span>' : '') + esc(acct.institution || '') + '</span>' +
     '<span class="mcf-name">' + esc(name) + '</span>' +
@@ -5537,30 +5569,32 @@ function renderManageCardFace(acct) {
   };
   input.addEventListener('blur', done);
   input.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
-  // Tap the card to flip it over to its details; tap the top of the details to flip back
-  var flip = function(toBack) {
-    var face = $('#manage-cardface'), back = $('#manage-details'), hint = $('#manage-hint');
-    var out = toBack ? face : back, inn = toBack ? back : face;
-    var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var swap = function() {
-      out.hidden = true; inn.hidden = false;
-      out.classList.remove('flip-out'); inn.classList.add('flip-in');
-      setTimeout(function() { inn.classList.remove('flip-in'); }, 260);
-      face.setAttribute('aria-expanded', String(toBack));
-      if (hint) hint.hidden = toBack;
-    };
-    if (reduce) return swap();
-    out.classList.add('flip-out');
-    setTimeout(swap, 170);
-  };
-  $('#manage-cardface').addEventListener('click', function() { flip(true); });
-  $('#manage-flip-back').addEventListener('click', function() { flip(false); });
   // Picking a card design updates the big card right away
   $('#card-design-picker').addEventListener('click', function() {
     setTimeout(function() { renderManageCardFace(cachedAccounts && cachedAccounts.find(function(a) { return a.id === editingAccountId; })); }, 0);
   });
 })();
 var editingAccountId = null;
+// The account's numbers at the top of its popup: balance, and for cards the due date, minimum,
+// statement and APR (Plaid Liabilities), each in a small tile
+function renderManageFacts(acct) {
+  var el = $('#manage-facts');
+  if (!el) return;
+  if (!acct) { el.innerHTML = ''; return; }
+  var tiles = [], tile = function(label, value) { tiles.push('<div class="manage-fact"><span>' + label + '</span><b>' + value + '</b></div>'); };
+  var bal = parseFloat(acct.balance_current);
+  if (!isNaN(bal)) tile('Balance', formatMoney(Math.abs(bal)));
+  var liab = (acct.type === 'credit' || acct.type === 'loan') && cachedLiabilities ? cachedLiabilities.find(function(l) { return l.account_id === acct.id; }) : null;
+  if (liab) {
+    var minPay = liab.minimum_payment_amount != null ? parseFloat(liab.minimum_payment_amount) : null;
+    if (liab.next_payment_due_date) tile('Due ' + formatLiabDate(liab.next_payment_due_date), minPay != null ? formatMoney(minPay) + ' min' : '—');
+    if (liab.last_statement_balance) tile('Statement', formatMoney(parseFloat(liab.last_statement_balance)));
+    if (liab.apr_purchase) tile('Purchase APR', parseFloat(liab.apr_purchase).toFixed(2) + '%');
+    else if (liab.interest_rate != null) tile('Interest rate', parseFloat(liab.interest_rate).toFixed(2) + '%');
+  }
+  el.innerHTML = tiles.join('');
+  el.hidden = !tiles.length;
+}
 
 document.addEventListener('click', function(e) {
   var card = e.target.closest('.account-card[data-id]');
@@ -5575,23 +5609,20 @@ document.addEventListener('click', function(e) {
   $('#apy-field').hidden = !isDeposit;
   $('#apy-hint').hidden = !isDeposit;
   $('#apy-input').value = acct && acct.apy != null ? acct.apy : '';
-  $('#edit-exclude').checked = !!(acct && acct.exclude_from_totals);
-  $('#edit-hide').checked = !!(acct && acct.is_hidden);
+  // Worded the positive way round: on = shows on Home, on = counts in your totals
+  $('#edit-exclude').checked = !(acct && acct.exclude_from_totals);
+  $('#edit-hide').checked = !(acct && acct.is_hidden);
   $('#manage-title').textContent = 'Manage ' + ((acct && acct.institution) || '') + ' account';
   $('#manage-subtitle').textContent = acct ? [acct.institution, acct.mask ? shownMask(acct.mask) : ''].filter(Boolean).join(' · ') : '';
   $('#manage-name').textContent = nicknameInput.value || (acct && acct.name) || 'Account';
   $('#manage-name-btn').hidden = false; nicknameInput.hidden = true;
-  // Only credit cards and checking accounts come with a card. Savings, investments and loans
-  // just show their details: no card, no flip, no card design.
+  // Only credit cards and checking accounts come with a card (and a card design)
   var hasCard = accountHasCard(acct);
   accountEditModal.classList.toggle('no-card', !hasCard);
-  $('#manage-flip-back').hidden = !hasCard;
   $('#card-design-picker-section').hidden = !hasCard;
-  $('#manage-details').hidden = hasCard; $('#manage-cardface').hidden = !hasCard;
-  $('#manage-cardface').setAttribute('aria-expanded', 'false'); $('#manage-hint').hidden = !hasCard;
-  // A small tilt on open hints that the card can be tapped
-  var cf = $('#manage-cardface'); cf.classList.remove('hint-tilt'); void cf.offsetWidth; cf.classList.add('hint-tilt');
+  $('#manage-cardface').hidden = !hasCard;
   renderManageCardFace(acct);
+  renderManageFacts(acct);
   accountEditModal.classList.add('visible');
   var mc = accountEditModal.querySelector('.modal-card'); if (mc) mc.scrollTop = 0;
 });
@@ -5644,8 +5675,8 @@ $('#account-edit-save').addEventListener('click', function() {
     if (apyVal !== null && isNaN(apyVal)) apyVal = null;
     var changes = {
       apy: acctNow.type === 'depository' ? apyVal : acctNow.apy || null,
-      exclude_from_totals: $('#edit-exclude').checked,
-      is_hidden: $('#edit-hide').checked
+      exclude_from_totals: !$('#edit-exclude').checked,
+      is_hidden: !$('#edit-hide').checked
     };
     Object.assign(acctNow, changes);
     var settingsId = acctNow.id;
@@ -5659,17 +5690,11 @@ $('#account-edit-save').addEventListener('click', function() {
   renderAccountOrderList();
   accountEditModal.classList.remove('visible');
   editingAccountId = null;
-  showToast('Saved');
-});
-
-$('#account-edit-cancel').addEventListener('click', function() {
-  accountEditModal.classList.remove('visible');
-  editingAccountId = null;
 });
 
 nicknameInput.addEventListener('keydown', function(e) {
   if (e.key === 'Enter') { e.preventDefault(); $('#account-edit-save').click(); }
-  if (e.key === 'Escape') { $('#account-edit-cancel').click(); }
+  if (e.key === 'Escape') { e.preventDefault(); nicknameInput.value = $('#manage-name').textContent; nicknameInput.blur(); }
 });
 
 // Sign-up bonus sheet (opens from tapping the balance on a credit card)
@@ -7133,7 +7158,6 @@ function openActionSheet(tx) {
   actionTxId = tx.id;
   actionTx = tx;
   txEditing = false; txDraft = {}; txDraftLogo = undefined;
-  $('#txs-confirm').hidden = true;
   var action = txActions[tx.id] || {};
   renderMonthMove(tx);
   var noteEl = $('#tx-note');
@@ -7144,12 +7168,7 @@ function openActionSheet(tx) {
   renderTxSheet(tx);
 
   // Reset sub-pickers
-  $('#split-picker').hidden = true;
-  $('#parts-picker').hidden = true;
-  $('#recat-picker').hidden = true;
-  $('#edit-picker').hidden = true;
-  $('#logo-picker').hidden = true;
-  $('#tx-action-options').hidden = false;
+  showMainOptions();
 
   actionSheet.classList.add('visible');
 }
@@ -7206,7 +7225,6 @@ function renderTxSheetInner(tx) {
   document.querySelector('.action-option-clear').hidden = !changed;
   $('#btn-delete-tx').hidden = !(tx.id && tx.id.indexOf('manual_') === 0);
   var delBtn = $('#btn-delete-tx');
-  if (delBtn._armed) { clearTimeout(delBtn._t); delBtn._armed = false; delBtn.textContent = delBtn._label; }
   var st = $('#tx-action-status');
   st.hidden = true; st.innerHTML = ''; st.className = '';
   renderMonthMove(tx);
@@ -7231,14 +7249,50 @@ function withTxPreview(fn) {
     if (hadA) txActions[id] = oldA; else delete txActions[id];
   }
 }
-// From a picker: in edit mode, hold the change until Save; otherwise save now
-function stageOrSave(updates) {
+// Every change saves straight away; a toast offers Undo. (Split and Breakdown hold their typing in
+// txDraft while their picker is open, and save when you leave it: see commitPickerDraft.)
+function stageOrSave(updates, msg) {
   if (!actionTxId) return;
-  if (!txEditing) { saveMultiAction(actionTxId, updates, { quiet: true }); return; }
-  Object.assign(txDraft, updates);
-  if (updates.hasOwnProperty('split_ways') || updates.hasOwnProperty('split_portion') || updates.hasOwnProperty('amount_override')) delete txDraft._amt;
+  txEditing = false; txDraft = {}; splitError = null; partsError = null;
+  saveWithUndo(updates, msg);
   showMainOptions();
-  renderTxSheet(actionTx);
+  if (actionTx) renderTxSheet(actionTx);
+}
+// Save changes to the open transaction and offer Undo (puts back exactly what was there)
+function saveWithUndo(updates, msg) {
+  var id = actionTxId;
+  if (!id) return false;
+  var saved = txActions[id] || {};
+  // Splitting, recategorizing or breaking up something you'd ignored counts it again (as before)
+  if ((updates.split_ways || updates.split_portion || updates.category_override || (updates.category_parts && categoryParts(updates).length)) && (saved.action_type === 'ignored' || saved.action_type === 'reimbursed')) updates.action_type = null;
+  var changed = Object.keys(updates).filter(function(k) {
+    if (k === 'category_parts') return JSON.stringify(categoryParts(updates)) !== JSON.stringify(categoryParts(saved));
+    return !sameVal(updates[k], saved[k]);
+  });
+  if (!changed.length) return false;
+  var prev = {};
+  Object.keys(updates).forEach(function(k) { prev[k] = saved.hasOwnProperty(k) ? saved[k] : null; });
+  saveMultiAction(id, updates, { quiet: true });
+  showToast(msg || 'Saved', { label: 'Undo', fn: function() { saveMultiAction(id, prev, { quiet: true }); showToast('Undone'); } });
+  return true;
+}
+function pickerSavedMsg(u) {
+  if (u.hasOwnProperty('category_parts')) return u.category_parts && u.category_parts.length ? 'Breakdown saved' : 'Breakdown removed';
+  if (u.split_ways || u.split_portion) return 'Split saved';
+  if (u.hasOwnProperty('split_ways') || u.hasOwnProperty('split_portion')) return 'Split removed';
+  return 'Saved';
+}
+// Leaving the Split or Breakdown picker: save what's typed there (or say what's wrong and stay)
+function commitPickerDraft() {
+  if (!txEditing) { showMainOptions(); return true; }
+  if (splitError || partsError) { showToast(splitError || partsError); return false; }
+  var r = txPendingEdits(true);
+  if (r.error) { showToast(r.error); return false; }
+  txEditing = false; txDraft = {};
+  saveWithUndo(r.updates, pickerSavedMsg(r.updates));
+  showMainOptions();
+  if (actionTx) renderTxSheet(actionTx);
+  return true;
 }
 function txCountedAmount(tx) {
   var eff = getEffectiveTx(tx);
@@ -7280,47 +7334,11 @@ function txPendingEdits(validate) {
   if ((out.updates.split_ways || out.updates.split_portion || out.updates.category_override || (out.updates.category_parts && out.updates.category_parts.length)) && (saved.action_type === 'ignored' || saved.action_type === 'reimbursed')) out.updates.action_type = null;
   return out;
 }
-function txHasEdits() { var r = txPendingEdits(false); return Object.keys(r.updates).length > 0 || r.logo !== undefined; }
-function setTxEditing(on) {
-  txEditing = on; txDraft = {}; txDraftLogo = undefined;
-  $('#txs-confirm').hidden = true;
-  showMainOptions();
-  if (actionTx) renderTxSheet(actionTx);
-}
-// Save everything at once. Returns false if something needs fixing first.
-function saveTxEdits() {
-  var r = txPendingEdits(true);
-  if (splitError) r.error = splitError;
-  if (partsError) r.error = partsError;
-  if (r.error) { showToast(r.error); return false; }
-  var tx = actionTx, any = Object.keys(r.updates).length > 0 || r.logo !== undefined;
-  txEditing = false; txDraft = {}; txDraftLogo = undefined;
-  if (Object.keys(r.updates).length) saveMultiAction(tx.id, r.updates, { quiet: true });
-  showMainOptions();
-  renderTxSheet(tx);
-  if (any) showToast('Saved');
-  return true;
-}
-// Inputs and buttons only act in edit mode
+// Done is always Done: there's no edit mode
 function applyTxEditUi() {
-  var sheet = actionSheet.querySelector('.action-sheet');
-  sheet.classList.toggle('is-editing', txEditing);
-  var tog = $('#txs-edit-btn');
-  tog.classList.toggle('is-on', txEditing);
-  tog.setAttribute('aria-label', txEditing ? 'Cancel editing' : 'Edit');
   var done = $('#action-sheet-cancel');
-  done.textContent = txEditing ? 'Save' : 'Done';
-  done.classList.toggle('is-save', txEditing);
-  $('#tx-date-input').disabled = !txEditing;
-  if (!txEditing || !actionTx) return;
-  var tx = actionTx;
-  var name = $('#txs-name-input');
-  $('#txs-name-btn').hidden = true; $('#txs-name-edit').hidden = false;
-  if (document.activeElement !== name) name.value = txDraft.hasOwnProperty('_name') ? txDraft._name : (withTxPreview(function() { return getEffectiveTx(tx).nickname; }) || txBankName(tx));
-  var amt = $('#txs-amt-input');
-  $('#txs-amt-btn').hidden = true; $('#txs-amt-edit').hidden = false;
-  if (document.activeElement !== amt) amt.value = txDraft.hasOwnProperty('_amt') ? txDraft._amt : withTxPreview(function() { return txCountedAmount(tx); }).toFixed(2);
-  fitInput(name); fitInput(amt);
+  done.textContent = 'Done';
+  done.classList.remove('is-save');
 }
 // Size a text box to what's typed in it, so the pencil sits right after the text.
 // Measured with a hidden copy in the same font settings: a canvas ignores tabular figures, so
@@ -7339,37 +7357,57 @@ function fitInput(el) {
   fitMirror.textContent = el.value || el.placeholder || ' ';
   var pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) + (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0);
   // A few pixels extra for the caret, so the text never scrolls inside the box
-  el.style.width = Math.ceil(fitMirror.getBoundingClientRect().width + pad + 4) + 'px';
+  el.style.width = Math.ceil(fitMirror.getBoundingClientRect().width + pad + 10) + 'px';
 }
 // Inter may finish loading after the sheet opened: measure again once it has
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(function() { ['#txs-name-input', '#txs-amt-input'].forEach(function(sel) { fitInput($(sel)); }); });
-(function wireTxEditing() {
-  var tog = $('#txs-edit-btn');
-  if (!tog) return;
-  tog.addEventListener('click', function() { if (actionTx) setTxEditing(!txEditing); });   // Cancel throws the edits away
-  $('#txs-name-input').addEventListener('input', function() { if (txEditing) txDraft._name = this.value; fitInput(this); });
-  $('#txs-amt-input').addEventListener('input', function() { if (txEditing) txDraft._amt = this.value; fitInput(this); });
-  // The pencil next to the amount or name puts you in that box
-  actionSheet.addEventListener('click', function(e) {
-    var pen = e.target.closest('[data-focus]');
-    if (!pen || !txEditing) return;
-    var el = $('#' + pen.getAttribute('data-focus'));
-    if (el) { el.focus(); try { var n = el.value.length; el.setSelectionRange(n, n); } catch (err) {} }
+(function wireTxInlineEdits() {
+  // Tap the amount or the name to type over it. Enter or tapping away saves (with Undo); Esc cancels.
+  function begin(btnSel, wrapSel, inputSel, value) {
+    if (!actionTx) return;
+    var inp = $(inputSel);
+    $(btnSel).hidden = true; $(wrapSel).hidden = false;
+    inp.value = value(); inp._cancel = false;
+    fitInput(inp);
+    inp.focus();
+    try { inp.select(); } catch (e) {}
+  }
+  function end(btnSel, wrapSel) { $(btnSel).hidden = false; $(wrapSel).hidden = true; }
+  $('#txs-amt-btn').addEventListener('click', function() {
+    begin('#txs-amt-btn', '#txs-amt-edit', '#txs-amt-input', function() { return txCountedAmount(actionTx).toFixed(2); });
+  });
+  $('#txs-name-btn').addEventListener('click', function() {
+    begin('#txs-name-btn', '#txs-name-edit', '#txs-name-input', function() { return getEffectiveTx(actionTx).nickname || txBankName(actionTx); });
+  });
+  $('#txs-amt-input').addEventListener('blur', function() {
+    end('#txs-amt-btn', '#txs-amt-edit');
+    if (this._cancel || !actionTx) return;
+    var tx = actionTx, total = Math.abs(tx.amount), n = parseFloat(String(this.value).replace(/[$,\s]/g, ''));
+    if (isNaN(n) || n < 0) { showToast('Enter an amount'); return; }
+    if (n > total + 0.004) { showToast('Can’t be more than ' + formatMoney(total)); return; }
+    if (Math.abs(n - txCountedAmount(tx)) < 0.005) return;
+    saveWithUndo({ amount_override: Math.abs(n - total) < 0.005 ? null : Math.round(n * 100) / 100, split_portion: null, split_ways: null }, 'Amount changed');
+  });
+  $('#txs-name-input').addEventListener('blur', function() {
+    end('#txs-name-btn', '#txs-name-edit');
+    if (this._cancel || !actionTx) return;
+    var v = this.value.trim(), bank = txBankName(actionTx);
+    saveWithUndo({ nickname: (!v || v === bank) ? null : v.slice(0, 80) }, v && v !== bank ? 'Renamed' : 'Back to the bank’s name');
   });
   ['#txs-name-input', '#txs-amt-input'].forEach(function(sel) {
-    $(sel).addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); } });
+    $(sel).addEventListener('input', function() { fitInput(this); });
+    $(sel).addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') { e.preventDefault(); this.blur(); }
+      if (e.key === 'Escape') { e.preventDefault(); this._cancel = true; this.blur(); }
+    });
   });
-  $('#txs-cat').addEventListener('click', function() { if (actionTx && txEditing) showRecatPicker(); });
+  $('#txs-cat').addEventListener('click', function() { if (actionTx) showRecatPicker(); });
   $('#txs-split').addEventListener('click', function() {
-    if (!actionTx || !txEditing) return;
+    if (!actionTx) return;
+    txEditing = true; txDraft = {};
     showSubPicker('#split-picker');
     openSplitPicker();
   });
-  // Closing with unsaved edits: Save, Don't save, or keep editing
-  $('#txs-confirm-save').addEventListener('click', function() { $('#txs-confirm').hidden = true; if (saveTxEdits()) closeActionSheet(true); });
-  $('#txs-confirm-discard').addEventListener('click', function() { $('#txs-confirm').hidden = true; txEditing = false; txDraft = {}; txDraftLogo = undefined; closeActionSheet(true); });
-  $('#txs-confirm-keep').addEventListener('click', function() { $('#txs-confirm').hidden = true; });
-  $('#txs-confirm').addEventListener('click', function(e) { if (e.target === this) this.hidden = true; });
 })();
 
 // Logo picker: tap the logo in the sheet, type, pick. Applies to this transaction only.
@@ -7383,7 +7421,8 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(function()
     var letter = ((eff.nickname || actionTx.merchant_name || actionTx.name || '?').replace(/^(to|from)\s+/i, '').trim().charAt(0) || '?').toUpperCase();
     var none = '<button type="button" class="logo-tile' + (current === 'none' ? ' on' : '') + '" data-domain="none">' +
       '<span class="logo-img" data-i="' + esc(letter) + '"></span><span class="logo-name">None</span><span class="logo-domain">Just the letter</span></button>';
-    var term = q.value.trim().toLowerCase();
+    // Nothing typed yet: the search runs on the store's name (shown as the placeholder)
+    var typed = q.value.trim() || q.placeholder || '', term = typed.toLowerCase();
     var mine = customLogos.filter(function(l) { return !term || l.name.toLowerCase().indexOf(term) !== -1 || term.indexOf(l.name.toLowerCase()) !== -1; });
     var mineHtml = mine.map(function(l) {
       return '<div class="logo-tile-wrap"><button type="button" class="logo-tile' + (current === 'custom:' + l.id ? ' on' : '') + '" data-domain="custom:' + esc(l.id) + '">' +
@@ -7400,7 +7439,7 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(function()
       return '<button type="button" class="logo-tile' + (r.domain === current ? ' on' : '') + '" data-domain="' + esc(r.domain) + '">' +
         '<span class="logo-img" data-i="' + esc((r.name || r.domain).charAt(0).toUpperCase()) + '"><img src="' + esc(logoByDomain(r.domain, 96)) + '" alt="" loading="lazy" data-hide-broken></span>' +
         '<span class="logo-name">' + esc(r.name) + '</span><span class="logo-domain">' + esc(r.domain) + '</span></button>';
-    }).join('') : (mine.length ? '' : '<p class="logo-empty">' + (q.value.trim().length < 2 ? 'Type a store name to see logos.' : 'No logos found. Upload your own, or try a shorter name or the website, like “claude.ai”.') + '</p>'));
+    }).join('') : (mine.length ? '' : '<p class="logo-empty">' + (typed.length < 2 ? 'Type a store name to see logos.' : 'No logos found. Upload your own, or try a shorter name or the website, like “claude.ai”.') + '</p>'));
   }
   async function search(term) {
     var my = ++seq;
@@ -7420,19 +7459,20 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(function()
     finally { if (my === seq) out.classList.remove('loading'); }
   }
   btn.addEventListener('click', function() {
-    if (!actionTx || !txEditing) return;
+    if (!actionTx) return;
     showSubPicker('#logo-picker');
     closeForm();
     var eff = withTxPreview(function() { return getEffectiveTx(actionTx); });
-    q.value = (txDraft._name || '').trim() || eff.nickname || actionTx.merchant_name || (actionTx.name || '').replace(/^(to|from)\s+/i, '');
+    q.value = '';
+    q.placeholder = eff.nickname || actionTx.merchant_name || (actionTx.name || '').replace(/^(to|from)\s+/i, '') || 'Search a store or brand';
     $('#logo-reset').hidden = !withTxPreview(function() { return txLogoPick(actionTx); });
-    search(q.value);
-    setTimeout(function() { q.focus(); q.select(); }, 50);
+    search(q.placeholder);
+    setTimeout(function() { q.focus(); }, 50);
   });
-  q.addEventListener('input', function() { clearTimeout(timer); timer = setTimeout(function() { search(q.value); }, 250); });
-  q.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); search(q.value); } });
+  q.addEventListener('input', function() { clearTimeout(timer); timer = setTimeout(function() { search(q.value || q.placeholder); }, 250); });
+  q.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); search(q.value || q.placeholder); } });
   $('#logo-back').addEventListener('click', showMainOptions);
-  function after() { if (!txEditing) renderTransactionMonth(); showMainOptions(); renderTxSheet(actionTx); }
+  function pickLogo(v, msg) { stageOrSave({ logo_override: v === 'auto' ? null : v }, msg || 'Logo changed'); }
   var file = $('#logo-file'), form = $('#logo-new'), nameIn = $('#logo-new-name'), prev = $('#logo-new-img'), pending = null;
   var frame = $('#logo-frame'), zoomIn = $('#logo-zoom');
   // Framing: the circle is exactly what shows next to transactions. Zoom 1 = whole image fits.
@@ -7514,8 +7554,7 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(function()
     var btn = this; btn.disabled = true; btn.textContent = 'Saving…';
     try {
       var logo = await uploadCustomLogo(await exportFramed(), name);
-      txDraftLogo = 'custom:' + logo.id;   // applied to this transaction when you tap Save
-      closeForm(); after();
+      closeForm(); pickLogo('custom:' + logo.id);
     } catch (err) {
       console.error('logo upload', err); showToast('Couldn’t upload that image');
     } finally { btn.disabled = false; btn.textContent = 'Save'; }
@@ -7524,23 +7563,18 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(function()
     if (e.target.closest('[data-upload]')) { file.click(); return; }
     var del = e.target.closest('[data-del-logo]');
     if (del) {
-      if (!del.classList.contains('confirm')) {
-        del.classList.add('confirm'); del.textContent = 'Delete?';
-        setTimeout(function() { if (del.isConnected && del.classList.contains('confirm')) tiles(lastResults); }, 3000);
-        return;
-      }
-      deleteCustomLogo(del.dataset.delLogo).then(function() { showToast('Logo deleted'); tiles(lastResults); renderTxSheet(actionTx); });
+      var logoId = del.dataset.delLogo;
+      confirmSheet({ title: 'Delete this logo?', text: 'Purchases using it go back to the automatic logo.', confirm: 'Delete logo',
+        onConfirm: function() { deleteCustomLogo(logoId).then(function() { showToast('Logo deleted'); tiles(lastResults); if (actionTx) renderTxSheet(actionTx); }); } });
       return;
     }
     var t = e.target.closest('.logo-tile');
     if (!t || !actionTx) return;
-    txDraftLogo = t.dataset.domain;   // applied to this transaction when you tap Save
-    after();
+    pickLogo(t.dataset.domain);
   });
   $('#logo-reset').addEventListener('click', function() {
     if (!actionTx) return;
-    txDraftLogo = 'auto';
-    after();
+    pickLogo('auto', 'Back to the automatic logo');
   });
 })();
 
@@ -7597,17 +7631,16 @@ function renderTxFacts(tx) {
   if (!input) return;
   // Open the calendar from anywhere on the date button
   input.parentNode.addEventListener('click', function(e) {
-    if (!txEditing) { e.preventDefault(); return; }
     if (e.target !== input && input.showPicker) { e.preventDefault(); try { input.showPicker(); } catch (err) { input.focus(); } }
   });
   input.addEventListener('change', function() {
-    if (!actionTx || !input.value || !txEditing) return;
+    if (!actionTx || !input.value) return;
     var base = swipeDate(actionTx), v = input.value;
-    stageOrSave({ date_override: v === base ? null : v });
+    stageOrSave({ date_override: v === base ? null : v }, 'Date changed');
   });
   $('#tx-date-reset').addEventListener('click', function() {
-    if (!actionTx || !txEditing) return;
-    stageOrSave({ date_override: null });
+    if (!actionTx) return;
+    stageOrSave({ date_override: null }, 'Back to the bank’s date');
   });
 })();
 function saveTxNote() {
@@ -7630,22 +7663,21 @@ function autoGrowNote() {
   el.addEventListener('input', autoGrowNote);
   el.addEventListener('blur', saveTxNote);
 })();
-// force: close now (edits already saved or thrown away)
-function closeActionSheet(force) {
-  if (force !== true && txEditing) {
-    if (txHasEdits()) { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); $('#txs-confirm').hidden = false; return; }
-    setTxEditing(false);
+// Closing while Split or Breakdown is open keeps what's typed there if it adds up
+function closeActionSheet() {
+  if (txEditing && !splitError && !partsError) {
+    var r = txPendingEdits(false);
+    if (!r.error && Object.keys(r.updates).length) saveWithUndo(r.updates, pickerSavedMsg(r.updates));
   }
   txEditing = false; txDraft = {}; txDraftLogo = undefined;
-  $('#txs-confirm').hidden = true; $('#txs-reset-confirm').hidden = true;
   saveTxNote();
   actionSheet.classList.remove('visible');
   actionTxId = null;
   actionTx = null;
 }
 
-// Bottom button: Save in edit mode, Done otherwise
-$('#action-sheet-cancel').addEventListener('click', function() { if (txEditing) saveTxEdits(); else closeActionSheet(); });
+// Done: in Split or Breakdown, save that first (stays open if something doesn't add up)
+$('#action-sheet-cancel').addEventListener('click', function() { if (txEditing && !commitPickerDraft()) return; closeActionSheet(); });
 actionSheet.addEventListener('click', function(e) {
   if (e.target === actionSheet) closeActionSheet();
 });
@@ -7653,10 +7685,11 @@ actionSheet.addEventListener('click', function(e) {
 // Back to main options from any sub-picker
 function showMainOptions() {
   splitBase = null; splitError = null; partsBase = null; partsError = null;
+  txEditing = false; txDraft = {};
+  actionSheet.querySelector('.action-sheet').classList.remove('is-sub');
   $('#tx-action-options').hidden = false;
   $('#split-picker').hidden = true;
   $('#parts-picker').hidden = true;
-  $('#edit-picker').hidden = true;
   $('#recat-picker').hidden = true;
   if ($('#logo-picker')) $('#logo-picker').hidden = true;
   // Restore detail/status rows
@@ -7668,10 +7701,15 @@ function showMainOptions() {
 
 function showSubPicker(pickerId) {
   // Hide main options and detail/status
+  // A picker gets the whole sheet: the amount, name and date step aside, and Back names the purchase
+  var sheet = actionSheet.querySelector('.action-sheet');
+  sheet.classList.add('is-sub');
+  sheet.scrollTop = 0;
+  var who = actionTx ? (getEffectiveTx(actionTx).nickname || txBankName(actionTx) || 'Back') : 'Back';
+  sheet.querySelectorAll('.sub-picker-back').forEach(function(b) { b.textContent = who; b.setAttribute('aria-label', 'Back to ' + who); });
   $('#tx-action-options').hidden = true;
   $('#split-picker').hidden = true;
   $('#parts-picker').hidden = true;
-  $('#edit-picker').hidden = true;
   $('#recat-picker').hidden = true;
   if ($('#logo-picker')) $('#logo-picker').hidden = true;
   var detail = $('#tx-action-detail');
@@ -7682,8 +7720,7 @@ function showSubPicker(pickerId) {
   status.hidden = true;
   $(pickerId).hidden = false;
 }
-$('#split-back').addEventListener('click', showMainOptions);
-$('#edit-back').addEventListener('click', showMainOptions);
+$('#split-back').addEventListener('click', commitPickerDraft);
 $('#recat-back').addEventListener('click', showMainOptions);
 
 // Toggle click handlers
@@ -7701,51 +7738,23 @@ document.querySelectorAll('.action-toggle[data-toggle]').forEach(function(btn) {
       return;
     }
 
-    if (toggle === 'split') {
-      // If already split, toggle it off
-      if (existing.split_ways > 1 || existing.split_portion > 0) {
-        saveMultiAction(actionTxId, { split_ways: null, split_portion: null });
-        return;
-      }
-      // Show split picker
-      showSubPicker('#split-picker');
-      openSplitPicker();
-      return;
-    }
-
-    if (toggle === 'recategorized') {
-      if (existing.category_override) {
-        // Toggle off
-        saveMultiAction(actionTxId, { category_override: null });
-        return;
-      }
-      showRecatPicker();
-      return;
-    }
-
-    if (toggle === 'edit') {
-      showEditPicker();
-      return;
-    }
   });
 });
 
-// Clear all
-// Only in edit mode, and only after "Are you sure?"
+// Undo all my changes: asks first, in the one confirmation sheet
 document.querySelector('.action-option-clear').addEventListener('click', function() {
-  if (!actionTxId || !txEditing) return;
-  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-  $('#txs-reset-confirm').hidden = false;
-});
-$('#txs-reset-no').addEventListener('click', function() { $('#txs-reset-confirm').hidden = true; });
-$('#txs-reset-confirm').addEventListener('click', function(e) { if (e.target === this) this.hidden = true; });
-$('#txs-reset-yes').addEventListener('click', function() {
-  $('#txs-reset-confirm').hidden = true;
   if (!actionTxId) return;
   var id = actionTxId;
-  setTxEditing(false);   // drop any unsaved edits too
-  clearTxAction(id);
-  showToast('Back to your bank’s details');
+  confirmSheet({
+    title: 'Go back to what your bank sent?',
+    text: 'Your name, amount, date, category, split, breakdown and note for this purchase are removed, and Reimbursed and Ignore are turned off.',
+    confirm: 'Remove my edits',
+    onConfirm: function() {
+      if (actionTxId === id) { txEditing = false; txDraft = {}; showMainOptions(); }
+      clearTxAction(id);
+      showToast('Back to your bank’s details');
+    }
+  });
 });
 
 // Delete manual transaction
@@ -7753,15 +7762,15 @@ $('#btn-delete-tx').addEventListener('click', function() {
   if (!actionTxId) return;
   var delTx = txData.find(function(t) { return t.id === actionTxId; });
   if (!delTx || actionTxId.indexOf('manual_') !== 0) return;
-  // Two taps: the first asks, the second deletes
-  var btn = this;
-  if (!btn._armed) {
-    btn._armed = true; btn._label = btn.textContent; btn.textContent = 'Tap again to delete';
-    clearTimeout(btn._t); btn._t = setTimeout(function() { btn._armed = false; btn.textContent = btn._label; }, 3000);
-    return;
-  }
-  clearTimeout(btn._t); btn._armed = false; btn.textContent = btn._label;
-  var deleteId = actionTxId;
+  confirmSheet({
+    title: 'Delete this transaction?',
+    text: 'You added it by hand, so deleting it removes it for good.',
+    confirm: 'Delete transaction',
+    onConfirm: function() { deleteManualTx(delTx); }
+  });
+});
+function deleteManualTx(delTx) {
+  var deleteId = delTx.id;
   var savedAction = txActions[deleteId];
   if (txActions[deleteId]) sb.from('transaction_actions').delete().eq('user_id', currentUser.id).eq('transaction_id', deleteId).then(function() {});
   txData = txData.filter(function(tx) { return tx.id !== deleteId; });
@@ -7779,7 +7788,7 @@ $('#btn-delete-tx').addEventListener('click', function() {
       showToast("Couldn't delete it. Try again.");
     }
   });
-});
+}
 
 // Split: type what you owe OR what you got back; the other fills in. Evenly buttons fill both.
 // Every change goes straight into your unsaved edits, so the sheet's one Save button covers it.
@@ -7885,8 +7894,9 @@ var partsBase = null, partsError = null, partsRows = [], partsMain = '', partsTo
 function partsBankCat() { return normalizeCategory(actionTx.enriched_category_primary || actionTx.category); }
 function openPartsPicker() {
   if (!actionTx) return;
-  if (!txEditing) setTxEditing(true);
-  partsBase = Object.assign({}, txDraft); partsError = null;
+  showMainOptions();
+  txEditing = true; txDraft = {};   // holds what you type until you leave the picker
+  partsBase = {}; partsError = null;
   var a = txDraftAction();
   // Parts are out of the full receipt; a split then shrinks each one by the same share
   partsTotalAmt = Math.abs(actionTx.amount);
@@ -7957,9 +7967,8 @@ function holdParts() {
     partsRows = partsRows.filter(function(r) { return parseFloat(r.amount) > 0; });
     holdParts();
     if (partsError) { renderPartsList(); showToast(partsError); return; }
-    showMainOptions();
+    commitPickerDraft();
   });
-  $('#recat-break').addEventListener('click', openPartsPicker);
   list.addEventListener('change', function(e) {
     var sel = e.target.closest('select[data-cat-i]');
     if (!sel) return;
@@ -8002,8 +8011,51 @@ function holdParts() {
 (function() {
   var rm = $('#split-remove');
   if (rm) rm.addEventListener('click', function() { stageOrSave({ split_ways: null, split_portion: null }); });
-  var nc = $('#recat-custom-input');
-  if (nc) nc.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); $('#recat-custom-apply').click(); } });
+})();
+// Settings → Categories: rename in place (saved when you leave the box), delete with the confirm sheet
+function renderCategoryManager() {
+  var list = $('#cat-manage-list');
+  if (!list) return;
+  var count = {};
+  (txData || []).forEach(function(tx) { effSlices(getEffectiveTx(tx)).forEach(function(sl) { var c = normalizeCategory(sl.category); count[c] = (count[c] || 0) + 1; }); });
+  var cats = allCategories();
+  list.innerHTML = cats.length ? cats.map(function(c) {
+    var n = count[c] || 0;
+    return '<div class="set-row cat-row" data-cat="' + esc(c) + '">' +
+      '<input class="cat-row-name" value="' + esc(c) + '" maxlength="40" aria-label="Rename ' + esc(c) + '" enterkeyhint="done">' +
+      '<span class="set-hint cat-row-count">' + (n ? n + (n === 1 ? ' purchase' : ' purchases') : 'Not used') + '</span>' +
+      '<button type="button" class="cat-row-del" aria-label="Delete ' + esc(c) + '"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>';
+  }).join('') : '<p class="set-hint" style="padding:16px">No categories yet.</p>';
+}
+(function wireCategoryManager() {
+  var list = $('#cat-manage-list');
+  if (!list) return;
+  function save(input) {
+    var old = input.closest('.cat-row').dataset.cat, v = input.value.trim().slice(0, 40);
+    if (!v) { input.value = old; return; }
+    if (v === old) return;
+    renameCategory(old, v);
+    showToast('Renamed to ' + v);
+    renderTransactionMonth();
+    renderCategoryManager();
+  }
+  list.addEventListener('focusout', function(e) { if (e.target.classList.contains('cat-row-name')) save(e.target); });
+  list.addEventListener('keydown', function(e) {
+    if (!e.target.classList.contains('cat-row-name')) return;
+    if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
+    if (e.key === 'Escape') { e.preventDefault(); e.target.value = e.target.closest('.cat-row').dataset.cat; e.target.blur(); }
+  });
+  list.addEventListener('click', function(e) {
+    var del = e.target.closest('.cat-row-del');
+    if (!del) return;
+    var name = del.closest('.cat-row').dataset.cat;
+    confirmSheet({
+      title: 'Delete ' + name + '?',
+      text: 'Its purchases move to Uncategorized, and any budget for it is removed.',
+      confirm: 'Delete category',
+      onConfirm: function() { deleteCategory(name); showToast('Deleted ' + name); renderTransactionMonth(); renderCategoryManager(); }
+    });
+  });
 })();
 // Every category you can pick: Plaid's, ones in your data, ones you made; renamed/deleted applied
 function allCategories() {
@@ -8053,101 +8105,84 @@ function deleteCategory(name) {
   Object.keys(budgets).forEach(function(m) { ['out', 'in'].forEach(function(d) { if (budgets[m][d][name]) { hadBudget = true; delete budgets[m][d][name]; } }); });
   if (hadBudget) sb.from('category_budgets').delete().eq('category', name).then(function() {});
 }
-var catEditMode = false, catPendingDelete = null;
+// Category picker: search on top, the categories you use most, then all of them. Tapping one saves
+// it (with Undo) and goes back. Typing a name that doesn't exist offers to add it. Renaming and
+// deleting categories lives in Settings → Categories.
 function showRecatPicker() {
   showSubPicker('#recat-picker');
-  catEditMode = false; catPendingDelete = null;
-  $('#recat-custom-input').value = '';
+  $('#recat-q').value = '';
   renderRecatList();
 }
-function renderRecatList() { withTxPreview(renderRecatListInner); }
+function renderRecatList() { renderRecatListInner(); }
+// The categories with the most purchases, most first (what you pick most often)
+function mostUsedCategories(n) {
+  var count = {};
+  (txData || []).forEach(function(tx) {
+    var c = normalizeCategory(getEffectiveTx(tx).category);
+    if (c && c !== 'Uncategorized' && !isTransferCategory(baseCategory(c))) count[c] = (count[c] || 0) + 1;
+  });
+  return Object.keys(count).sort(function(a, b) { return count[b] - count[a] || a.localeCompare(b); }).slice(0, n);
+}
 function renderRecatListInner() {
   var list = $('#recat-list');
   var current = normalizeCategory(getEffectiveTx(actionTx).category);
   var bankCat = normalizeCategory(actionTx.enriched_category_primary || actionTx.category);
   var override = (txActions[actionTxId] || {}).category_override;
-  $('#recat-edit').textContent = catEditMode ? 'Done' : 'Edit';
-  $('#recat-picker').classList.toggle('editing', catEditMode);
+  var q = $('#recat-q').value.trim(), ql = q.toLowerCase();
   var cats = allCategories();
-  var pills = cats.map(function(c) {
-    if (catEditMode) {
-      return '<span class="cat-pill edit" data-cat="' + esc(c) + '">' +
-        '<button type="button" class="cat-pill-name" data-rename="' + esc(c) + '" aria-label="Rename ' + esc(c) + '">' + esc(c) + '</button>' +
-        '<button type="button" class="cat-pill-del' + (catPendingDelete === c ? ' confirm' : '') + '" data-del="' + esc(c) + '" aria-label="Delete ' + esc(c) + '">' + (catPendingDelete === c ? 'Delete?' : '×') + '</button></span>';
-    }
-    return '<button type="button" class="cat-pill' + (c === current ? ' on' : '') + '" data-cat="' + esc(c) + '" aria-pressed="' + (c === current) + '">' + esc(c) + '</button>';
-  }).join('');
-  list.innerHTML = (!catEditMode && override && bankCat !== current ? '<button type="button" class="cat-reset" data-reset="1">Use bank’s category · ' + esc(bankCat) + '</button>' : '') +
-    '<div class="cat-pills">' + pills + '</div>' +
-    (catEditMode ? '<p class="cat-help">Tap a name to rename it. Deleting a category moves its transactions to Uncategorized.</p>' : '');
+  var pill = function(c) { return '<button type="button" class="cat-pill' + (c === current ? ' on' : '') + '" data-cat="' + esc(c) + '" aria-pressed="' + (c === current) + '">' + esc(c) + '</button>'; };
+  var plus = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+  var html = '';
+  if (q) {
+    var hits = cats.filter(function(c) { return c.toLowerCase().indexOf(ql) !== -1; });
+    var exact = cats.some(function(c) { return c.toLowerCase() === ql; });
+    html += '<div class="cat-pills" style="margin-top:14px">' + hits.map(pill).join('') +
+      (exact ? '' : '<button type="button" class="cat-pill is-new" data-add="' + esc(q.slice(0, 40)) + '">' + plus + 'Add “' + esc(q.slice(0, 40)) + '”</button>') + '</div>';
+  } else {
+    if (override && bankCat !== current) html += '<button type="button" class="cat-reset" data-reset="1" style="margin-top:10px">Use bank’s category · ' + esc(bankCat) + '</button>';
+    var top = mostUsedCategories(4);
+    if (top.length >= 2) html += '<p class="recat-label">Used most</p><div class="cat-pills">' + top.map(pill).join('') + '</div><p class="recat-label">All</p>';
+    else html += '<div style="height:14px"></div>';
+    html += '<div class="cat-pills">' + cats.filter(function(c) { return top.length < 2 || top.indexOf(c) === -1; }).map(pill).join('') +
+      '<button type="button" class="cat-pill is-new" data-new="1">' + plus + 'New category</button></div>';
+  }
+  html += '<p class="recat-foot">Rename or delete categories in Settings → Categories.</p>';
+  list.innerHTML = html;
 }
 (function wireRecat() {
-  var list = $('#recat-list');
+  var list = $('#recat-list'), q = $('#recat-q');
   if (!list) return;
-  $('#recat-edit').addEventListener('click', function() { catEditMode = !catEditMode; catPendingDelete = null; renderRecatList(); });
+  q.addEventListener('input', renderRecatList);
+  q.addEventListener('keydown', function(e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    var first = list.querySelector('.cat-pill[data-cat], .cat-pill[data-add]');
+    if (q.value.trim() && first) first.click();
+  });
   list.addEventListener('click', function(e) {
     if (!actionTxId) return;
     var t = e.target;
-    if (t.closest('[data-reset]')) { stageOrSave({ category_override: null }); return; }
-    var del = t.closest('[data-del]');
-    if (del) {
-      var name = del.dataset.del;
-      if (catPendingDelete === name) {
-        catPendingDelete = null;
-        deleteCategory(name);
-        showToast('Deleted ' + name);
-        renderRecatList(); renderTransactionMonth(); renderTxSheet(actionTx);
-      } else { catPendingDelete = name; renderRecatList(); }
-      return;
+    if (t.closest('[data-reset]')) { stageOrSave({ category_override: null }, 'Back to the bank’s category'); return; }
+    // New category: type its name in the search box above
+    if (t.closest('[data-new]')) { q.placeholder = 'Name the new category'; q.focus(); return; }
+    var add = t.closest('[data-add]');
+    var cat = null;
+    if (add) {
+      var name = add.dataset.add.trim();
+      var existing = allCategories().find(function(c) { return c.toLowerCase() === name.toLowerCase(); });
+      cat = existing || name.charAt(0).toUpperCase() + name.slice(1);
+      if (!existing) saveCatMap([{ source: cat, display: cat }]);   // remember it even before it's used
+    } else {
+      var pick = t.closest('.cat-pill[data-cat]');
+      if (!pick) return;
+      cat = pick.dataset.cat;
     }
-    var ren = t.closest('[data-rename]');
-    if (ren) {
-      var old = ren.dataset.rename, pill = ren.parentNode;
-      pill.innerHTML = '<input class="cat-pill-input" maxlength="40" value="' + esc(old) + '" aria-label="New name for ' + esc(old) + '">';
-      var inp = pill.querySelector('input');
-      inp.focus(); inp.select();
-      var done = false;
-      var commit = function() {
-        if (done) return; done = true;
-        var v = inp.value.trim();
-        if (v && v !== old) { renameCategory(old, v); showToast('Renamed to ' + v); renderTransactionMonth(); renderTxSheet(actionTx); }
-        renderRecatList();
-      };
-      inp.addEventListener('blur', commit);
-      inp.addEventListener('keydown', function(ev) { if (ev.key === 'Enter') { ev.preventDefault(); inp.blur(); } if (ev.key === 'Escape') { done = true; renderRecatList(); } });
-      return;
-    }
-    var pick = t.closest('.cat-pill[data-cat]:not(.edit)');
-    if (pick) {
-      var bankCat = normalizeCategory(actionTx.enriched_category_primary || actionTx.category);
-      stageOrSave({ category_override: pick.dataset.cat === bankCat ? null : pick.dataset.cat });
-    }
+    var bankCat = normalizeCategory(actionTx.enriched_category_primary || actionTx.category);
+    q.placeholder = 'Search categories';
+    stageOrSave({ category_override: cat === bankCat ? null : cat }, 'Moved to ' + cat);
   });
 })();
 
-$('#recat-custom-apply').addEventListener('click', function() {
-  var name = $('#recat-custom-input').value.trim().slice(0, 40);
-  if (!name || !actionTxId) return;
-  var existingCat = allCategories().find(function(c) { return c.toLowerCase() === name.toLowerCase(); });
-  var cat = existingCat || name.charAt(0).toUpperCase() + name.slice(1);
-  if (!existingCat) saveCatMap([{ source: cat, display: cat }]);   // remember it even before it's used
-  $('#recat-custom-input').value = '';
-  if (catEditMode) { renderRecatList(); showToast('Added ' + cat); return; }
-  stageOrSave({ category_override: cat });
-});
-
-// Edit picker
-function showEditPicker() {
-  showSubPicker('#edit-picker');
-  var action = txActions[actionTxId];
-  $('#edit-nickname').value = (action && action.nickname) || '';
-}
-
-$('#edit-save').addEventListener('click', async function() {
-  if (!actionTxId) return;
-  var nickname = $('#edit-nickname').value.trim() || null;
-  saveMultiAction(actionTxId, { nickname: nickname });
-});
 
 // Unified save that merges updates with existing action state
 async function saveMultiAction(txId, updates, opts) {
@@ -8292,18 +8327,46 @@ function showError(msg) {
 }
 
 // Toast notification
-function showToast(msg) {
+// A short message at the bottom. With action ({ label, fn }) it carries a button (Undo) and
+// stays a little longer so there's time to tap it.
+function showToast(msg, action) {
   var existing = document.querySelector('.toast');
   if (existing) existing.remove();
   var toast = document.createElement('div');
-  toast.className = 'toast';
-  toast.textContent = msg;
+  toast.className = 'toast' + (action ? ' has-action' : '');
+  toast.setAttribute('role', 'status');
+  var text = document.createElement('span');
+  text.textContent = msg;
+  toast.appendChild(text);
+  var t;
+  function hide() { clearTimeout(t); toast.classList.remove('visible'); setTimeout(function() { toast.remove(); }, 300); }
+  if (action) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'toast-action'; b.textContent = action.label;
+    b.addEventListener('click', function() { hide(); action.fn(); });
+    toast.appendChild(b);
+  }
   document.body.appendChild(toast);
   requestAnimationFrame(function() { toast.classList.add('visible'); });
-  setTimeout(function() {
-    toast.classList.remove('visible');
-    setTimeout(function() { toast.remove(); }, 300);
-  }, 1500);
+  t = setTimeout(hide, action ? 4500 : 1500);
+}
+// The one way to ask "are you sure?": a bottom sheet over everything, with the action spelled out
+function confirmSheet(o) {
+  var s = $('#confirm-sheet');
+  if (!s) return;
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  $('#confirm-title').textContent = o.title;
+  $('#confirm-text').textContent = o.text || '';
+  $('#confirm-text').hidden = !o.text;
+  var ok = $('#confirm-ok');
+  ok.textContent = o.confirm || 'Delete';
+  ok.classList.toggle('is-safe', !!o.safe);
+  function close() { s.classList.remove('visible'); s.setAttribute('aria-hidden', 'true'); }
+  ok.onclick = function() { close(); o.onConfirm(); };
+  $('#confirm-cancel').onclick = close;
+  s.onclick = function(e) { if (e.target === s) close(); };
+  s.classList.add('visible'); s.setAttribute('aria-hidden', 'false');
+  setTimeout(function() { $('#confirm-cancel').focus({ preventScroll: true }); }, 50);
 }
 
 // Button save feedback (briefly shows "Saved" then reverts)
@@ -8328,6 +8391,7 @@ function flashSaved(btn) {
     var t = e.target;
     if (!t.classList || !(t.classList.contains('modal-overlay') || t.classList.contains('action-sheet-overlay'))) return;
     if (downOn !== t) { e.stopImmediatePropagation(); return; }
+    if (t.id === 'account-edit-modal') { $('#account-edit-save').click(); return; }
     if (t.classList.contains('modal-overlay') || t.id === 'disconnect-sheet' || t.id === 'purge-sheet' || t.id === 'budget-sheet' || t.id === 'export-sheet' || t.id === 'bonus-sheet') {
       var cancel = t.querySelector('[id$="-cancel"]');
       if (cancel) cancel.click();
@@ -8353,12 +8417,9 @@ function flashSaved(btn) {
   list.addEventListener('click', function(e) {
     var del = e.target.closest('.mylogo-del');
     if (!del) return;
-    if (!del.classList.contains('confirm')) {
-      del.classList.add('confirm'); del.textContent = 'Sure?';
-      setTimeout(function() { if (del.isConnected) { del.classList.remove('confirm'); del.textContent = 'Delete'; } }, 3000);
-      return;
-    }
-    deleteCustomLogo(del.closest('.mylogo').dataset.id).then(function() { showToast('Logo deleted'); });
+    var logoId = del.closest('.mylogo').dataset.id;
+    confirmSheet({ title: 'Delete this logo?', text: 'Purchases using it go back to the automatic logo.', confirm: 'Delete logo',
+      onConfirm: function() { deleteCustomLogo(logoId).then(function() { showToast('Logo deleted'); }); } });
   });
 })();
 

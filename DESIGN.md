@@ -194,7 +194,6 @@ Motion is short and quiet. It shows where something came from; it never decorate
 | Bottom sheet up | 0.5s, `cubic-bezier(0.34, 1.56, 0.64, 1)` (a small overshoot) |
 | Popup in | 0.45s with the same spring, from 92% scale |
 | Popup as a phone sheet, side pages | 0.28 to 0.35s, `cubic-bezier(0.22, 1, 0.36, 1)` (no overshoot) |
-| Card flip | 0.17s out, 0.24s in |
 | Toast | 0.15s fade, 0.4s spring up |
 | Pull to refresh | logo pulses, 1.1s loop |
 | Spinner | 0.7s linear loop |
@@ -282,9 +281,16 @@ Each component lists its look, its states, and the rules that keep it consistent
   picker, an amount, ×), then the rest in the main category. Parts are out of the full receipt:
   split or adjusted, each shrinks by the same share ("of $10.00" next to what counts). Each part
   counts toward its own category in the chart, budgets, the category filter and the export. No merchant website or map (Plaid's location is too often wrong).
-- The pencil top right turns on editing: a small grey pencil appears next to everything you can
-  change, the amount and name are typed in place, and Done becomes Save. Each edit applies to
-  this one transaction.
+- No edit mode. Tap the amount or name to type over it (Enter or tapping away saves, Esc
+  cancels); tap the date, logo, category or split to change them. Every change saves straight
+  away and shows a toast with Undo. Each edit applies to this one transaction.
+- Category, Split, Breakdown and Logo open as pickers that take the whole sheet: the amount,
+  name and date step aside, Back names the purchase ("‹ Amazon") and the picker's title is a
+  28px serif heading. Split and Breakdown save when you leave them (Back, Done or closing).
+- The category picker: a search box, "Used most" (your four most used), then All, with
+  "New category" as the last pill (typing a name that doesn't exist offers "Add “…”").
+  Renaming and deleting categories is in Settings → Categories, not here.
+- "Undo all my changes" is a quiet red link under the buttons; it asks first with the confirm sheet.
 
 ### Category pill (`.cat-pill`)
 - 38 tall, fully round, 14 sides, `--bg-card` with a `--border` outline, Inter 500 14px.
@@ -312,8 +318,33 @@ Each component lists its look, its states, and the rules that keep it consistent
 
 ### Toast (`.toast`)
 - Small pill above the tab bar on `--bg-elevated`, one short sentence, disappears on its own.
+- With Undo (any change saved straight away): dark pill (`--text` behind `--bg` text), the
+  message and an underlined Undo, stays 4.5s. Undo puts back exactly what was there.
 - Do: confirm a result ("Show-off mode is on") or say what failed and what to do. Don't: use a
   toast for anything the person must act on.
+
+### Confirm sheet (`#confirm-sheet`, `confirmSheet()`)
+- The one way to ask "are you sure?": a bottom sheet over every other popup with a serif
+  question, one sentence on what happens, the action spelled out on a red button ("Remove my
+  edits", "Delete category"), and Cancel. No "tap again" buttons, centered alerts or the
+  browser's `confirm()`. Anything that can be undone gets an Undo toast instead of a question.
+
+### Account popup (`.manage-card`)
+- The card small (84 wide) beside the name (serif, tap to rename) and bank, then the account's
+  numbers as tiles (balance; for cards the due date and minimum, statement, APR), then its
+  settings: interest rate (savings), Show on Home, Count in your totals, card design. One Done,
+  which saves; tapping outside saves too. No flip, no Cancel.
+
+### Bank connections (`.bank-row`, `#bank-sheet`)
+- One plain row per bank: logo, name, its accounts (or the problem, in red), and a chevron. A
+  bank that needs you to sign in again shows a green Reconnect pill instead of the chevron.
+- Tapping a bank opens its sheet: its accounts, "Add or remove accounts" (Plaid), and
+  "Disconnect …" in red, which opens the keep-history / delete-everything sheet.
+
+### Budgets with none set (`.bt-sug`)
+- One line on what a budget does, then your three biggest categories with their monthly
+  average and a "Set $1,300" pill (rounded to 10, 50 or 100), and "+ Another category".
+  Take-home pay is asked for only once there's a budget.
 
 ### Tab bar (`.bottom-nav`)
 - Three tabs: Home, Activity, Settings. 22px line icons, 12px labels, `--text-muted`, active tab
