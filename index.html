@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MwIhONDr9terlVgaDowJvFn9JMHPot58/xw+YcuJny8=' 'sha256-yvYH4vQhXKQUx2BdS0jID8RcuhoiygWYzIP5J2PP21c=' 'sha256-WvEh6WACgVlM9/shvfoweZtZMMCLE57IhrsPAEDmgU8=' 'sha256-Uu7nm7LEs8/xFGCXPY45eTHbMkvCxO1WCRLEV0TCMDY=' 'sha256-wyxfoJWXHZkdi4Yx9mkcS18RXTiJ9LIZToVt4VqU8k0=' 'sha256-/V+OC+/fp3WYmF8W/dhv8jP1P6ME5WetM8tkoma7esc=' 'sha256-A+/zbYPBdij3C7AdfbaNCjVSxWFATh/M4hTXb+6YPDs=' https://cdn.plaid.com https://cdn.jsdelivr.net; worker-src 'self'; connect-src 'self' https://itkufrockebnlzcroigc.supabase.co wss://itkufrockebnlzcroigc.supabase.co https://*.plaid.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; frame-src https://cdn.plaid.com https://*.plaid.com; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MwIhONDr9terlVgaDowJvFn9JMHPot58/xw+YcuJny8=' 'sha256-yvYH4vQhXKQUx2BdS0jID8RcuhoiygWYzIP5J2PP21c=' 'sha256-WvEh6WACgVlM9/shvfoweZtZMMCLE57IhrsPAEDmgU8=' 'sha256-lh6own68PBvxs8wShv0ifgPFklRM72a0dB5mmuX2j7U=' 'sha256-wyxfoJWXHZkdi4Yx9mkcS18RXTiJ9LIZToVt4VqU8k0=' 'sha256-/V+OC+/fp3WYmF8W/dhv8jP1P6ME5WetM8tkoma7esc=' 'sha256-A+/zbYPBdij3C7AdfbaNCjVSxWFATh/M4hTXb+6YPDs=' https://cdn.plaid.com https://cdn.jsdelivr.net; worker-src 'self'; connect-src 'self' https://itkufrockebnlzcroigc.supabase.co wss://itkufrockebnlzcroigc.supabase.co https://*.plaid.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; frame-src https://cdn.plaid.com https://*.plaid.com; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -88,7 +88,7 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <!-- Version is stamped by ./release.sh; installed apps compare it with /version.json and update themselves -->
-  <script>var _v = '20261219200938';</script>
+  <script>var _v = '20261219202857';</script>
   <style>
     /* Paint the background and hide every screen until style.css arrives,
        so the raw page never flashes on load */
@@ -96,7 +96,7 @@
     html[data-theme="dark"], html[data-theme="dark"] body { background: #1C1B17; }
     .screen { display: none; }
   </style>
-  <link rel="stylesheet" href="style.css?v=20261219200938">
+  <link rel="stylesheet" href="style.css?v=20261219202857">
 </head>
 <body>
 
@@ -447,6 +447,7 @@
       <div class="set-group set-nav-group">
         <button type="button" class="set-nav" data-open-page="notifications"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span><span class="set-nav-text"><span>Notifications</span><span class="set-hint" id="set-sum-notif"></span></span><svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button type="button" class="set-nav" data-open-page="home"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h6"/></svg></span><span class="set-nav-text"><span>Home screen</span><span class="set-hint" id="set-sum-home">Order, hide and pending</span></span><svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button type="button" class="set-nav" data-open-page="categories"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h7l9 9-7 7-9-9z"/><circle cx="8" cy="8" r="1.5"/></svg></span><span class="set-nav-text"><span>Categories</span><span class="set-hint">Rename or delete</span></span><svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button type="button" class="set-nav" data-open-page="banks"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></svg></span><span class="set-nav-text"><span>Bank connections</span><span class="set-hint" id="set-sum-banks"></span></span><svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button type="button" class="set-nav" data-open-page="billing"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><span class="set-nav-text"><span>Billing</span><span class="set-hint">What Plaid charges each month</span></span><svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button type="button" class="set-nav" data-open-page="cards"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/></svg></span><span class="set-nav-text"><span>Card designs and logos</span><span class="set-hint" id="set-sum-cards">Card art and store logos</span></span><svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
@@ -538,18 +539,18 @@
         </label>
       </div>
       </div>
+      <div class="set-page" data-page="categories" hidden>
+        <h1 class="page-title set-page-title">Categories</h1>
+        <p class="set-page-lead">Tap a name to rename it everywhere. Deleting one moves its purchases to Uncategorized.</p>
+        <div class="set-group" id="cat-manage-list"></div>
+      </div>
       <div class="set-page" data-page="banks" hidden>
         <h1 class="page-title set-page-title">Bank connections</h1>
       <div class="set-group">
-        <ul class="set-intro set-bullets">
-          <li>Got a new card at a bank that’s already here? Tap <b>Manage</b> on that bank and check it. Don’t add the bank again.</li>
-          <li><b>Reconnect</b> just means the bank wants you to sign in again. Your history stays.</li>
-          <li><b>Disconnect</b> stops syncing. Choose <b>keep history</b>: if you add the bank back later, it merges in with no duplicates.</li>
-          <li>New transactions come in on their own, no refreshing needed.</li>
-        </ul>
         <div id="accounts-list" class="accounts-manage-list"></div>
-        <button id="btn-add-account" class="set-row set-row-action" type="button">+ Add an institution</button>
+        <button id="btn-add-account" class="set-row set-row-action" type="button">+ Add a bank</button>
       </div>
+      <p class="set-foot">New card at a bank that’s already here? Open that bank and add it there. New transactions come in on their own.</p>
 
       <div id="closed-section" hidden>
         <h2 class="set-heading">Closed accounts</h2>
@@ -709,33 +710,31 @@
   <div id="account-edit-modal" class="modal-overlay">
     <div class="modal-card manage-card" role="dialog" aria-modal="true" aria-labelledby="manage-title">
       <h3 id="manage-title" class="visually-hidden">Manage account</h3>
-      <div class="manage-name-row">
-        <button type="button" class="manage-name-btn" id="manage-name-btn" aria-label="Rename"><span id="manage-name"></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg></button>
-        <input type="text" id="nickname-input" class="manage-name-input" placeholder="Account nickname" maxlength="40" hidden aria-label="Nickname">
+      <!-- The card (small), name and bank on top; its numbers; then its settings. No flip. -->
+      <div class="manage-head">
+        <span class="manage-cardface" id="manage-cardface" aria-hidden="true"></span>
+        <div class="manage-head-text">
+          <div class="manage-name-row">
+            <button type="button" class="manage-name-btn" id="manage-name-btn" aria-label="Rename"><span id="manage-name"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg></button>
+            <input type="text" id="nickname-input" class="manage-name-input" placeholder="Account nickname" maxlength="40" hidden aria-label="Nickname">
+          </div>
+          <p id="manage-subtitle" class="manage-subtitle"></p>
+        </div>
       </div>
-      <p id="manage-subtitle" class="manage-subtitle"></p>
-      <div class="manage-cardview" id="manage-cardview">
-        <button type="button" class="manage-cardface" id="manage-cardface" aria-label="Show card details" aria-expanded="false"></button>
-        <div id="manage-details" class="manage-details" hidden>
-          <button type="button" class="manage-back-head" id="manage-flip-back" aria-label="Show the card">
-            <span class="manage-back-thumb" id="manage-back-thumb"></span>
-            <span class="manage-back-text"><span>Card details</span><small>Tap to flip back</small></span>
-          </button>
+      <div class="manage-facts" id="manage-facts"></div>
+      <div id="manage-details" class="manage-details">
         <div class="manage-group">
           <label class="set-row manage-row manage-field" id="apy-field"><span>Interest rate<small id="apy-hint">Copy it from your bank's app</small></span><span class="manage-suffix"><input type="number" id="apy-input" inputmode="decimal" step="0.01" min="0" max="25" placeholder="4.20"><span>% APY</span></span></label>
-          <label class="set-row manage-row manage-toggle"><span>Hide account</span><input type="checkbox" id="edit-hide" class="set-switch" role="switch"></label>
-          <label class="set-row manage-row manage-toggle"><span>Exclude from balance</span><input type="checkbox" id="edit-exclude" class="set-switch" role="switch"></label>
+          <label class="set-row manage-row manage-toggle"><span>Show on Home</span><input type="checkbox" id="edit-hide" class="set-switch" role="switch"></label>
+          <label class="set-row manage-row manage-toggle"><span>Count in your totals</span><input type="checkbox" id="edit-exclude" class="set-switch" role="switch"></label>
         </div>
         <div id="card-design-picker-section">
           <span class="sheet-sec">Card design</span>
           <div id="card-design-picker" class="card-design-picker"></div>
         </div>
       </div>
-      </div>
-      <p class="manage-hint" id="manage-hint">Tap the card for details</p>
       <div class="modal-actions">
-        <button id="account-edit-cancel" class="btn-secondary-sm">Cancel</button>
-        <button id="account-edit-save" class="btn-primary-sm">Done</button>
+        <button id="account-edit-save" class="btn-secondary-sm">Done</button>
       </div>
   </div>
   </div>
@@ -972,6 +971,31 @@
     </div>
   </div>
 
+  <!-- One bank: its accounts, add or remove accounts, disconnect -->
+  <div id="bank-sheet" class="action-sheet-overlay" aria-hidden="true">
+    <div class="action-sheet delete-sheet" role="dialog" aria-modal="true" aria-labelledby="bank-sheet-title">
+      <h2 id="bank-sheet-title" class="delete-title"></h2>
+      <p id="bank-sheet-alert" class="bank-sheet-alert" hidden></p>
+      <div class="set-group" id="bank-sheet-accounts"></div>
+      <div class="set-group bank-sheet-actions">
+        <button type="button" class="set-row set-row-action" id="bank-sheet-reconnect" hidden>Reconnect</button>
+        <button type="button" class="set-row set-row-action btn-add-card-inst" id="bank-sheet-manage">Add or remove accounts</button>
+      </div>
+      <button type="button" class="bank-sheet-disconnect btn-disconnect-inst" id="bank-sheet-disconnect">Disconnect…</button>
+      <button type="button" id="bank-sheet-done" class="action-sheet-cancel">Done</button>
+    </div>
+  </div>
+
+  <!-- One way to ask "are you sure?": this sheet, over everything else -->
+  <div id="confirm-sheet" class="action-sheet-overlay picker-overlay confirm-overlay" aria-hidden="true">
+    <div class="action-sheet delete-sheet" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+      <h2 id="confirm-title" class="delete-title"></h2>
+      <p id="confirm-text" class="delete-lead"></p>
+      <button type="button" id="confirm-ok" class="delete-btn"></button>
+      <button type="button" id="confirm-cancel" class="action-sheet-cancel">Cancel</button>
+    </div>
+  </div>
+
   <div id="picker-sheet" class="action-sheet-overlay picker-overlay" aria-hidden="true">
     <div class="action-sheet picker-sheet" role="dialog" aria-modal="true" aria-labelledby="picker-title">
       <div class="action-sheet-header"><span id="picker-title" class="action-sheet-title"></span></div>
@@ -981,7 +1005,6 @@
 
   <div id="tx-action-sheet" class="action-sheet-overlay">
     <div class="action-sheet">
-      <button type="button" class="txs-edit-toggle" id="txs-edit-btn" aria-label="Edit"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg><span>Cancel</span></button>
       <div class="txs-amount">
         <button type="button" class="txs-edit" id="txs-amt-btn" aria-label="Change the amount that counts"><span id="tx-action-amount" class="txs-amt"></span><svg class="txs-pen" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg></button>
         <span class="txs-amt-edit" id="txs-amt-edit" hidden><span>$</span><input type="number" id="txs-amt-input" class="txs-input" inputmode="decimal" step="0.01" min="0" aria-label="Amount that counts"><svg class="txs-pen" data-focus="txs-amt-input" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg></span>
@@ -1032,7 +1055,7 @@
           <button type="button" class="action-toggle" data-toggle="ignored">Ignore</button>
         </div>
         <div class="txs-links">
-          <button type="button" class="signin-link action-option-clear" data-action="clear" hidden>Undo all my changes…</button>
+          <button type="button" class="signin-link action-option-clear" data-action="clear" hidden>Undo all my changes</button>
           <button type="button" class="signin-link txs-danger" id="btn-delete-tx" hidden>Delete transaction</button>
         </div>
       </div>
@@ -1087,43 +1110,13 @@
         <input type="file" id="logo-file" accept="image/*" hidden>
         <button type="button" id="logo-reset" class="signin-link" hidden>Use the automatic logo</button>
       </div>
-      <div id="edit-picker" class="action-sheet-sub" hidden>
-        <button class="sub-picker-back" id="edit-back">Back</button>
-        <p class="action-sub-title">Rename</p>
-        <div class="edit-field">
-          <label for="edit-nickname">Name</label>
-          <input type="text" id="edit-nickname" class="app-input" placeholder="Custom name...">
-        </div>
-        <button id="edit-save" class="btn-primary" style="width:100%;margin-top:0.5rem">Save</button>
-      </div>
       <div id="recat-picker" class="action-sheet-sub" hidden>
         <button class="sub-picker-back" id="recat-back">Back</button>
-        <div class="recat-head"><p class="action-sub-title">Category</p><button type="button" id="recat-edit" class="signin-link">Edit</button></div>
-        <div class="recat-new">
-          <input type="text" id="recat-custom-input" class="app-input" maxlength="40" placeholder="New category" enterkeyhint="done">
-          <button class="btn-primary" id="recat-custom-apply" type="button">Add</button>
-        </div>
-        <button type="button" class="recat-break" id="recat-break">Break up across categories</button>
+        <p class="action-sub-title">Category</p>
+        <label class="recat-search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input type="search" id="recat-q" placeholder="Search categories" aria-label="Search categories" enterkeyhint="done" autocomplete="off"></label>
         <div id="recat-list" class="recat-list"></div>
       </div>
       <button class="action-sheet-cancel" id="action-sheet-cancel">Done</button>
-    </div>
-    <div class="txs-confirm" id="txs-reset-confirm" hidden>
-      <div class="txs-confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="txs-reset-title">
-        <p class="txs-confirm-title" id="txs-reset-title">Undo all your changes?</p>
-        <p class="txs-confirm-text">This goes back to what your bank sent: the name, amount, date and category, with no split, breakdown, note, Reimbursed or Ignore. It can’t be undone.</p>
-        <button type="button" class="txs-confirm-btn is-danger" id="txs-reset-yes">Undo all changes</button>
-        <button type="button" class="txs-confirm-btn" id="txs-reset-no">Cancel</button>
-      </div>
-    </div>
-    <div class="txs-confirm" id="txs-confirm" hidden>
-      <div class="txs-confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="txs-confirm-title">
-        <p class="txs-confirm-title" id="txs-confirm-title">Save your changes?</p>
-        <p class="txs-confirm-text">You edited this transaction but haven’t saved yet.</p>
-        <button type="button" class="txs-confirm-btn is-save" id="txs-confirm-save">Save</button>
-        <button type="button" class="txs-confirm-btn is-discard" id="txs-confirm-discard">Don’t save</button>
-        <button type="button" class="txs-confirm-btn" id="txs-confirm-keep">Keep editing</button>
-      </div>
     </div>
   </div>
 

@@ -63,7 +63,7 @@ One file, split by `// ====` section headers, in this order:
 | Beta gate + signup, Auth, Password reset | Invite code, sign-up, sign-in with password or Face ID, two-step code, reset link. |
 | Auto-update | Compares `version.json` with the running version and reloads when it changes. |
 | Face ID, Resume, Auto logout | Passkeys, the lock screen when you come back, and locking after you step away. |
-| Screens & tabs, Settings pages | Home, Activity and Settings tabs; Settings is a short list that opens one page per row. |
+| Screens & tabs, Settings pages | Home, Activity and Settings tabs; Settings is a short list that opens one page per row (Categories: rename and delete). |
 | Private photos, Pictures kept with the app's data | Signed URLs for your photo and card images; logos and art cached in `image_cache`. |
 | Profile, Card designs, Balance toggle | Name and photo, card art (crop and clean up), long-press to hide amounts. |
 | Settings → Accounts, Appearance, Notifications | Account order and totals, Light / Dark / Adaptive, Web Push setup and switches. |
