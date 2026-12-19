@@ -275,7 +275,7 @@ Each component lists its look, its states, and the rules that keep it consistent
   logo and name, the date, and a two-column grid (status, how it was paid, category, split).
 - Under the grid, one block per thing, each exactly 12px apart: the breakdown (only when broken
   up), the card it was on, Request on Venmo (split only), the note, Reimbursed / Breakdown /
-  Ignore (each with its icon; on phones under 380px wide the icon sits over the word). Done sticks to the bottom, 12px under the last block.
+  Ignore (each with its icon over the word). Done sticks to the bottom, 12px under the last block.
 - Breakdown: one purchase across categories ($70 at Amazon: $10 Gifts, $20 Home, the rest
   Shopping). The parts are a group, category left and amount right, "the rest" last; Breakdown
   shows as on when there are parts. Its picker has one row per part (the phone's own category
