@@ -7891,8 +7891,8 @@ function openPartsPicker() {
   // Parts are out of the full receipt; a split then shrinks each one by the same share
   partsTotalAmt = Math.abs(actionTx.amount);
   partsMain = normalizeCategory(a.category_override || actionTx.enriched_category_primary || actionTx.category);
+  // Only the parts you've made: a new breakdown starts with just the main category and "Add a category"
   partsRows = categoryParts(a).map(function(p) { return { category: normalizeCategory(p.category), amount: p.amount.toFixed(2) }; });
-  if (!partsRows.length) partsRows.push({ category: '', amount: '' });
   $('#parts-total').textContent = formatMoney(partsTotalAmt);
   $('#parts-remove').hidden = !categoryParts(a).length;
   showSubPicker('#parts-picker');
@@ -7914,7 +7914,7 @@ function renderPartsList() {
   }).join('');
   // The rest stays in the main category (pick a different one here too)
   html += '<div class="parts-row is-rest">' + partsCatSelect(partsMain, 'main') +
-    '<span class="parts-rest"><small>The rest</small><b id="parts-rest-amt"></b></span></div>';
+    '<span class="parts-rest">' + (partsRows.length ? '<small>The rest</small>' : '') + '<b id="parts-rest-amt"></b></span></div>';
   $('#parts-list').innerHTML = html;
   holdParts();
 }
@@ -7937,7 +7937,7 @@ function holdParts() {
   var prev = $('#parts-preview');
   prev.classList.toggle('is-error', !!partsError);
   var counted = withTxPreview(function() { return txCountedAmount(actionTx); }), share = partsTotalAmt > 0 ? counted / partsTotalAmt : 1;
-  prev.textContent = partsError || (!list.length ? 'Pick a category and how much of the receipt went to it.'
+  prev.textContent = partsError || (!list.length ? 'Tap Add a category, then say how much of the receipt went to it.'
     : share < 0.9995 ? 'You count ' + formatMoney(counted) + ' of this, so each part counts at ' + (Math.round(share * 1000) / 10) + '% toward its category.'
     : 'Each part counts toward its own category in your spending and budgets.');
   txDraft = Object.assign({}, partsBase);
@@ -7952,7 +7952,13 @@ function holdParts() {
   $('#txs-breakdown').addEventListener('click', openPartsPicker);
   $('#txs-parts').addEventListener('click', function(e) { if (e.target.closest('[data-parts-open]')) openPartsPicker(); });
   // Back keeps what you entered; if something doesn't add up, say so and stay here
-  $('#parts-back').addEventListener('click', function() { if (partsError) { showToast(partsError); return; } showMainOptions(); });
+  $('#parts-back').addEventListener('click', function() {
+    // Parts with nothing over $0 in them are dropped as you leave (they were never counted)
+    partsRows = partsRows.filter(function(r) { return parseFloat(r.amount) > 0; });
+    holdParts();
+    if (partsError) { renderPartsList(); showToast(partsError); return; }
+    showMainOptions();
+  });
   $('#recat-break').addEventListener('click', openPartsPicker);
   list.addEventListener('change', function(e) {
     var sel = e.target.closest('select[data-cat-i]');
@@ -7975,12 +7981,14 @@ function holdParts() {
     var del = e.target.closest('[data-del-i]');
     if (!del) return;
     partsRows.splice(+del.getAttribute('data-del-i'), 1);
-    if (!partsRows.length) partsRows.push({ category: '', amount: '' });
     renderPartsList();
   });
   $('#parts-add').addEventListener('click', function() {
-    partsRows.push({ category: '', amount: '' });
-    renderPartsList();
+    // One empty row at a time: if there's already one, go to it
+    var open = partsRows.findIndex(function(r) { return !r.category && !(parseFloat(r.amount) > 0); });
+    if (open < 0) { partsRows.push({ category: '', amount: '' }); open = partsRows.length - 1; renderPartsList(); }
+    var sel = list.querySelector('select[data-cat-i="' + open + '"]');
+    if (sel) { sel.focus(); try { sel.showPicker(); } catch (e) {} }
   });
   $('#parts-remove').addEventListener('click', function() {
     partsRows = [{ category: '', amount: '' }];
