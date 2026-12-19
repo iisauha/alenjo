@@ -315,6 +315,13 @@ Each component lists its look, its states, and the rules that keep it consistent
 - Do: confirm a result ("Show-off mode is on") or say what failed and what to do. Don't: use a
   toast for anything the person must act on.
 
+### Confirm sheet (`#confirm-sheet`, `confirmSheet()`)
+- The one way to ask "are you sure?": a bottom sheet over every other popup with a serif
+  question, one sentence on what happens, the action spelled out on a red button ("Remove my
+  edits", "Delete category"; green for a safe one like Save), an optional second choice as red
+  text ("Don't save"), and Cancel. No "tap again" buttons, centered alerts or the browser's
+  `confirm()`.
+
 ### Tab bar (`.bottom-nav`)
 - Three tabs: Home, Activity, Settings. 22px line icons, 12px labels, `--text-muted`, active tab
   `--accent`. `--bg` with a `--border` line on top.

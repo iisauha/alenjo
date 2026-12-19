@@ -2562,7 +2562,9 @@ document.addEventListener('click', async function(e) {
   var btn = e.target.closest('[data-delete-design]');
   if (!btn) return;
   var id = btn.dataset.deleteDesign;
-  if (!confirm('Delete this card design?')) return;
+  confirmSheet({ title: 'Delete this card design?', text: 'Cards using it go back to the bank’s look.', confirm: 'Delete design', onConfirm: function() { deleteCardDesign(id); } });
+});
+async function deleteCardDesign(id) {
   var design = getCardDesignById(id);
   if (!design) return;
 
@@ -2583,7 +2585,7 @@ document.addEventListener('click', async function(e) {
   renderCardDesignsSettings();
   if (cachedAccounts) renderAccounts(cachedAccounts);
   showToast('Design deleted');
-});
+}
 
 function renderCardDesignPicker(selectedId) {
   var el = $('#card-design-picker');
@@ -3603,13 +3605,12 @@ function setBackupOpen(open) {
   });
   var nw = $('#mfa-codes-new');
   nw.addEventListener('click', function() {
-    if (!nw._armed) {
-      nw._armed = true; nw.textContent = 'Tap again · old codes stop working';
-      clearTimeout(nw._t); nw._t = setTimeout(function() { nw._armed = false; nw.textContent = 'Get new codes'; }, 3500);
-      return;
-    }
-    clearTimeout(nw._t); nw._armed = false; nw.textContent = 'Get new codes';
-    loadBackupCodes(true).then(function() { showToast('New backup codes · save them'); });
+    confirmSheet({
+      title: 'Get new backup codes?',
+      text: 'Your old codes stop working right away. Save the new ones somewhere safe.',
+      confirm: 'Get new codes',
+      onConfirm: function() { loadBackupCodes(true).then(function() { showToast('New backup codes · save them'); }); }
+    });
   });
 })();
 // Tap the key to copy it (paste it into any authenticator app)
@@ -3633,15 +3634,17 @@ function closeMfaEnroll() { $('#mfa-enroll').hidden = true; $('#mfa-enroll-code'
 $('#btn-mfa-toggle').addEventListener('click', async function() {
   var btn = this;
   if (mfaFactor) {
-    if (!btn._armed) {
-      btn._armed = true; btn.textContent = 'Tap again to turn off';
-      setTimeout(function() { btn._armed = false; refreshMfaStatus(); }, 3000);
-      return;
-    }
-    btn._armed = false;
-    var r = await sb.auth.mfa.unenroll({ factorId: mfaFactor.id });
-    if (r.error) showToast('Couldn’t turn it off. Try again.'); else { clearTrusted(); showToast('Two-step sign-in is off'); }
-    refreshMfaStatus();
+    var factorId = mfaFactor.id;
+    confirmSheet({
+      title: 'Turn off two-step sign-in?',
+      text: 'Signing in will only need your password. Your backup codes stop working.',
+      confirm: 'Turn off',
+      onConfirm: async function() {
+        var r = await sb.auth.mfa.unenroll({ factorId: factorId });
+        if (r.error) showToast('Couldn’t turn it off. Try again.'); else { clearTrusted(); showToast('Two-step sign-in is off'); }
+        refreshMfaStatus();
+      }
+    });
     return;
   }
   btn.disabled = true;
@@ -7133,7 +7136,6 @@ function openActionSheet(tx) {
   actionTxId = tx.id;
   actionTx = tx;
   txEditing = false; txDraft = {}; txDraftLogo = undefined;
-  $('#txs-confirm').hidden = true;
   var action = txActions[tx.id] || {};
   renderMonthMove(tx);
   var noteEl = $('#tx-note');
@@ -7206,7 +7208,6 @@ function renderTxSheetInner(tx) {
   document.querySelector('.action-option-clear').hidden = !changed;
   $('#btn-delete-tx').hidden = !(tx.id && tx.id.indexOf('manual_') === 0);
   var delBtn = $('#btn-delete-tx');
-  if (delBtn._armed) { clearTimeout(delBtn._t); delBtn._armed = false; delBtn.textContent = delBtn._label; }
   var st = $('#tx-action-status');
   st.hidden = true; st.innerHTML = ''; st.className = '';
   renderMonthMove(tx);
@@ -7283,7 +7284,6 @@ function txPendingEdits(validate) {
 function txHasEdits() { var r = txPendingEdits(false); return Object.keys(r.updates).length > 0 || r.logo !== undefined; }
 function setTxEditing(on) {
   txEditing = on; txDraft = {}; txDraftLogo = undefined;
-  $('#txs-confirm').hidden = true;
   showMainOptions();
   if (actionTx) renderTxSheet(actionTx);
 }
@@ -7365,11 +7365,6 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(function()
     showSubPicker('#split-picker');
     openSplitPicker();
   });
-  // Closing with unsaved edits: Save, Don't save, or keep editing
-  $('#txs-confirm-save').addEventListener('click', function() { $('#txs-confirm').hidden = true; if (saveTxEdits()) closeActionSheet(true); });
-  $('#txs-confirm-discard').addEventListener('click', function() { $('#txs-confirm').hidden = true; txEditing = false; txDraft = {}; txDraftLogo = undefined; closeActionSheet(true); });
-  $('#txs-confirm-keep').addEventListener('click', function() { $('#txs-confirm').hidden = true; });
-  $('#txs-confirm').addEventListener('click', function(e) { if (e.target === this) this.hidden = true; });
 })();
 
 // Logo picker: tap the logo in the sheet, type, pick. Applies to this transaction only.
@@ -7524,12 +7519,9 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(function()
     if (e.target.closest('[data-upload]')) { file.click(); return; }
     var del = e.target.closest('[data-del-logo]');
     if (del) {
-      if (!del.classList.contains('confirm')) {
-        del.classList.add('confirm'); del.textContent = 'Delete?';
-        setTimeout(function() { if (del.isConnected && del.classList.contains('confirm')) tiles(lastResults); }, 3000);
-        return;
-      }
-      deleteCustomLogo(del.dataset.delLogo).then(function() { showToast('Logo deleted'); tiles(lastResults); renderTxSheet(actionTx); });
+      var logoId = del.dataset.delLogo;
+      confirmSheet({ title: 'Delete this logo?', text: 'Purchases using it go back to the automatic logo.', confirm: 'Delete logo',
+        onConfirm: function() { deleteCustomLogo(logoId).then(function() { showToast('Logo deleted'); tiles(lastResults); if (actionTx) renderTxSheet(actionTx); }); } });
       return;
     }
     var t = e.target.closest('.logo-tile');
@@ -7633,11 +7625,20 @@ function autoGrowNote() {
 // force: close now (edits already saved or thrown away)
 function closeActionSheet(force) {
   if (force !== true && txEditing) {
-    if (txHasEdits()) { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); $('#txs-confirm').hidden = false; return; }
+    // Closing with unsaved edits: Save, Don't save, or keep editing
+    if (txHasEdits()) {
+      confirmSheet({
+        title: 'Save your changes?',
+        text: 'You edited this transaction but haven’t saved yet.',
+        confirm: 'Save', safe: true, cancel: 'Keep editing',
+        onConfirm: function() { if (saveTxEdits()) closeActionSheet(true); },
+        alt: { label: 'Don’t save', fn: function() { txEditing = false; txDraft = {}; txDraftLogo = undefined; closeActionSheet(true); } }
+      });
+      return;
+    }
     setTxEditing(false);
   }
   txEditing = false; txDraft = {}; txDraftLogo = undefined;
-  $('#txs-confirm').hidden = true; $('#txs-reset-confirm').hidden = true;
   saveTxNote();
   actionSheet.classList.remove('visible');
   actionTxId = null;
@@ -7734,18 +7735,17 @@ document.querySelectorAll('.action-toggle[data-toggle]').forEach(function(btn) {
 // Only in edit mode, and only after "Are you sure?"
 document.querySelector('.action-option-clear').addEventListener('click', function() {
   if (!actionTxId || !txEditing) return;
-  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-  $('#txs-reset-confirm').hidden = false;
-});
-$('#txs-reset-no').addEventListener('click', function() { $('#txs-reset-confirm').hidden = true; });
-$('#txs-reset-confirm').addEventListener('click', function(e) { if (e.target === this) this.hidden = true; });
-$('#txs-reset-yes').addEventListener('click', function() {
-  $('#txs-reset-confirm').hidden = true;
-  if (!actionTxId) return;
   var id = actionTxId;
-  setTxEditing(false);   // drop any unsaved edits too
-  clearTxAction(id);
-  showToast('Back to your bank’s details');
+  confirmSheet({
+    title: 'Go back to what your bank sent?',
+    text: 'Your name, amount, date, category, split, breakdown and note for this purchase are removed, and Reimbursed and Ignore are turned off.',
+    confirm: 'Remove my edits',
+    onConfirm: function() {
+      if (actionTxId === id) setTxEditing(false);   // drop any unsaved edits too
+      clearTxAction(id);
+      showToast('Back to your bank’s details');
+    }
+  });
 });
 
 // Delete manual transaction
@@ -7753,15 +7753,15 @@ $('#btn-delete-tx').addEventListener('click', function() {
   if (!actionTxId) return;
   var delTx = txData.find(function(t) { return t.id === actionTxId; });
   if (!delTx || actionTxId.indexOf('manual_') !== 0) return;
-  // Two taps: the first asks, the second deletes
-  var btn = this;
-  if (!btn._armed) {
-    btn._armed = true; btn._label = btn.textContent; btn.textContent = 'Tap again to delete';
-    clearTimeout(btn._t); btn._t = setTimeout(function() { btn._armed = false; btn.textContent = btn._label; }, 3000);
-    return;
-  }
-  clearTimeout(btn._t); btn._armed = false; btn.textContent = btn._label;
-  var deleteId = actionTxId;
+  confirmSheet({
+    title: 'Delete this transaction?',
+    text: 'You added it by hand, so deleting it removes it for good.',
+    confirm: 'Delete transaction',
+    onConfirm: function() { deleteManualTx(delTx); }
+  });
+});
+function deleteManualTx(delTx) {
+  var deleteId = delTx.id;
   var savedAction = txActions[deleteId];
   if (txActions[deleteId]) sb.from('transaction_actions').delete().eq('user_id', currentUser.id).eq('transaction_id', deleteId).then(function() {});
   txData = txData.filter(function(tx) { return tx.id !== deleteId; });
@@ -7779,7 +7779,7 @@ $('#btn-delete-tx').addEventListener('click', function() {
       showToast("Couldn't delete it. Try again.");
     }
   });
-});
+}
 
 // Split: type what you owe OR what you got back; the other fills in. Evenly buttons fill both.
 // Every change goes straight into your unsaved edits, so the sheet's one Save button covers it.
@@ -8092,12 +8092,12 @@ function renderRecatListInner() {
     var del = t.closest('[data-del]');
     if (del) {
       var name = del.dataset.del;
-      if (catPendingDelete === name) {
-        catPendingDelete = null;
-        deleteCategory(name);
-        showToast('Deleted ' + name);
-        renderRecatList(); renderTransactionMonth(); renderTxSheet(actionTx);
-      } else { catPendingDelete = name; renderRecatList(); }
+      confirmSheet({
+        title: 'Delete ' + name + '?',
+        text: 'Its purchases move to Uncategorized, and any budget for it is removed.',
+        confirm: 'Delete category',
+        onConfirm: function() { deleteCategory(name); showToast('Deleted ' + name); renderRecatList(); renderTransactionMonth(); if (actionTx) renderTxSheet(actionTx); }
+      });
       return;
     }
     var ren = t.closest('[data-rename]');
@@ -8306,6 +8306,29 @@ function showToast(msg) {
   }, 1500);
 }
 
+// The one way to ask "are you sure?": a bottom sheet over everything, the action spelled out on
+// its button (red, or green with safe), an optional second choice (alt), and Cancel
+function confirmSheet(o) {
+  var s = $('#confirm-sheet');
+  if (!s) return;
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  $('#confirm-title').textContent = o.title;
+  $('#confirm-text').textContent = o.text || '';
+  $('#confirm-text').hidden = !o.text;
+  var ok = $('#confirm-ok'), alt = $('#confirm-alt'), cancel = $('#confirm-cancel');
+  ok.textContent = o.confirm || 'Delete';
+  ok.classList.toggle('is-safe', !!o.safe);
+  alt.hidden = !o.alt; alt.textContent = o.alt ? o.alt.label : '';
+  cancel.textContent = o.cancel || 'Cancel';
+  function close() { s.classList.remove('visible'); s.setAttribute('aria-hidden', 'true'); }
+  ok.onclick = function() { close(); o.onConfirm(); };
+  alt.onclick = function() { close(); if (o.alt) o.alt.fn(); };
+  cancel.onclick = close;
+  s.onclick = function(e) { if (e.target === s) close(); };
+  s.classList.add('visible'); s.setAttribute('aria-hidden', 'false');
+  setTimeout(function() { cancel.focus({ preventScroll: true }); }, 50);
+}
+
 // Button save feedback (briefly shows "Saved" then reverts)
 function flashSaved(btn) {
   var orig = btn.textContent;
@@ -8353,12 +8376,9 @@ function flashSaved(btn) {
   list.addEventListener('click', function(e) {
     var del = e.target.closest('.mylogo-del');
     if (!del) return;
-    if (!del.classList.contains('confirm')) {
-      del.classList.add('confirm'); del.textContent = 'Sure?';
-      setTimeout(function() { if (del.isConnected) { del.classList.remove('confirm'); del.textContent = 'Delete'; } }, 3000);
-      return;
-    }
-    deleteCustomLogo(del.closest('.mylogo').dataset.id).then(function() { showToast('Logo deleted'); });
+    var logoId = del.closest('.mylogo').dataset.id;
+    confirmSheet({ title: 'Delete this logo?', text: 'Purchases using it go back to the automatic logo.', confirm: 'Delete logo',
+      onConfirm: function() { deleteCustomLogo(logoId).then(function() { showToast('Logo deleted'); }); } });
   });
 })();
 

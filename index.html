@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MwIhONDr9terlVgaDowJvFn9JMHPot58/xw+YcuJny8=' 'sha256-yvYH4vQhXKQUx2BdS0jID8RcuhoiygWYzIP5J2PP21c=' 'sha256-WvEh6WACgVlM9/shvfoweZtZMMCLE57IhrsPAEDmgU8=' 'sha256-uE25r87DnLXi9hxvvUO3MDQqqAPe+ofqcwTWijHpg+g=' 'sha256-wyxfoJWXHZkdi4Yx9mkcS18RXTiJ9LIZToVt4VqU8k0=' 'sha256-/V+OC+/fp3WYmF8W/dhv8jP1P6ME5WetM8tkoma7esc=' 'sha256-A+/zbYPBdij3C7AdfbaNCjVSxWFATh/M4hTXb+6YPDs=' https://cdn.plaid.com https://cdn.jsdelivr.net; worker-src 'self'; connect-src 'self' https://itkufrockebnlzcroigc.supabase.co wss://itkufrockebnlzcroigc.supabase.co https://*.plaid.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; frame-src https://cdn.plaid.com https://*.plaid.com; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MwIhONDr9terlVgaDowJvFn9JMHPot58/xw+YcuJny8=' 'sha256-yvYH4vQhXKQUx2BdS0jID8RcuhoiygWYzIP5J2PP21c=' 'sha256-WvEh6WACgVlM9/shvfoweZtZMMCLE57IhrsPAEDmgU8=' 'sha256-EDp/Xru9P3scoSxA9TjZIzwUpjkp2ZVGHn3XlGc/idU=' 'sha256-wyxfoJWXHZkdi4Yx9mkcS18RXTiJ9LIZToVt4VqU8k0=' 'sha256-/V+OC+/fp3WYmF8W/dhv8jP1P6ME5WetM8tkoma7esc=' 'sha256-A+/zbYPBdij3C7AdfbaNCjVSxWFATh/M4hTXb+6YPDs=' https://cdn.plaid.com https://cdn.jsdelivr.net; worker-src 'self'; connect-src 'self' https://itkufrockebnlzcroigc.supabase.co wss://itkufrockebnlzcroigc.supabase.co https://*.plaid.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; frame-src https://cdn.plaid.com https://*.plaid.com; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -88,7 +88,7 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <!-- Version is stamped by ./release.sh; installed apps compare it with /version.json and update themselves -->
-  <script>var _v = '20261219203644';</script>
+  <script>var _v = '20261219204051';</script>
   <style>
     /* Paint the background and hide every screen until style.css arrives,
        so the raw page never flashes on load */
@@ -96,7 +96,7 @@
     html[data-theme="dark"], html[data-theme="dark"] body { background: #1C1B17; }
     .screen { display: none; }
   </style>
-  <link rel="stylesheet" href="style.css?v=20261219203644">
+  <link rel="stylesheet" href="style.css?v=20261219204051">
 </head>
 <body>
 
@@ -972,6 +972,17 @@
     </div>
   </div>
 
+  <!-- One way to ask "are you sure?": this sheet, over everything else -->
+  <div id="confirm-sheet" class="action-sheet-overlay picker-overlay confirm-overlay" aria-hidden="true">
+    <div class="action-sheet delete-sheet" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+      <h2 id="confirm-title" class="delete-title"></h2>
+      <p id="confirm-text" class="delete-lead"></p>
+      <button type="button" id="confirm-ok" class="delete-btn"></button>
+      <button type="button" id="confirm-alt" class="confirm-alt" hidden></button>
+      <button type="button" id="confirm-cancel" class="action-sheet-cancel">Cancel</button>
+    </div>
+  </div>
+
   <div id="picker-sheet" class="action-sheet-overlay picker-overlay" aria-hidden="true">
     <div class="action-sheet picker-sheet" role="dialog" aria-modal="true" aria-labelledby="picker-title">
       <div class="action-sheet-header"><span id="picker-title" class="action-sheet-title"></span></div>
@@ -1107,23 +1118,6 @@
         <div id="recat-list" class="recat-list"></div>
       </div>
       <button class="action-sheet-cancel" id="action-sheet-cancel">Done</button>
-    </div>
-    <div class="txs-confirm" id="txs-reset-confirm" hidden>
-      <div class="txs-confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="txs-reset-title">
-        <p class="txs-confirm-title" id="txs-reset-title">Undo all your changes?</p>
-        <p class="txs-confirm-text">This goes back to what your bank sent: the name, amount, date and category, with no split, breakdown, note, Reimbursed or Ignore. It can’t be undone.</p>
-        <button type="button" class="txs-confirm-btn is-danger" id="txs-reset-yes">Undo all changes</button>
-        <button type="button" class="txs-confirm-btn" id="txs-reset-no">Cancel</button>
-      </div>
-    </div>
-    <div class="txs-confirm" id="txs-confirm" hidden>
-      <div class="txs-confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="txs-confirm-title">
-        <p class="txs-confirm-title" id="txs-confirm-title">Save your changes?</p>
-        <p class="txs-confirm-text">You edited this transaction but haven’t saved yet.</p>
-        <button type="button" class="txs-confirm-btn is-save" id="txs-confirm-save">Save</button>
-        <button type="button" class="txs-confirm-btn is-discard" id="txs-confirm-discard">Don’t save</button>
-        <button type="button" class="txs-confirm-btn" id="txs-confirm-keep">Keep editing</button>
-      </div>
     </div>
   </div>
 

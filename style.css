@@ -2681,7 +2681,8 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .action-sheet, .modal-card { background: var(--sheet-bg); border: none; box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.12); }
 .action-sheet { border-radius: 24px 24px 0 0; padding-left: 16px; padding-right: 16px; }
 .action-sheet::before { width: 40px; height: 5px; border-radius: 3px; margin-bottom: 14px; background: color-mix(in srgb, var(--text) 18%, transparent); }
-.action-sheet > .action-sheet-cancel { box-shadow: 0 -14px 14px var(--sheet-bg); }
+/* A solid band the size of the gap hides what scrolls under the pinned button, with no fade over the button above */
+.action-sheet > .action-sheet-cancel { box-shadow: 0 -12px 0 var(--sheet-bg); }
 .delete-title, .manage-card h3 { font-size: 1.625rem; letter-spacing: -0.01em; }
 
 /* Grouped lists (Settings, sheets, account popup, transaction sheet, budgets) */
@@ -2994,16 +2995,6 @@ html.boot-locked #screen-login { visibility: hidden; }
 #tx-action-sheet .action-sheet-cancel.is-save { background: var(--accent); color: var(--on-accent); font-weight: 600; box-shadow: none; }
 #tx-action-sheet .action-sheet { padding-top: 14px; }
 #tx-action-sheet .txs-amount { padding-right: 56px; }
-/* Unsaved-changes prompt */
-.txs-confirm { position: fixed; inset: 0; z-index: 300; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(0, 0, 0, 0.45); }
-.txs-confirm[hidden] { display: none !important; }
-.txs-confirm-card { width: 100%; max-width: 300px; padding: 20px 16px 12px; border-radius: 18px; background: var(--sheet-bg); text-align: center; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); }
-.txs-confirm-title { margin: 0 0 6px; font-size: 1.0625rem; font-weight: 600; color: var(--text); }
-.txs-confirm-text { margin: 0 0 16px; font-size: 0.875rem; color: var(--text-muted); }
-.txs-confirm-btn { display: block; width: 100%; min-height: 44px; margin-top: 8px; border: none; border-radius: 12px; background: var(--group-bg); color: var(--text); font: 500 1rem 'Inter', sans-serif; cursor: pointer; }
-.txs-confirm-btn.is-save { background: var(--accent); color: var(--on-accent); font-weight: 600; }
-.txs-confirm-btn.is-discard { color: var(--danger); }
-.txs-confirm-btn.is-danger { background: var(--danger); color: #fff; font-weight: 600; }
 #tx-action-sheet .txs-name-edit .txs-input { max-width: calc(100% - 26px); text-overflow: ellipsis; }
 
 /* ---- Two-step sign-in: code entry and setup ---- */
@@ -3195,3 +3186,11 @@ html.boot-locked #screen-login { visibility: hidden; }
 #tx-action-sheet .action-sheet:not(.is-editing) .txs-seg { gap: 8px; }
 #tx-action-sheet .action-sheet:not(.is-editing) .txs-seg .action-toggle { flex-direction: column; gap: 3px; padding: 0 6px; font-size: 0.8125rem; white-space: nowrap; }
 #tx-action-sheet .action-sheet:not(.is-editing) .txs-seg .action-toggle::before { flex: none; width: 16px; height: 16px; }
+
+/* The one "are you sure?" sheet, over every other popup */
+.confirm-overlay { z-index: 3100; }
+#confirm-sheet .delete-title { margin-top: 4px; }
+#confirm-sheet .delete-lead[hidden], #confirm-sheet .confirm-alt[hidden] { display: none; }
+#confirm-sheet .delete-btn { width: 100%; min-height: 52px; margin-top: 18px; border-radius: 14px; }
+#confirm-sheet .delete-btn.is-safe { background: var(--accent); color: var(--on-accent); }
+#confirm-sheet .confirm-alt { display: block; width: 100%; min-height: 48px; margin-top: 8px; border: none; background: none; color: var(--danger); font: 600 1rem 'Inter', sans-serif; cursor: pointer; }
