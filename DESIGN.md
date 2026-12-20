@@ -281,7 +281,14 @@ Each component lists its look, its states, and the rules that keep it consistent
   shows as on when there are parts. Its picker has one row per part (the phone's own category
   picker, an amount, ×), then the rest in the main category. Parts are out of the full receipt:
   split or adjusted, each shrinks by the same share ("of $10.00" next to what counts). Each part
-  counts toward its own category in the chart, budgets, the category filter and the export. No merchant website or map (Plaid's location is too often wrong).
+  counts toward its own category in the chart, budgets, the category filter and the export.
+  Each part (and the rest) can be split on its own: under its category, a quiet "Just me" opens
+  the phone's picker for "Split 2 ways" and up, which turns into a green chip with "Your share"
+  on the right ($25: $5 Loans just me, $20 Personal care split 2 ways = $15 counts). A purchase
+  split evenly opens with every part split that way; a custom split or adjusted amount keeps one
+  share for all parts, so the chips are hidden. The rest's chip hides when nothing is left over.
+  Below the group, one line only when it differs: "You count $15.00 of $25.00". Inside any
+  picker the date's status line ("Swiped · not posted yet") and Pending step back. No merchant website or map (Plaid's location is too often wrong).
 - The pencil top right turns on editing: a small grey pencil appears next to everything you can
   change, the amount and name are typed in place, and Done becomes Save. Each edit applies to
   this one transaction.

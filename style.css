@@ -3159,28 +3159,41 @@ html.boot-locked #screen-login { visibility: hidden; }
 #recat-picker.editing .recat-break { display: none; }
 
 /* The picker: one row per part (category picker, amount, remove), then the rest */
-.parts-list { margin-top: 4px; }
-.parts-row { position: relative; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 8px 0 16px; }
+.parts-list { margin-top: 12px; }
+/* Each part: category and amount on one line, its split under the category */
+.parts-row { position: relative; padding: 6px 8px 10px 16px; }
 .parts-list > * + .parts-row::before { content: ''; position: absolute; top: 0; left: 16px; right: 0; height: 1px; background: var(--hairline); pointer-events: none; }
+.parts-line { display: flex; align-items: center; gap: 8px; min-height: 44px; }
 .parts-cat { position: relative; flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 0.9375rem; font-weight: 500; color: var(--text); cursor: pointer; }
 .parts-cat > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .parts-cat > svg { flex: none; color: var(--text-muted); }
 .parts-cat.is-empty > span { color: var(--text-muted); font-weight: 400; }
-/* The phone's own picker opens on tap: the select covers the label, invisibly */
-.parts-cat select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; -webkit-appearance: none; appearance: none; }
-.parts-amt { flex: none; display: inline-flex; align-items: center; gap: 2px; width: 104px; min-height: 40px; padding: 0 10px; border: 1.5px solid transparent; border-radius: 10px; background: var(--sheet-bg); font: 600 1rem 'Inter', sans-serif; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.parts-cat select, .parts-ways select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.parts-amt { flex: none; display: inline-flex; align-items: center; gap: 2px; width: 96px; min-height: 40px; padding: 0 10px; border: 1.5px solid transparent; border-radius: 10px; background: var(--sheet-bg); font: 500 0.9375rem 'Inter', sans-serif; font-variant-numeric: tabular-nums; color: var(--text-muted); }
 .parts-amt:focus-within { border-color: var(--accent); }
 .parts-amt input { flex: 1; min-width: 0; width: 100%; padding: 0; border: none; background: transparent; color: var(--text); font: 600 max(16px, 1rem) 'Inter', sans-serif; font-variant-numeric: tabular-nums; text-align: right; outline: none; }
-.parts-del { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 44px; padding: 0; border: none; background: none; color: var(--text-muted); cursor: pointer; }
+.parts-del { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 44px; padding: 0; border: none; background: none; color: var(--text-muted); cursor: pointer; }
 .parts-row.is-rest { padding-right: 16px; }
-.parts-rest { flex: none; display: flex; flex-direction: column; align-items: flex-end; }
-.parts-rest small { font-size: 0.6875rem; color: var(--text-muted); }
-.parts-rest b { font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.parts-rest b.is-over { color: var(--danger); }
-.parts-add { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 4px; padding: 0 4px; border: none; background: none; color: var(--accent); font: 600 0.9375rem 'Inter', sans-serif; cursor: pointer; }
+.parts-rest { flex: none; font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.parts-rest.is-over { color: var(--danger); }
+.parts-sub { display: flex; align-items: center; gap: 8px; min-height: 28px; padding-right: 40px; }
+.parts-row.is-rest .parts-sub { padding-right: 0; }
+.parts-rest-label { flex: none; font-size: 0.8125rem; color: var(--text-muted); }
+.parts-ways { position: relative; display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 10px 0 0; border-radius: 14px; background: transparent; color: var(--text-muted); font-size: 0.8125rem; font-weight: 500; cursor: pointer; }
+.parts-ways.is-on { padding: 0 10px; margin-left: -2px; background: var(--accent-subtle); color: var(--accent); }
+.parts-sub[hidden] { display: none; }
+/* The chip is small to look at; the tap area still reaches 44px */
+.parts-ways::after { content: ''; position: absolute; inset: -8px -4px; }
+.parts-mine { margin-left: auto; font-size: 0.8125rem; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.parts-add { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 8px; padding: 0 4px; border: none; background: none; color: var(--accent); font: 600 0.9375rem 'Inter', sans-serif; cursor: pointer; }
+#parts-preview { margin: 4px 4px 0; }
+#parts-preview:empty { display: none; }
 #parts-preview.is-error { color: var(--danger); }
-#parts-remove { display: block; margin: 8px auto 0; min-height: 40px; font-size: 0.8125rem; }
+#parts-remove { display: block; margin: 20px auto 0; min-height: 44px; font-size: 0.8125rem; }
 #parts-remove[hidden] { display: none; }
+#parts-picker .action-sub-title { margin: 4px 0 0; }
+/* Inside a picker the date and status lines step back so the picker has the room */
+#tx-action-sheet.is-sub #tx-date-sub, #tx-action-sheet.is-sub #txs-amt-sub:empty, #tx-action-sheet.is-sub #txs-amt-sub { display: none; }
 #tx-action-sheet .txs-breakdown { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M4 6h16M4 12h11M4 18h6'/%3E%3C/svg%3E"); }
 /* Three across: icon over the word, at every width */
 #tx-action-sheet .action-sheet:not(.is-editing) .txs-seg { gap: 8px; }
