@@ -6072,7 +6072,33 @@ function getEffectiveTx(tx) {
   // rest stays in the main category. Split or adjusted, every part shrinks by the same share
   // ($70 split 2 ways with $10 Gifts: $5 Gifts), and the rest takes any rounding cent.
   var cp = categoryParts(action);
-  if (cp.length && !result.excluded) {
+  // Each part split on its own ($25: $5 Loans just you, $20 Personal care split 2 ways = $15 counts).
+  // Only when the whole purchase isn't split or adjusted; you count your share of each part.
+  if (cp.length && hasPartSplits(action) && !result.isSplit && !result.isAdjusted) {
+    var sg = tx.amount < 0 ? -1 : 1, fullC = Math.round(Math.abs(tx.amount) * 100), usedC = 0, mineC = 0, pl = [];
+    cp.forEach(function(p) {
+      var rc = Math.min(fullC - usedC, Math.round(p.amount * 100));
+      if (rc <= 0) return;
+      usedC += rc;
+      var w = p.ways > 1 ? p.ways : 1, m = Math.ceil(rc / w);
+      mineC += m;
+      pl.push({ category: p.category, amount: sg * m / 100, receipt: rc / 100, ways: w });
+    });
+    var restC = fullC - usedC, rw = restWays(action);
+    if (restC > 0) {
+      var rm = Math.ceil(restC / (rw > 1 ? rw : 1));
+      mineC += rm;
+      pl.unshift({ category: result.category, amount: sg * rm / 100, rest: true, receipt: restC / 100, ways: rw > 1 ? rw : 1 });
+    }
+    result.isSplit = true; result.partSplit = true;
+    result.reimbursement = (fullC - mineC) / 100;
+    if (!result.excluded && pl.length) {
+      result.amount = sg * mineC / 100;
+      result.partsShare = fullC > 0 ? mineC / fullC : 1;
+      result.isBrokenUp = true;
+      result.parts = pl;
+    }
+  } else if (cp.length && !result.excluded) {
     var sign = result.amount < 0 ? -1 : 1, left = Math.round(Math.abs(result.amount) * 100), list = [];
     var full = Math.abs(tx.amount), share = full > 0 ? Math.min(1, Math.abs(result.amount) / full) : 1;
     result.partsShare = share;
@@ -6092,8 +6118,29 @@ function categoryParts(action) {
   var p = action && action.category_parts;
   if (typeof p === 'string') { try { p = JSON.parse(p); } catch (e) { p = null; } }
   if (!Array.isArray(p)) return [];
-  return p.filter(function(x) { return x && x.category && +x.amount > 0; }).map(function(x) { return { category: String(x.category), amount: Math.round(+x.amount * 100) / 100 }; });
+  return p.filter(function(x) { return x && x.category && +x.amount > 0; }).map(function(x) {
+    var o = { category: String(x.category), amount: Math.round(+x.amount * 100) / 100 };
+    if (+x.ways > 1) o.ways = Math.min(50, Math.floor(+x.ways));
+    return o;
+  });
 }
+// How many ways "the rest" of a broken-up purchase is split, saved as { rest: true, ways } in the
+// same list (it has no category or amount, so older versions of the app skip it)
+function restWays(action) {
+  var p = action && action.category_parts;
+  if (typeof p === 'string') { try { p = JSON.parse(p); } catch (e) { p = null; } }
+  var r = Array.isArray(p) ? p.filter(function(x) { return x && x.rest && +x.ways > 1; })[0] : null;
+  return r ? Math.min(50, Math.floor(+r.ways)) : 1;
+}
+function hasPartSplits(action) {
+  return restWays(action) > 1 || categoryParts(action).some(function(p) { return p.ways > 1; });
+}
+// The breakdown with every part's split dropped (for when the whole purchase gets one split)
+function partsWithoutSplits(action) {
+  var cp = categoryParts(action).map(function(p) { return { category: p.category, amount: p.amount }; });
+  return cp.length ? cp : null;
+}
+function partsKey(action) { return JSON.stringify([categoryParts(action), restWays(action)]); }
 // Where a transaction's counted money goes, category by category (one slice unless broken up)
 function effSlices(eff) { return eff.parts || [{ category: eff.category, amount: eff.amount }]; }
 
@@ -7020,6 +7067,8 @@ function renderVenmoRequest(tx, eff, action, income) {
       each = action.split_ways > 2;
     } else if (action.split_portion > 0) {
       ask = Math.round((total - +action.split_portion) * 100) / 100;
+    } else if (eff.partSplit) {
+      ask = Math.round(eff.reimbursement * 100) / 100;
     }
   }
   if (!(ask >= 0.01)) { a.hidden = true; return; }
@@ -7198,7 +7247,7 @@ function renderTxSheetInner(tx) {
 
   $('#txs-cat-val').textContent = eff.parts ? normalizeCategory(eff.parts[0].category) + ' +' + (eff.parts.length - 1) : normalizeCategory(eff.category);
   renderTxParts(eff, income);
-  $('#txs-split-val').textContent = action.split_ways > 1 ? action.split_ways + ' ways' : action.split_portion > 0 ? 'Custom' : 'Off';
+  $('#txs-split-val').textContent = eff.partSplit ? 'By category' : action.split_ways > 1 ? action.split_ways + ' ways' : action.split_portion > 0 ? 'Custom' : 'Off';
   renderVenmoRequest(tx, eff, action, income);
   document.querySelectorAll('#tx-action-options .action-toggle[data-toggle]').forEach(function(btn) {
     btn.classList.toggle('active', action.action_type === btn.dataset.toggle);
@@ -7274,7 +7323,7 @@ function txPendingEdits(validate) {
   if (txDraftLogo !== undefined) upd.logo_override = txDraftLogo === 'auto' ? null : txDraftLogo;
   var saved = txActions[tx.id] || {};
   Object.keys(upd).forEach(function(k) {
-    if (k === 'category_parts') { if (JSON.stringify(categoryParts({ category_parts: upd[k] })) !== JSON.stringify(categoryParts(saved))) out.updates[k] = upd[k]; return; }
+    if (k === 'category_parts') { if (partsKey({ category_parts: upd[k] }) !== partsKey(saved)) out.updates[k] = upd[k]; return; }
     if (!sameVal(upd[k], saved[k])) out.updates[k] = upd[k];
   });
   // Splitting or adjusting something you'd ignored counts it again (same as before)
@@ -7653,6 +7702,7 @@ actionSheet.addEventListener('click', function(e) {
 
 // Back to main options from any sub-picker
 function showMainOptions() {
+  $('#tx-action-sheet').classList.remove('is-sub');
   splitBase = null; splitError = null; partsBase = null; partsError = null;
   $('#tx-action-options').hidden = false;
   $('#split-picker').hidden = true;
@@ -7668,6 +7718,8 @@ function showMainOptions() {
 }
 
 function showSubPicker(pickerId) {
+  // Inside a picker the sheet only needs the amount and name; the date and status lines wait
+  $('#tx-action-sheet').classList.add('is-sub');
   // Hide main options and detail/status
   $('#tx-action-options').hidden = true;
   $('#split-picker').hidden = true;
@@ -7704,8 +7756,8 @@ document.querySelectorAll('.action-toggle[data-toggle]').forEach(function(btn) {
 
     if (toggle === 'split') {
       // If already split, toggle it off
-      if (existing.split_ways > 1 || existing.split_portion > 0) {
-        saveMultiAction(actionTxId, { split_ways: null, split_portion: null });
+      if (existing.split_ways > 1 || existing.split_portion > 0 || hasPartSplits(existing)) {
+        saveMultiAction(actionTxId, hasPartSplits(existing) ? { split_ways: null, split_portion: null, category_parts: partsWithoutSplits(existing) } : { split_ways: null, split_portion: null });
         return;
       }
       // Show split picker
@@ -7796,6 +7848,9 @@ function holdSplit() {
     Object.assign(txDraft, Math.abs(mine - total) < 0.005 ? { split_ways: null, split_portion: null }
       : splitWaysPicked ? { split_ways: splitWaysPicked, split_portion: null, amount_override: null }
       : { split_ways: null, split_portion: Math.round(mine * 100) / 100, amount_override: null });
+    // One split for the whole purchase replaces splits on each part of a breakdown
+    var was = Object.assign({}, txActions[actionTxId] || {}, splitBase);
+    if (hasPartSplits(was)) txDraft.category_parts = partsWithoutSplits(was);
   }
   renderTxSheet(actionTx);
 }
@@ -7820,8 +7875,9 @@ function openSplitPicker() {
   $('#split-custom-ways').value = '';
   if (a.split_ways > 1) setSplitFields(Math.ceil(total * 100 / a.split_ways) / 100, a.split_ways);
   else if (a.split_portion > 0) setSplitFields(parseFloat(a.split_portion), null);
+  else if (hasPartSplits(a)) setSplitFields(withTxPreview(function() { return txCountedAmount(actionTx); }), null);
   else { $('#split-mine').value = ''; $('#split-theirs').value = ''; splitWaysPicked = null; updateSplitPreview(); document.querySelectorAll('.split-even button').forEach(function(b) { b.classList.remove('on'); }); }
-  $('#split-remove').hidden = !(a.split_ways > 1 || a.split_portion > 0);
+  $('#split-remove').hidden = !(a.split_ways > 1 || a.split_portion > 0 || hasPartSplits(a));
   $('#split-to-adjusted').hidden = !(a.split_portion > 0 && !(a.split_ways > 1));
 }
 (function wireSplit() {
@@ -7877,11 +7933,11 @@ function renderTxParts(eff) {
   box.innerHTML = eff.parts.filter(function(sl) { return !sl.rest; }).concat(rest).map(function(sl) {
     return '<button type="button" class="txs-row txs-part" data-parts-open>' +
       // Split or adjusted: the receipt amount next to what counts ("of $10.00")
-      '<span class="txs-part-cat">' + esc(normalizeCategory(sl.category)) + (sl.rest ? ' <small>the rest</small>' : eff.partsShare < 0.9995 && sl.receipt ? ' <small>of ' + formatMoney(sl.receipt) + '</small>' : '') + '</span>' +
+      '<span class="txs-part-cat">' + esc(normalizeCategory(sl.category)) + (sl.ways > 1 ? ' <small>split ' + sl.ways + ' ways</small>' : sl.rest ? ' <small>the rest</small>' : eff.partSplit ? '' : eff.partsShare < 0.9995 && sl.receipt ? ' <small>of ' + formatMoney(sl.receipt) + '</small>' : '') + '</span>' +
       '<span class="txs-part-amt">' + formatMoney(Math.abs(sl.amount)) + PEN_SVG + '</span></button>';
   }).join('');
 }
-var partsBase = null, partsError = null, partsRows = [], partsMain = '', partsTotalAmt = 0;
+var partsBase = null, partsError = null, partsRows = [], partsMain = '', partsTotalAmt = 0, partsRestWays = 1, partsCanSplit = true;
 function partsBankCat() { return normalizeCategory(actionTx.enriched_category_primary || actionTx.category); }
 function openPartsPicker() {
   if (!actionTx) return;
@@ -7892,7 +7948,12 @@ function openPartsPicker() {
   partsTotalAmt = Math.abs(actionTx.amount);
   partsMain = normalizeCategory(a.category_override || actionTx.enriched_category_primary || actionTx.category);
   // Only the parts you've made: a new breakdown starts with just the main category and "Add a category"
-  partsRows = categoryParts(a).map(function(p) { return { category: normalizeCategory(p.category), amount: p.amount.toFixed(2) }; });
+  // Each part can be split on its own. A purchase split evenly starts with every part split that way;
+  // a custom split or adjusted amount keeps one share for all of it, so parts can't be split then.
+  partsCanSplit = !(a.amount_override != null && a.amount_override !== '') && !(a.split_portion > 0);
+  var whole = a.split_ways > 1 ? Math.floor(a.split_ways) : 1;
+  partsRows = categoryParts(a).map(function(p) { return { category: normalizeCategory(p.category), amount: p.amount.toFixed(2), ways: p.ways || whole }; });
+  partsRestWays = hasPartSplits(a) ? restWays(a) : whole;
   $('#parts-total').textContent = formatMoney(partsTotalAmt);
   $('#parts-remove').hidden = !categoryParts(a).length;
   showSubPicker('#parts-picker');
@@ -7906,44 +7967,85 @@ function partsCatSelect(value, i) {
     '<select data-cat-i="' + i + '" aria-label="Category">' + (value ? '' : '<option value="" selected disabled>Pick a category</option>') +
     cats.map(function(c) { return '<option' + (c === value ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></label>';
 }
+var WAYS_SVG = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+// "Just me" or "Split 2 ways": a quiet chip under the category, a native picker when tapped
+function partsWaysSelect(ways, i) {
+  if (!partsCanSplit) return '';
+  var opts = '<option value="1"' + (ways > 1 ? '' : ' selected') + '>Just me</option>';
+  for (var n = 2; n <= 10; n++) opts += '<option value="' + n + '"' + (n === ways ? ' selected' : '') + '>Split ' + n + ' ways</option>';
+  if (ways > 10) opts += '<option value="' + ways + '" selected>Split ' + ways + ' ways</option>';
+  return '<label class="parts-ways' + (ways > 1 ? ' is-on' : '') + '"><span>' + (ways > 1 ? 'Split ' + ways + ' ways' : 'Just me') + '</span>' + WAYS_SVG +
+    '<select data-ways-i="' + i + '" aria-label="Split this part">' + opts + '</select></label>';
+}
 function renderPartsList() {
   var html = partsRows.map(function(r, i) {
-    return '<div class="parts-row">' + partsCatSelect(r.category, i) +
+    return '<div class="parts-row"><div class="parts-line">' + partsCatSelect(r.category, i) +
       '<span class="parts-amt">$<input type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" data-amt-i="' + i + '" value="' + esc(r.amount) + '" aria-label="Amount for ' + esc(r.category || 'this part') + '"></span>' +
-      '<button type="button" class="parts-del" data-del-i="' + i + '" aria-label="Remove this part"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>';
+      '<button type="button" class="parts-del" data-del-i="' + i + '" aria-label="Remove this part"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
+      (partsCanSplit ? '<div class="parts-sub">' + partsWaysSelect(r.ways || 1, i) + '<span class="parts-mine" data-mine-i="' + i + '"></span></div>' : '') + '</div>';
   }).join('');
   // The rest stays in the main category (pick a different one here too)
-  html += '<div class="parts-row is-rest">' + partsCatSelect(partsMain, 'main') +
-    '<span class="parts-rest">' + (partsRows.length ? '<small>The rest</small>' : '') + '<b id="parts-rest-amt"></b></span></div>';
+  html += '<div class="parts-row is-rest"><div class="parts-line">' + partsCatSelect(partsMain, 'main') +
+    (partsRows.length ? '<span class="parts-rest-label">The rest</span>' : '') + '<b class="parts-rest" id="parts-rest-amt"></b></div>' +
+    '<div class="parts-sub">' + partsWaysSelect(partsRestWays, 'rest') + '<span class="parts-mine" data-mine-i="rest"></span></div></div>';
   $('#parts-list').innerHTML = html;
   holdParts();
 }
 function holdParts() {
   if (!actionTx || !txEditing || !partsBase) return;
-  var cents = Math.round(partsTotalAmt * 100), used = 0, list = [];
+  var cents = Math.round(partsTotalAmt * 100), used = 0, list = [], anyWays = false;
   partsError = null;
-  partsRows.forEach(function(r) {
+  var list_ = $('#parts-list');
+  var showMine = function(i, c, w) {
+    var el = list_ && list_.querySelector('[data-mine-i="' + i + '"]');
+    if (el) el.textContent = w > 1 && c > 0 ? 'Your share ' + formatMoney(Math.ceil(c / w) / 100) : '';
+  };
+  partsRows.forEach(function(r, i) {
     var v = parseFloat(r.amount);
+    showMine(i, 0, 1);
     if (r.amount === '' || isNaN(v)) { if (r.category && r.amount !== '' && !partsError) partsError = 'Enter an amount for ' + r.category; return; }
     if (v < 0) { partsError = partsError || 'Enter an amount of $0 or more'; return; }
     if (!r.category) { if (v > 0) partsError = partsError || 'Pick a category for ' + formatMoney(v); return; }
     var c = Math.round(v * 100);
-    if (c > 0) { list.push({ category: r.category, amount: c / 100 }); used += c; }
+    if (c > 0) {
+      var p = { category: r.category, amount: c / 100 };
+      if (partsCanSplit && r.ways > 1) { p.ways = r.ways; anyWays = true; }
+      list.push(p); used += c;
+      showMine(i, c, partsCanSplit ? r.ways : 1);
+    }
   });
   var left = cents - used;
   if (left < 0) partsError = partsError || 'That’s ' + formatMoney(-left / 100) + ' more than ' + formatMoney(partsTotalAmt);
+  showMine('rest', Math.max(0, left), partsCanSplit ? partsRestWays : 1);
+  // Nothing left over: the rest has nothing to split, so its line stays out of the way
+  var restSub = list_ && list_.querySelector('.is-rest .parts-sub');
+  if (restSub) restSub.hidden = partsRows.length > 0 && left <= 0;
   var restEl = $('#parts-rest-amt');
   if (restEl) { restEl.textContent = formatMoney(Math.max(0, left) / 100); restEl.classList.toggle('is-over', left < 0); }
-  var prev = $('#parts-preview');
-  prev.classList.toggle('is-error', !!partsError);
-  var counted = withTxPreview(function() { return txCountedAmount(actionTx); }), share = partsTotalAmt > 0 ? counted / partsTotalAmt : 1;
-  prev.textContent = partsError || (!list.length ? 'Tap Add a category, then say how much of the receipt went to it.'
-    : share < 0.9995 ? 'You count ' + formatMoney(counted) + ' of this, so each part counts at ' + (Math.round(share * 1000) / 10) + '% toward its category.'
-    : 'Each part counts toward its own category in your spending and budgets.');
   txDraft = Object.assign({}, partsBase);
   var bank = partsBankCat();
   txDraft.category_override = partsMain === bank ? null : partsMain;
-  if (!partsError) txDraft.category_parts = list.length ? list : null;
+  if (!partsError) {
+    if (partsCanSplit) {
+      var restSplit = partsRestWays > 1 && left > 0;
+      if (list.length && (anyWays || restSplit)) {
+        // Splits live on the parts now, not on the whole purchase
+        txDraft.split_ways = null; txDraft.split_portion = null;
+        txDraft.category_parts = restSplit ? list.concat([{ rest: true, ways: partsRestWays }]) : list;
+      } else {
+        // No parts, or nothing split: one split for the whole purchase (or none)
+        txDraft.split_ways = !list.length && partsRestWays > 1 ? partsRestWays : null;
+        txDraft.split_portion = null;
+        txDraft.category_parts = list.length ? list : null;
+      }
+    } else txDraft.category_parts = list.length ? list : null;
+  }
+  // One quiet line: what you count, only when that isn't the whole receipt
+  var counted = withTxPreview(function() { return txCountedAmount(actionTx); });
+  var prev = $('#parts-preview');
+  prev.classList.toggle('is-error', !!partsError);
+  prev.textContent = partsError || (!list.length ? 'Add a category and how much of the receipt was for it.'
+    : counted < partsTotalAmt - 0.004 ? 'You count ' + formatMoney(counted) + ' of ' + formatMoney(partsTotalAmt) : '');
   renderTxSheet(actionTx);
 }
 (function wireParts() {
@@ -7961,6 +8063,13 @@ function holdParts() {
   });
   $('#recat-break').addEventListener('click', openPartsPicker);
   list.addEventListener('change', function(e) {
+    var ws = e.target.closest('select[data-ways-i]');
+    if (ws) {
+      var wi = ws.getAttribute('data-ways-i'), w = Math.max(1, parseInt(ws.value, 10) || 1);
+      if (wi === 'rest') partsRestWays = w; else partsRows[+wi].ways = w;
+      renderPartsList();
+      return;
+    }
     var sel = e.target.closest('select[data-cat-i]');
     if (!sel) return;
     var i = sel.getAttribute('data-cat-i');
@@ -7986,13 +8095,15 @@ function holdParts() {
   $('#parts-add').addEventListener('click', function() {
     // One empty row at a time: if there's already one, go to it
     var open = partsRows.findIndex(function(r) { return !r.category && !(parseFloat(r.amount) > 0); });
-    if (open < 0) { partsRows.push({ category: '', amount: '' }); open = partsRows.length - 1; renderPartsList(); }
+    if (open < 0) { partsRows.push({ category: '', amount: '', ways: 1 }); open = partsRows.length - 1; renderPartsList(); }
     var sel = list.querySelector('select[data-cat-i="' + open + '"]');
     if (sel) { sel.focus(); try { sel.showPicker(); } catch (e) {} }
   });
   $('#parts-remove').addEventListener('click', function() {
-    partsRows = [{ category: '', amount: '' }];
-    stageOrSave({ category_parts: null });
+    partsRows = [{ category: '', amount: '', ways: 1 }];
+    // Parts split on their own: the whole purchase goes back to the rest's split (or none)
+    var a = txDraftAction();
+    stageOrSave(hasPartSplits(a) ? { category_parts: null, split_ways: restWays(a) > 1 ? restWays(a) : null, split_portion: null } : { category_parts: null });
   });
 })();
 
@@ -8001,7 +8112,10 @@ function holdParts() {
 // Re-categorize picker
 (function() {
   var rm = $('#split-remove');
-  if (rm) rm.addEventListener('click', function() { stageOrSave({ split_ways: null, split_portion: null }); });
+  if (rm) rm.addEventListener('click', function() {
+    var a = txDraftAction();
+    stageOrSave(hasPartSplits(a) ? { split_ways: null, split_portion: null, category_parts: partsWithoutSplits(a) } : { split_ways: null, split_portion: null });
+  });
   var nc = $('#recat-custom-input');
   if (nc) nc.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); $('#recat-custom-apply').click(); } });
 })();
