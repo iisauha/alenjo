@@ -221,7 +221,7 @@ migration; they go in Supabase function secrets or Vault.
 history (April to November 2026) is recorded in the live project; run
 `./tools/pull-migrations.sh` once with the Supabase CLI to download it here, then commit.
 
-Seven old functions (`ai-chat`, `backfill-institutions`, `item-products-check`,
+Eight old functions (`ai-chat`, `backfill-institutions`, `item-products-check`, `offers`,
 `refresh-balances`, `remove-orphan-items`, `resync-once`, `test-plaid-env`) are still deployed as
 stubs that do nothing (410 Gone) and aren't in this repo. Delete them from the Supabase dashboard
 to remove them entirely.
