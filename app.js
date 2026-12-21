@@ -5408,7 +5408,7 @@ function accountCard(account, type) {
         (loanMain && loanMain.amount != null
           ? '<div class="amount balance-positive">' + formatMoney(loanMain.amount) + '</div><div class="label">' + esc(loanMain.label) + '</div>'
           : '') +
-        (loanMain && loanMain.amount != null ? '' : ('<div class="amount ' + 'balance-positive' + (type === 'credit' ? ' amount-bonus-trigger' : '') + '"' + (type === 'credit' ? ' data-bonus-id="' + account.id + '"' : '') + '>' + (bal.amount < 0 ? '-' : '') + formatMoney(Math.abs(bal.amount)) + '</div>' +
+        (loanMain && loanMain.amount != null ? '' : ('<div class="amount ' + 'balance-positive">' + (bal.amount < 0 ? '-' : '') + formatMoney(Math.abs(bal.amount)) + '</div>' +
         '<div class="label"' + (syncTs ? ' data-ts="' + syncTs + '" data-ts-prefix="Synced "' : '') + '>' + (timestamp ? 'Synced ' + timestamp : '') + '</div>')) +
       '</div>' +
     '</div>' +
@@ -5568,7 +5568,7 @@ function renderManageCardFace(acct) {
   };
   input.addEventListener('blur', done);
   input.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
-  // Tap the card to flip it over to its details; tap the top of the details to flip back
+  // Tap the card (or the line under it) to flip it over to its settings; tap the top of the settings to flip back
   var flip = function(toBack) {
     var face = $('#manage-cardface'), back = $('#manage-details'), hint = $('#manage-hint');
     var out = toBack ? face : back, inn = toBack ? back : face;
@@ -5585,6 +5585,7 @@ function renderManageCardFace(acct) {
     setTimeout(swap, 170);
   };
   $('#manage-cardface').addEventListener('click', function() { flip(true); });
+  $('#manage-hint').addEventListener('click', function() { flip(true); });
   $('#manage-flip-back').addEventListener('click', function() { flip(false); });
   // Picking a card design updates the big card right away
   $('#card-design-picker').addEventListener('click', function() {
@@ -5595,7 +5596,7 @@ var editingAccountId = null;
 
 document.addEventListener('click', function(e) {
   var card = e.target.closest('.account-card[data-id]');
-  if (!card || e.target.closest('.amount-bonus-trigger, a, button, input, .card-more')) return;
+  if (!card || e.target.closest('a, button, input, .card-more')) return;
   var nameEl = card.querySelector('.account-name');
   editingAccountId = card.dataset.id;
   nicknameInput.value = nameEl ? nameEl.textContent : '';
@@ -5606,6 +5607,7 @@ document.addEventListener('click', function(e) {
   $('#apy-field').hidden = !isDeposit;
   $('#apy-hint').hidden = !isDeposit;
   $('#apy-input').value = acct && acct.apy != null ? acct.apy : '';
+  fillBonusFields(acct);
   $('#edit-exclude').checked = !!(acct && acct.exclude_from_totals);
   $('#edit-hide').checked = !!(acct && acct.is_hidden);
   $('#manage-title').textContent = 'Manage ' + ((acct && acct.institution) || '') + ' account';
@@ -5620,6 +5622,8 @@ document.addEventListener('click', function(e) {
   $('#card-design-picker-section').hidden = !hasCard;
   $('#manage-details').hidden = hasCard; $('#manage-cardface').hidden = !hasCard;
   $('#manage-cardface').setAttribute('aria-expanded', 'false'); $('#manage-hint').hidden = !hasCard;
+  // Say what's on the back, so it isn't mistaken for the payment details on Home
+  $('#manage-hint-what').textContent = acct && acct.type === 'credit' ? 'Sign-up bonus, card design, hide or exclude' : 'Interest rate, card design, hide or exclude';
   // A small tilt on open hints that the card can be tapped
   var cf = $('#manage-cardface'); cf.classList.remove('hint-tilt'); void cf.offsetWidth; cf.classList.add('hint-tilt');
   renderManageCardFace(acct);
@@ -5629,6 +5633,10 @@ document.addEventListener('click', function(e) {
 
 $('#account-edit-save').addEventListener('click', function() {
   if (!editingAccountId) return;
+  // A half-filled bonus can't be tracked: say what's missing instead of dropping it
+  var bonusAcct = cachedAccounts && cachedAccounts.find(function(a) { return a.id === editingAccountId; });
+  var bonusChanges = bonusEdits(bonusAcct);
+  if (bonusChanges === false) return showBonusProblem();
 
   // Save nickname -- update local state and re-render immediately
   var newName = nicknameInput.value.trim() || null;
@@ -5686,6 +5694,8 @@ $('#account-edit-save').addEventListener('click', function() {
     });
   }
 
+  if (bonusChanges) saveBonus(bonusAcct, bonusChanges);
+
   if (cachedAccounts) renderAccounts(cachedAccounts);
   renderAccountOrderList();
   accountEditModal.classList.remove('visible');
@@ -5703,25 +5713,27 @@ nicknameInput.addEventListener('keydown', function(e) {
   if (e.key === 'Escape') { $('#account-edit-cancel').click(); }
 });
 
-// Sign-up bonus sheet (opens from tapping the balance on a credit card)
-var bonusSheet = $('#bonus-sheet');
+// Sign-up bonus: a section in a credit card's settings (the back of the card), saved with Done
 var bonusTargetIn = $('#bonus-target'), bonusStartIn = $('#bonus-start'), bonusMonthsIn = $('#bonus-months');
-var editingBonusId = null;
 
 function bonusValues() {
   var t = parseFloat(bonusTargetIn.value), s = bonusStartIn.value || '', m = parseInt(bonusMonthsIn.value, 10);
-  return { target: t, start: s, months: m, ok: t > 0 && !!s && m > 0 && m <= 60 };
+  return {
+    target: t, start: s, months: m,
+    ok: t > 0 && !!s && m > 0 && m <= 60,
+    empty: !bonusTargetIn.value && !s && !bonusMonthsIn.value
+  };
 }
-// Save only once all three are filled in; the line under the fields says what it'll track
 function sizeBonusTarget() {
   var len = (bonusTargetIn.value || bonusTargetIn.placeholder || '').length;
   bonusTargetIn.style.width = (Math.max(2, len) + 1) + 'ch';
 }
-function updateBonusSheet() {
+// The line under the fields says what it'll track once all three are filled in
+function updateBonusFields() {
   var v = bonusValues();
   sizeBonusTarget();
   $('#bonus-start-row').classList.toggle('is-empty', !v.start);
-  $('#bonus-edit-save').disabled = !v.ok;
+  $('#bonus-edit-clear').hidden = v.empty;
   var note = 'Purchases from the start date count toward it. Refunds count against the purchase they undo.';
   if (v.ok) {
     var end = new Date(v.start + 'T00:00:00');
@@ -5729,56 +5741,56 @@ function updateBonusSheet() {
     note = 'Spend ' + formatMoney(v.target) + ' by ' + end.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + '. Refunds count against the purchase they undo.';
   }
   $('#bonus-note').textContent = note;
+  $('#bonus-note').classList.remove('is-problem');
 }
-function openBonusSheet(id) {
-  editingBonusId = id;
-  var acct = cachedAccounts ? cachedAccounts.find(function(a) { return a.id === id; }) : null;
-  bonusTargetIn.value = acct && acct.bonus_target_amount ? acct.bonus_target_amount : '';
-  bonusStartIn.value = acct && acct.bonus_start_date ? acct.bonus_start_date : '';
-  bonusMonthsIn.value = acct && acct.bonus_months ? acct.bonus_months : '';
-  $('#bonus-card-name').textContent = acct ? (acct.nickname || acct.name || 'Credit card') + (acct.mask ? ' · ' + shownMask(acct.mask) : '') : '';
-  $('#bonus-edit-clear').hidden = !(acct && acct.bonus_target_amount);
-  updateBonusSheet();
-  bonusSheet.querySelector('.action-sheet').scrollTop = 0;
-  bonusSheet.classList.add('visible');
-  bonusSheet.setAttribute('aria-hidden', 'false');
+function fillBonusFields(acct) {
+  var isCredit = !!(acct && acct.type === 'credit');
+  $('#bonus-section').hidden = !isCredit;
+  bonusTargetIn.value = isCredit && acct.bonus_target_amount ? acct.bonus_target_amount : '';
+  bonusStartIn.value = isCredit && acct.bonus_start_date ? acct.bonus_start_date : '';
+  bonusMonthsIn.value = isCredit && acct.bonus_months ? acct.bonus_months : '';
+  updateBonusFields();
 }
-function closeBonusSheet() {
-  if (bonusSheet.contains(document.activeElement)) document.activeElement.blur();
-  bonusSheet.classList.remove('visible');
-  bonusSheet.setAttribute('aria-hidden', 'true');
-  editingBonusId = null;
+// What Done should save: the changes, null if nothing changed, false if it's only partly filled in
+function bonusEdits(acct) {
+  if (!acct || acct.type !== 'credit') return null;
+  var v = bonusValues();
+  var same = (v.target || 0) === (parseFloat(acct.bonus_target_amount) || 0) &&
+    v.start === (acct.bonus_start_date || '') && (v.months || 0) === (parseInt(acct.bonus_months, 10) || 0);
+  if (same) return null;
+  if (v.empty) return { bonus_target_amount: null, bonus_start_date: null, bonus_months: null };
+  return v.ok ? { bonus_target_amount: v.target, bonus_start_date: v.start, bonus_months: v.months } : false;
+}
+function showBonusProblem() {
+  var v = bonusValues(), note = $('#bonus-note');
+  if ($('#manage-details').hidden) $('#manage-cardface').click();
+  note.textContent = !(v.target > 0) ? 'Add a spend target, or remove the bonus.'
+    : !v.start ? 'Choose a start date, or remove the bonus.'
+    : 'Time to complete should be 1 to 60 months.';
+  note.classList.add('is-problem');
+  // Wait for the flip, in case the card was showing
+  setTimeout(function() { note.scrollIntoView({ block: 'center' }); }, 200);
 }
 // Shows the change right away; if the save fails, puts it back and says so
-function saveBonus(data, doneMsg) {
-  if (!editingBonusId) return;
-  var id = editingBonusId;
-  var acct = cachedAccounts ? cachedAccounts.find(function(a) { return a.id === id; }) : null;
-  var prev = acct ? { bonus_target_amount: acct.bonus_target_amount, bonus_start_date: acct.bonus_start_date, bonus_months: acct.bonus_months } : null;
-  if (acct) Object.assign(acct, data);
-  if (cachedAccounts) renderAccounts(cachedAccounts);
-  closeBonusSheet();
-  showToast(doneMsg);
+function saveBonus(acct, data) {
+  var prev = { bonus_target_amount: acct.bonus_target_amount, bonus_start_date: acct.bonus_start_date, bonus_months: acct.bonus_months };
+  var id = acct.id;
+  Object.assign(acct, data);
+  rememberAcctEdit(id, data);
   sb.from('accounts').update(data).eq('id', id).then(function(result) {
     if (!result.error) return;
     console.error('Bonus save error:', result.error);
-    if (acct && prev) { Object.assign(acct, prev); if (cachedAccounts) renderAccounts(cachedAccounts); }
+    forgetAcctEdit(id, Object.keys(data));
+    var now = cachedAccounts && cachedAccounts.find(function(a) { return a.id === id; });
+    if (now) { Object.assign(now, prev); renderAccounts(cachedAccounts); }
     showToast("Couldn't save the bonus. Check your connection and try again.");
   });
 }
 
-document.addEventListener('click', function(e) {
-  var amt = e.target.closest('.amount-bonus-trigger');
-  if (amt && amt.dataset.bonusId) openBonusSheet(amt.dataset.bonusId);
-});
 [bonusTargetIn, bonusStartIn, bonusMonthsIn].forEach(function(inp) {
-  inp.addEventListener('input', updateBonusSheet);
-  inp.addEventListener('change', updateBonusSheet);
-  inp.addEventListener('keydown', function(e) {
-    if (e.key !== 'Enter') return;
-    e.preventDefault();
-    if (bonusValues().ok) $('#bonus-edit-save').click(); else inp.blur();
-  });
+  inp.addEventListener('input', updateBonusFields);
+  inp.addEventListener('change', updateBonusFields);
+  inp.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
 });
 // Tapping anywhere on the date row opens the date picker (iOS does this by itself)
 $('#bonus-start-row').addEventListener('click', function(e) {
@@ -5786,17 +5798,12 @@ $('#bonus-start-row').addEventListener('click', function(e) {
   e.preventDefault();
   try { bonusStartIn.showPicker(); } catch (x) { bonusStartIn.focus(); }
 });
-document.addEventListener('keydown', function(e) {
-  if (e.key === 'Escape' && bonusSheet.classList.contains('visible')) closeBonusSheet();
-});
-$('#bonus-edit-cancel').addEventListener('click', closeBonusSheet);
-$('#bonus-edit-save').addEventListener('click', function() {
-  var v = bonusValues();
-  if (!v.ok) return;
-  saveBonus({ bonus_target_amount: v.target, bonus_start_date: v.start, bonus_months: v.months }, 'Bonus saved');
-});
+// Empties the fields; like everything else here it's saved with Done and undone with Cancel
 $('#bonus-edit-clear').addEventListener('click', function() {
-  saveBonus({ bonus_target_amount: null, bonus_start_date: null, bonus_months: null }, 'Bonus removed');
+  bonusTargetIn.value = bonusStartIn.value = bonusMonthsIn.value = '';
+  updateBonusFields();
+  var acct = cachedAccounts && cachedAccounts.find(function(a) { return a.id === editingAccountId; });
+  if (acct && acct.bonus_target_amount) $('#bonus-note').textContent = 'Tap Done to remove the bonus.';
 });
 
 // ============================================
@@ -8493,7 +8500,7 @@ function flashSaved(btn) {
     var t = e.target;
     if (!t.classList || !(t.classList.contains('modal-overlay') || t.classList.contains('action-sheet-overlay'))) return;
     if (downOn !== t) { e.stopImmediatePropagation(); return; }
-    if (t.classList.contains('modal-overlay') || t.id === 'disconnect-sheet' || t.id === 'purge-sheet' || t.id === 'budget-sheet' || t.id === 'export-sheet' || t.id === 'bonus-sheet') {
+    if (t.classList.contains('modal-overlay') || t.id === 'disconnect-sheet' || t.id === 'purge-sheet' || t.id === 'budget-sheet' || t.id === 'export-sheet') {
       var cancel = t.querySelector('[id$="-cancel"]');
       if (cancel) cancel.click();
     }
