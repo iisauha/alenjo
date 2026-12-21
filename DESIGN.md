@@ -62,7 +62,6 @@ so there is no flash. Dark values live under `:root[data-theme="dark"]`.
 | `--sheet-bg` | `#E9E5DC` | `#201E1A` | Bottom sheets and popups |
 | `--group-bg` | `#F6F3EC` | `#2B2924` | Grouped lists in Settings and sheets, secondary buttons, inputs in sheets |
 | `--scrim` | `rgba(28,27,25,.35)` | `rgba(0,0,0,.55)` | Behind a sheet or popup |
-| `--logo-bg` | `#FFFFFF` | `#FFFFFF` | Behind store and bank logos, so see-through logos look right |
 
 In both themes a group is lighter than the page, so it reads as raised without a shadow.
 
@@ -168,7 +167,7 @@ titles, names and big amounts, and **Inter** (400 to 700) for everything else. F
 ## Layout
 
 - **Phone first.** One column, 16px sides, content scrolls under a plain header (logo and
-  greeting) and above a four-tab bar (Home, Activity, Benefits, Settings). Safe areas are respected with
+  greeting) and above a three-tab bar (Home, Activity, Settings). Safe areas are respected with
   `env(safe-area-inset-*)` on the header, tab bar, sheets and full-screen pages.
 - **Laptop, 900px and wider:** the tab bar becomes a 220px sidebar on the left with the Alenjo
   name on top, and content is centered at up to 1080px wide with 40px sides. The hero number grows
@@ -294,13 +293,6 @@ Each component lists its look, its states, and the rules that keep it consistent
   change, the amount and name are typed in place, and Done becomes Save. Each edit applies to
   this one transaction.
 
-### Offer row (Benefits, `.offer-item`)
-- Activity's ledger row: store logo, store name over the offer (13px muted, wraps to two lines),
-  and on the right the card it's for over when it ends. "3 days left" turns `--pending` inside
-  a week; later ones say "Ends Jan 20" in muted text. Tap to show the terms and "Add this offer
-  in the Chase app before you buy." Card pills above (`.cat-pill`, one per card with its bank's
-  logo) filter the list; "At shops you use" comes before "More offers".
-
 ### Category pill (`.cat-pill`)
 - 38 tall, fully round, 14 sides, `--bg-card` with a `--border` outline, Inter 500 14px.
 - Selected: `--accent-subtle` fill, no outline, `--accent` 600 text.
@@ -338,7 +330,7 @@ Each component lists its look, its states, and the rules that keep it consistent
   `confirm()`.
 
 ### Tab bar (`.bottom-nav`)
-- Four tabs: Home, Activity, Benefits, Settings. 22px line icons, 12px labels, `--text-muted`, active tab
+- Three tabs: Home, Activity, Settings. 22px line icons, 12px labels, `--text-muted`, active tab
   `--accent`. `--bg` with a `--border` line on top.
 - Laptop: a sidebar; the active item gets a `--bg-elevated` fill instead of the green.
 

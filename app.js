@@ -100,9 +100,6 @@ function demoQuery(table, realFrom) {
   var realFetch = window.fetch.bind(window);
   window.fetch = function(url, opts) {
     var u = typeof url === 'string' ? url : (url && url.url) || '';
-    if (demo && u.indexOf(SUPABASE_URL + '/functions/v1/offers') === 0) {
-      return Promise.resolve(new Response(JSON.stringify({ offers: demo.offers, unavailable: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
-    }
     if (demo && u.indexOf(SUPABASE_URL + '/functions/v1/') === 0 && u.indexOf('/functions/v1/logo-search') === -1) {
       return Promise.resolve(new Response(JSON.stringify({ success: true, added: 0, modified: 0, removed: 0, resolved: 0, needs_attention: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
     }
@@ -243,26 +240,7 @@ function buildDemo() {
     cardLiab(cardA, I(6, 14)), cardLiab(cardB, I(9, 20))
   ];
 
-  // Card offers for the Benefits tab (Chase and Amex, a few at shops above)
-  var OFFERS = [
-    ['Chase', 'Starbucks', 'starbucks', 'Earn 10% back on a purchase of $10 or more, up to $5', 3],
-    ['Chase', 'Target', 'target', 'Earn 5% back, up to $20', 26],
-    ['Chase', 'Hulu', 'hulu', 'Earn 15% back on a subscription, up to $15', 6],
-    ['Chase', 'Chewy', 'chewy', 'Earn 10% back, up to $15', 48],
-    ['Chase', 'Marriott Bonvoy', 'marriott', 'Earn 5% back on a stay, up to $40', 70],
-    ['Amex', 'Amazon', 'amazon', 'Spend $50 or more, earn $10 back', 12],
-    ['Amex', 'Uber', 'uber', 'Earn 10% back on rides, up to $10', 5],
-    ['Amex', 'DoorDash', 'doordash', 'Spend $25 or more, earn $8 back', 33],
-    ['Amex', 'Walmart', 'walmart', 'Earn 4% back on any purchase', 19],
-    ['Amex', 'Lululemon', 'lululemon', 'Spend $150 or more, earn $30 back', 41]
-  ];
-  var offers = OFFERS.map(function(o) {
-    return { id: id('offer'), bank: o[0], merchant: o[1], slug: o[2], title: o[3], details: 'Terms apply. One per card. Add the offer before you buy.',
-      added: due(-I(3, 30)), expires: due(o[4] + I(0, 3)) };
-  });
-
   return {
-    offers: offers,
     profile: { id: currentUser ? currentUser.id : null, display_name: first + ' ' + last, avatar_url: null, tab_order: userProfile ? userProfile.tab_order : null },
     email: first.toLowerCase() + '.' + last.toLowerCase() + '@example.com',
     accounts: accounts, tx: tx, holdings: holdings, liabilities: liabilities, since: since.toISOString()
@@ -1361,7 +1339,6 @@ function switchTab(tabName) {
   var nav = document.querySelector('.nav-item[data-tab="' + tabName + '"]');
   if (nav) nav.classList.add('active');
   if (tabName !== 'settings') localStorage.setItem('alenjo_active_tab', tabName);
-  if (tabName === 'benefits' && cachedAccounts) loadOffers(false);
   syncSettingsHeader();
 }
 
@@ -1751,7 +1728,6 @@ function startShowOff() {
   // Your photo never shows; your name, email and money come from the fake data
   [headerAvatar, $('#settings-avatar')].forEach(function(el) { if (el) { el._bg = null; el.style.backgroundImage = ''; } });
   cachedHoldings = null; cachedLiabilities = null;
-  offerState.offers = null; offerState.shops = null; offerState.card = 'all'; offerState.open = {};
   loadProfile();
   loadAccounts().then(function() { return loadTransactions(); }).catch(function(e) { console.error('Show-off load', e); });
   showToast('Show-off mode is on');
@@ -3471,7 +3447,6 @@ async function loadAccounts() {
   var hidChanged = applyCountFrom();
   renderAccounts(cachedAccounts);
   if (hidChanged && txData && txData.length) renderTransactionMonth();
-  if ($('#tab-benefits').classList.contains('active')) loadOffers(false);
   resolveLogos();
   askCountHistory();
   loadItemHealth();
@@ -8384,222 +8359,6 @@ document.getElementById('bottom-nav').addEventListener('click', function(e) {
   if (btn && btn.dataset.tab === 'transactions' && txData.length === 0) {
     loadTransactions();
   }
-});
-
-// ============================================
-// BENEFITS (card offers from offer.love)
-// ============================================
-// Each bank's current offers ("Earn 10% back at Starbucks"), shown for the cards you have from
-// that bank. They come through the `offers` server function, which keeps the offer.love key and
-// shares one copy per bank for 6 hours. These are the bank's offers, not yet tied to one card:
-// you still add an offer in the bank's app before you buy, and the tab says so.
-var OFFER_BANKS = [
-  { id: 'Chase', name: 'Chase', re: /chase/i },
-  { id: 'Amex', name: 'Amex', re: /american express|\bamex\b/i },
-  { id: 'Citi', name: 'Citi', re: /\bciti/i },
-  { id: 'BoA', name: 'Bank of America', re: /bank of america/i },
-  { id: 'Wells Fargo', name: 'Wells Fargo', re: /wells fargo/i },
-  { id: 'US Bank', name: 'U.S. Bank', re: /\bu\.?\s?s\.? bank\b/i },
-  { id: 'Paypal', name: 'PayPal', re: /paypal/i }
-];
-var OFFERS_FRESH_MS = 30 * 60 * 1000;
-var offerState = { offers: null, banksKey: '', loadedAt: 0, loading: false, failed: false, unavailable: [], card: 'all', query: '', open: {}, shops: null };
-
-function offerBankOf(acct) {
-  var name = (acct && acct.institution) || '';
-  var b = OFFER_BANKS.find(function(x) { return x.re.test(name); });
-  return b ? b.id : null;
-}
-function offerBankName(id) { var b = OFFER_BANKS.find(function(x) { return x.id === id; }); return b ? b.name : id; }
-// Your credit cards from banks offer.love covers, in your account order. A bank where you only
-// have checking still counts (its offers work on the debit card), through that checking account.
-function offerCards() {
-  var open = (cachedAccounts || []).filter(function(a) { return !a.closed_at && accountHasCard(a) && offerBankOf(a); });
-  var creditBanks = {};
-  open.forEach(function(a) { if (a.type === 'credit') creditBanks[offerBankOf(a)] = true; });
-  var seenDebit = {};
-  return open.filter(function(a) {
-    if (a.type === 'credit') return true;
-    var b = offerBankOf(a);
-    if (creditBanks[b] || seenDebit[b]) return false;
-    return (seenDebit[b] = true);
-  }).sort(function(a, b) { return (a.sort_order || 0) - (b.sort_order || 0); });
-}
-function offerCardLabel(a) {
-  return (a.nickname || a.name || 'Card').replace(/\s*[*•]+\s*\d{2,4}\s*$/, '');
-}
-
-async function loadOffers(force) {
-  var cards = offerCards();
-  var banks = cards.map(offerBankOf).filter(function(b, i, all) { return all.indexOf(b) === i; }).sort();
-  var key = banks.join(',');
-  var fresh = offerState.offers && offerState.banksKey === key && Date.now() - offerState.loadedAt < OFFERS_FRESH_MS;
-  if (!banks.length || (fresh && !force)) { renderOffers(); return; }
-  if (offerState.loading) return;
-  offerState.loading = true; offerState.failed = false;
-  renderOffers();
-  try {
-    var session = (await sb.auth.getSession()).data.session;
-    if (!session) throw new Error('signed out');
-    var res = await fetch(SUPABASE_URL + '/functions/v1/offers?banks=' + encodeURIComponent(key), {
-      headers: { 'Authorization': 'Bearer ' + session.access_token, 'apikey': SUPABASE_ANON_KEY }
-    });
-    var data = await res.json();
-    if (!res.ok || !Array.isArray(data.offers)) throw new Error(data.error || 'offers ' + res.status);
-    offerState.offers = data.offers;
-    offerState.unavailable = Array.isArray(data.unavailable) ? data.unavailable : [];
-    offerState.banksKey = key;
-    offerState.loadedAt = Date.now();
-  } catch (e) {
-    console.error('Offers error:', e);
-    offerState.failed = true;
-  } finally {
-    offerState.loading = false;
-  }
-  if (!offerState.shops) await loadOfferShops();
-  renderOffers();
-}
-
-// Stores you've bought from in the last 90 days, to put their offers first. Uses Activity's
-// transactions when they're already loaded, otherwise one light read of names and websites.
-function shopKey(s) { return String(s || '').toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]/g, ''); }
-async function loadOfferShops() {
-  var since = new Date(); since.setDate(since.getDate() - 90);
-  var from = ymdLocal(since), rows = null;
-  if (txData && txData.length) rows = txData.filter(function(t) { return t.date >= from; });
-  else {
-    try {
-      var r = await fetchAllRows(function() {
-        return sb.from('synced_transactions').select('merchant_name, enriched_website, date').eq('user_id', currentUser.id).gte('date', from);
-      });
-      rows = r.data || [];
-    } catch (e) { rows = []; }
-  }
-  var keys = {};
-  rows.forEach(function(t) {
-    if (t.amount != null && t.amount < 0) return;   // money in isn't a shop
-    var n = shopKey(t.merchant_name);
-    if (n.length >= 3) keys[n] = true;
-    var site = String(t.enriched_website || '').replace(/^https?:\/\//, '').replace(/^www\./, '').split(/[\/?#]/)[0].split('.');
-    if (site.length >= 2 && site[site.length - 2].length >= 3) keys[site[site.length - 2].toLowerCase()] = true;
-  });
-  offerState.shops = Object.keys(keys);
-}
-function offerAtYourShop(o) {
-  var shops = offerState.shops || [];
-  var k = shopKey(o.merchant), slug = o.slug || '';
-  return shops.some(function(s) {
-    return s === slug || s === k || (k.length >= 4 && s.indexOf(k) === 0) || (s.length >= 4 && k.indexOf(s) === 0);
-  });
-}
-
-function offerEnds(expires) {
-  if (!expires) return { text: '', soon: false };
-  var end = new Date(expires + 'T12:00:00'), now = new Date();
-  now.setHours(12, 0, 0, 0);
-  var days = Math.round((end - now) / 86400000);
-  if (days <= 0) return { text: 'Ends today', soon: true };
-  if (days <= 7) return { text: days === 1 ? '1 day left' : days + ' days left', soon: true };
-  return { text: 'Ends ' + end.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), soon: false };
-}
-
-function renderOffers() {
-  var list = $('#offer-list'), pills = $('#offer-cards');
-  if (!list) return;
-  if (!cachedAccounts) { list.innerHTML = '<div class="offer-loading"><div class="spinner"></div></div>'; return; }
-  var cards = offerCards();
-  if (!cards.length) {
-    pills.innerHTML = '';
-    list.innerHTML = '<div class="offer-empty"><p>Offers come from Chase, Amex, Citi, Bank of America, Wells Fargo, U.S. Bank and PayPal. Connect a card from one of them to see its offers here.</p></div>';
-    return;
-  }
-  if (offerState.card !== 'all' && !cards.some(function(a) { return a.id === offerState.card; })) offerState.card = 'all';
-
-  // Card pills: All cards, then one per card with its bank's logo
-  var ph = '<button type="button" class="cat-pill' + (offerState.card === 'all' ? ' on' : '') + '" data-card="all" aria-pressed="' + (offerState.card === 'all') + '">All cards</button>';
-  cards.forEach(function(a) {
-    var logo = getLogoUrl(a), src = logo ? pic(logo) : null;
-    ph += '<button type="button" class="cat-pill' + (offerState.card === a.id ? ' on' : '') + '" data-card="' + esc(a.id) + '" aria-pressed="' + (offerState.card === a.id) + '">' +
-      (src ? '<img class="offer-pill-logo" src="' + esc(src) + '" alt="" data-hide-broken>' : '') +
-      esc(offerCardLabel(a)) + (a.mask ? ' ··' + esc(shownMask(a.mask)) : '') + '</button>';
-  });
-  morphInto(pills, ph);
-
-  if (offerState.loading && !offerState.offers) { list.innerHTML = '<div class="offer-loading"><div class="spinner"></div></div>'; return; }
-  if (offerState.failed && !offerState.offers) {
-    list.innerHTML = '<div class="offer-empty"><p>Couldn\'t load offers. Check your connection and try again.</p><button type="button" class="btn-secondary-sm" id="offer-retry">Try again</button></div>';
-    return;
-  }
-
-  // Which bank each offer is shown for, and what to call it on a row
-  var bankCards = {};
-  cards.forEach(function(a) { var b = offerBankOf(a); (bankCards[b] = bankCards[b] || []).push(a); });
-  var pickedBank = offerState.card === 'all' ? null : offerBankOf(cards.find(function(a) { return a.id === offerState.card; }));
-  var q = offerState.query.trim().toLowerCase();
-  var shown = (offerState.offers || []).filter(function(o) {
-    if (!bankCards[o.bank]) return false;
-    if (pickedBank && o.bank !== pickedBank) return false;
-    return !q || (o.merchant + ' ' + o.title).toLowerCase().indexOf(q) !== -1;
-  });
-  var byEnd = function(a, b) { return (a.expires || '9999') < (b.expires || '9999') ? -1 : (a.expires || '9999') > (b.expires || '9999') ? 1 : a.merchant.localeCompare(b.merchant); };
-  var yours = shown.filter(offerAtYourShop).sort(byEnd);
-  var more = shown.filter(function(o) { return yours.indexOf(o) === -1; }).sort(byEnd);
-
-  var logoQ = '?token=' + LOGO_KEY + '&size=64&retina=true&format=png&fallback=404';
-  function row(o) {
-    var mine = bankCards[o.bank];
-    var cardName = mine.length === 1 ? offerCardLabel(mine[0]) : offerBankName(o.bank);
-    var ends = offerEnds(o.expires), open = !!offerState.open[o.id];
-    var src = pic('https://img.logo.dev/name/' + encodeURIComponent(o.merchant) + logoQ);
-    return '<div class="offer-item' + (open ? ' is-open' : '') + '" data-id="' + esc(o.id) + '">' +
-      '<button type="button" class="act-row offer-row" data-offer="' + esc(o.id) + '" aria-expanded="' + open + '">' +
-        '<span class="act-avatar" data-i="' + esc(o.merchant.charAt(0).toUpperCase()) + '">' + (src ? '<img src="' + esc(src) + '" alt="" loading="lazy" data-hide-broken>' : '') + '</span>' +
-        '<span class="act-row-main"><span class="act-row-name">' + esc(o.merchant) + '</span><span class="act-row-meta">' + esc(o.title) + '</span></span>' +
-        '<span class="act-row-right"><span class="offer-card">' + esc(cardName) + '</span>' +
-          (ends.text ? '<span class="offer-ends' + (ends.soon ? ' is-soon' : '') + '">' + esc(ends.text) + '</span>' : '') + '</span>' +
-      '</button>' +
-      (open ? '<div class="offer-more">' + (o.details ? '<p>' + esc(o.details) + '</p>' : '') +
-        '<p class="offer-how">Add this offer in the ' + esc(offerBankName(o.bank)) + ' app before you buy.</p></div>' : '') +
-    '</div>';
-  }
-  var html = '';
-  if (yours.length) html += '<div class="act-day-head"><span>At shops you use</span><span>' + yours.length + '</span></div>' + yours.map(row).join('');
-  if (more.length) html += '<div class="act-day-head"><span>' + (yours.length ? 'More offers' : 'Offers') + '</span><span>' + more.length + '</span></div>' + more.map(row).join('');
-  if (!html) html = '<div class="offer-empty"><p>' + (q ? 'No offers match “' + esc(offerState.query.trim()) + '”.' : 'No offers for ' + (pickedBank ? offerBankName(pickedBank) : 'your cards') + ' right now. Check back in a few days.') + '</p></div>';
-  var missing = offerState.unavailable.filter(function(b) { return bankCards[b] && (!pickedBank || b === pickedBank); });
-  html += '<p class="offer-foot">' + (missing.length ? 'Couldn\'t load ' + missing.map(offerBankName).join(' and ') + ' offers right now. ' : '') +
-    'Add an offer in your bank\'s app before you buy. Offers from offer.love.</p>';
-  list.innerHTML = html;
-}
-
-$('#offer-cards').addEventListener('click', function(e) {
-  var b = e.target.closest('[data-card]');
-  if (!b) return;
-  offerState.card = b.getAttribute('data-card');
-  offerState.open = {};
-  renderOffers();
-});
-$('#offer-list').addEventListener('click', function(e) {
-  if (e.target.closest('#offer-retry')) { loadOffers(true); return; }
-  var b = e.target.closest('[data-offer]');
-  if (!b) return;
-  var id = b.getAttribute('data-offer');
-  offerState.open[id] = !offerState.open[id];
-  renderOffers();
-});
-$('#btn-offer-search').addEventListener('click', function() {
-  var box = $('#offer-search'), show = box.hidden;
-  box.hidden = !show;
-  this.setAttribute('aria-expanded', String(show));
-  if (show) $('#offer-search-input').focus();
-  else { $('#offer-search-input').value = ''; offerState.query = ''; renderOffers(); }
-});
-$('#offer-search-input').addEventListener('input', function() { offerState.query = this.value; renderOffers(); });
-$('#offer-search-cancel').addEventListener('click', function(e) {
-  e.preventDefault();
-  $('#offer-search').hidden = true;
-  $('#btn-offer-search').setAttribute('aria-expanded', 'false');
-  $('#offer-search-input').value = ''; offerState.query = ''; renderOffers();
 });
 
 // ============================================
