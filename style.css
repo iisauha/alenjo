@@ -1113,6 +1113,40 @@ input.app-input[type="date"]::-webkit-calendar-picker-indicator {
 .liab-util-fill.util-mid { background: var(--warning); }
 .liab-util-fill.util-high { background: var(--danger); }
 
+/* Sign-up bonus, drawn into the utilization bar */
+.liab-util-track { position: relative; }
+.liab-util-bar { position: relative; }
+.liab-util-fill { position: relative; }
+.liab-bonus-fill {
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  transition: width 0.5s ease;
+}
+.liab-bonus-tick {
+  position: absolute;
+  top: -4px; bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+.liab-bonus-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: var(--text-xs);
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.liab-bonus-dot { width: 6px; height: 6px; border-radius: 3px; background: var(--accent); flex-shrink: 0; }
+.liab-bonus-amt { color: var(--accent); font-weight: 600; white-space: nowrap; }
+.liab-bonus-line.bonus-reached .liab-bonus-amt { color: var(--success); }
+.liab-bonus-line.bonus-expired .liab-bonus-amt { color: var(--text-muted); font-weight: 500; }
+.liab-bonus-line .bonus-status { margin-left: auto; white-space: nowrap; }
+
 .bonus-wrap {
   margin-top: 0.75rem;
   padding-top: 0.6rem;
