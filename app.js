@@ -5296,15 +5296,49 @@ function accountCard(account, type) {
 
     liabHtml = '<div class="card-liabilities">';
 
+    // Sign-up bonus: drawn into the utilization bar when its target fits under the limit
+    var bonus = computeBonusProgress(account);
+    var bonusInBar = bonus && limit > 0 && bonus.target <= limit;
+    var bonusState = null;
+    if (bonus) {
+      var bonusReached = bonus.earned >= bonus.target;
+      var bonusExpired = bonus.daysLeft < 0 && !bonusReached;
+      bonusState = {
+        reached: bonusReached,
+        expired: bonusExpired,
+        cls: bonusReached ? 'bonus-reached' : bonusExpired ? 'bonus-expired' : (bonus.daysLeft <= 14 ? 'bonus-urgent' : ''),
+        status: bonusReached ? 'Earned' : bonusExpired ? 'Deadline passed' : 'by ' + formatLiabDate(bonus.endDate) + ' · ' + bonus.daysLeft + 'd'
+      };
+    }
+
     if (limit > 0) {
       var utilPct = used <= 0 ? 0 : Math.min((used / limit) * 100, 100);
       var utilClass = used <= 0 ? 'util-low' : utilPct > 75 ? 'util-high' : utilPct > 30 ? 'util-mid' : 'util-low';
       var usedDisplay = used < 0 ? '-' + formatMoney(Math.abs(used)) : formatMoney(used);
       var utilLabel = used < 0 ? 'credit' : utilPct.toFixed(0) + '% used';
+      // Bonus layer (spend toward the target) sits behind the balance, with a tick at the target
+      var bonusLayer = '', bonusTick = '', bonusLine = '';
+      if (bonusInBar) {
+        var bonusActive = !bonusState.reached && !bonusState.expired;
+        if (bonusActive) {
+          bonusLayer = '<div class="liab-bonus-fill" style="width:' + Math.min(bonus.earned / limit * 100, 100).toFixed(1) + '%"></div>';
+          bonusTick = '<div class="liab-bonus-tick" style="left:' + (bonus.target / limit * 100).toFixed(1) + '%"></div>';
+        }
+        bonusLine =
+          '<div class="liab-bonus-line ' + bonusState.cls + '">' +
+            (bonusActive ? '<span class="liab-bonus-dot"></span>' : '') +
+            '<span class="liab-bonus-amt">' + (bonusState.reached ? 'Bonus earned' : bonusState.expired ? 'Bonus missed' : 'Bonus ' + formatMoney(bonus.earned).replace(/\.00$/, '') + ' / ' + formatMoney(bonus.target).replace(/\.00$/, '')) + '</span>' +
+            '<span class="bonus-status ' + bonusState.cls + '">' + (bonusState.reached ? '' : bonusState.expired ? 'ended ' + formatLiabDate(bonus.endDate) : bonusState.status) + '</span>' +
+          '</div>';
+      }
       liabHtml +=
         '<div class="liab-util-wrap">' +
-          '<div class="liab-util-bar"><div class="liab-util-fill ' + utilClass + '" style="width:' + utilPct.toFixed(1) + '%"></div></div>' +
+          '<div class="liab-util-track">' +
+            '<div class="liab-util-bar">' + bonusLayer + '<div class="liab-util-fill ' + utilClass + '" style="width:' + utilPct.toFixed(1) + '%"></div></div>' +
+            bonusTick +
+          '</div>' +
           '<div class="liab-util-labels"><span>' + usedDisplay + ' of ' + formatMoney(limit).replace(/\.00$/, '') + '</span><span>' + utilLabel + '</span></div>' +
+          bonusLine +
         '</div>';
     }
 
@@ -5330,22 +5364,16 @@ function accountCard(account, type) {
         '<div class="liab-tiles">' + tiles.join('') + '</div>');
     }
 
-    var bonus = computeBonusProgress(account);
-    if (bonus) {
-      var daysLeft = bonus.daysLeft;
-      var reached = bonus.earned >= bonus.target;
-      var expired = daysLeft < 0 && !reached;
-      var statusClass = reached ? 'bonus-reached' : expired ? 'bonus-expired' : (daysLeft <= 14 ? 'bonus-urgent' : '');
-      var statusText = reached ? 'Earned' : expired ? 'Deadline passed' : 'by ' + formatLiabDate(bonus.endDate) + ' (' + daysLeft + 'd)';
-
+    // No limit to draw against (or a target above it): the bonus keeps its own bar
+    if (bonus && !bonusInBar) {
       var hue;
       if (bonus.pct < 50) hue = (bonus.pct / 50) * 30;
       else hue = 30 + ((bonus.pct - 50) / 50) * 90;
-      var fillColor = expired ? 'var(--text-muted)' : 'hsl(' + hue.toFixed(0) + ', 70%, 50%)';
+      var fillColor = bonusState.expired ? 'var(--text-muted)' : 'hsl(' + hue.toFixed(0) + ', 70%, 50%)';
 
       liabHtml +=
         '<div class="bonus-wrap">' +
-          '<div class="bonus-header"><span>Sign-up bonus</span><span class="bonus-status ' + statusClass + '">' + statusText + '</span></div>' +
+          '<div class="bonus-header"><span>Sign-up bonus</span><span class="bonus-status ' + bonusState.cls + '">' + bonusState.status + '</span></div>' +
           '<div class="bonus-bar"><div class="bonus-fill" style="width:' + bonus.pct.toFixed(1) + '%; background:' + fillColor + '"></div></div>' +
           '<div class="bonus-amounts">' + formatMoney(bonus.earned) + ' of ' + formatMoney(bonus.target) + '</div>' +
         '</div>';
