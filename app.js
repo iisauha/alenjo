@@ -5259,6 +5259,7 @@ function accountCard(account, type) {
     lTile('Balance owed', formatMoney(Math.abs(parseFloat(account.balance_current) || 0)));
     if (ln) {
       var pay = ln.minimum_payment_amount != null ? parseFloat(ln.minimum_payment_amount) : ln.next_monthly_payment != null ? parseFloat(ln.next_monthly_payment) : null;
+      if (ln.payment_from_you) lTile('Monthly payment', formatMoney(pay) + '<small>Entered by you</small>');
       if (ln.interest_rate != null) lTile('Interest rate', parseFloat(ln.interest_rate).toFixed(2) + '%');
       if (ln.outstanding_interest) lTile('Unpaid interest', formatMoney(parseFloat(ln.outstanding_interest)));
       if (ln.ytd_interest_paid) lTile('Interest paid this year', formatMoney(parseFloat(ln.ytd_interest_paid)));
@@ -5608,6 +5609,7 @@ document.addEventListener('click', function(e) {
   $('#apy-hint').hidden = !isDeposit;
   $('#apy-input').value = acct && acct.apy != null ? acct.apy : '';
   fillBonusFields(acct);
+  fillLoanPayFields(acct);
   $('#edit-exclude').checked = !!(acct && acct.exclude_from_totals);
   $('#edit-hide').checked = !!(acct && acct.is_hidden);
   $('#manage-title').textContent = 'Manage ' + ((acct && acct.institution) || '') + ' account';
@@ -5637,6 +5639,8 @@ $('#account-edit-save').addEventListener('click', function() {
   var bonusAcct = cachedAccounts && cachedAccounts.find(function(a) { return a.id === editingAccountId; });
   var bonusChanges = bonusEdits(bonusAcct);
   if (bonusChanges === false) return showBonusProblem();
+  var loanPayChanges = loanPayEdits(bonusAcct);
+  if (loanPayChanges === false) return showLoanPayProblem();
 
   // Save nickname -- update local state and re-render immediately
   var newName = nicknameInput.value.trim() || null;
@@ -5695,6 +5699,7 @@ $('#account-edit-save').addEventListener('click', function() {
   }
 
   if (bonusChanges) saveBonus(bonusAcct, bonusChanges);
+  if (loanPayChanges) saveLoanPay(bonusAcct.id, loanPayChanges);
 
   if (cachedAccounts) renderAccounts(cachedAccounts);
   renderAccountOrderList();
@@ -5724,14 +5729,14 @@ function bonusValues() {
     empty: !bonusTargetIn.value && !s && !bonusMonthsIn.value
   };
 }
-function sizeBonusTarget() {
-  var len = (bonusTargetIn.value || bonusTargetIn.placeholder || '').length;
-  bonusTargetIn.style.width = (Math.max(2, len) + 1) + 'ch';
+function sizeMoneyField(input) {
+  var len = (input.value || input.placeholder || '').length;
+  input.style.width = (Math.max(2, len) + 1) + 'ch';
 }
 // The line under the fields says what it'll track once all three are filled in
 function updateBonusFields() {
   var v = bonusValues();
-  sizeBonusTarget();
+  sizeMoneyField(bonusTargetIn);
   $('#bonus-start-row').classList.toggle('is-empty', !v.start);
   $('#bonus-edit-clear').hidden = v.empty;
   var note = 'Purchases from the start date count toward it. Refunds count against the purchase they undo.';
@@ -5793,17 +5798,84 @@ function saveBonus(acct, data) {
   inp.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
 });
 // Tapping anywhere on the date row opens the date picker (iOS does this by itself)
-$('#bonus-start-row').addEventListener('click', function(e) {
-  if (e.target === bonusStartIn || !bonusStartIn.showPicker) return;
+function openDateRow(e, input) {
+  if (e.target === input || !input.showPicker) return;
   e.preventDefault();
-  try { bonusStartIn.showPicker(); } catch (x) { bonusStartIn.focus(); }
-});
+  try { input.showPicker(); } catch (x) { input.focus(); }
+}
+$('#bonus-start-row').addEventListener('click', function(e) { openDateRow(e, bonusStartIn); });
 // Empties the fields; like everything else here it's saved with Done and undone with Cancel
 $('#bonus-edit-clear').addEventListener('click', function() {
   bonusTargetIn.value = bonusStartIn.value = bonusMonthsIn.value = '';
   updateBonusFields();
   var acct = cachedAccounts && cachedAccounts.find(function(a) { return a.id === editingAccountId; });
   if (acct && acct.bonus_target_amount) $('#bonus-note').textContent = 'Tap Done to remove the bonus.';
+});
+
+// Monthly payment: some lenders (SoFi) don't share a loan's payment or due date with Plaid. You can
+// add them in the loan's settings. The server repeats the date every month, and goes back to the
+// bank's own numbers if they ever arrive (get_user_liabilities).
+var loanPayAmtIn = $('#loanpay-amount'), loanPayDateIn = $('#loanpay-date');
+
+function loanPayRow(acct) {
+  if (!acct || acct.type !== 'loan' || !cachedLiabilities) return null;
+  var ln = cachedLiabilities.find(function(l) { return l.account_id === acct.id; });
+  return ln && ln.payment_from_bank === false ? ln : null;
+}
+function updateLoanPayFields() {
+  var v = parseFloat(loanPayAmtIn.value), d = loanPayDateIn.value;
+  sizeMoneyField(loanPayAmtIn);
+  $('#loanpay-date-row').classList.toggle('is-empty', !d);
+  $('#loanpay-clear').hidden = !loanPayAmtIn.value && !d;
+  var note = $('#loanpay-note');
+  note.textContent = v > 0 && d
+    ? formatMoney(v) + ' due every month from ' + formatLiabDate(d) + '. If the payment changes, update it here.'
+    : "Your lender doesn't share this. Copy it from their app to see it on Home and get payment reminders.";
+  note.classList.remove('is-problem');
+}
+function fillLoanPayFields(acct) {
+  var ln = loanPayRow(acct);
+  $('#loanpay-section').hidden = !ln;
+  loanPayAmtIn.value = ln && ln.payment_from_you ? parseFloat(ln.loan_payment_amount).toFixed(2) : '';
+  loanPayDateIn.value = ln && ln.payment_from_you ? ln.next_payment_due_date : '';
+  updateLoanPayFields();
+}
+// What Done should save: the changes, null if nothing changed, false if it's only partly filled in
+function loanPayEdits(acct) {
+  var ln = loanPayRow(acct);
+  if (!ln || $('#loanpay-section').hidden) return null;
+  var v = parseFloat(loanPayAmtIn.value), d = loanPayDateIn.value;
+  if (!loanPayAmtIn.value && !d) return ln.payment_from_you ? { loan_payment_amount: null, loan_payment_date: null } : null;
+  if (!(v > 0) || !d) return false;
+  if (ln.payment_from_you && v === parseFloat(ln.loan_payment_amount) && d === ln.next_payment_due_date) return null;
+  // Date left alone: keep the day you first entered (the 31st shows as the 28th in February)
+  return { loan_payment_amount: v, loan_payment_date: ln.payment_from_you && d === ln.next_payment_due_date ? ln.loan_payment_date : d };
+}
+function showLoanPayProblem() {
+  var note = $('#loanpay-note');
+  note.textContent = !(parseFloat(loanPayAmtIn.value) > 0) ? 'Add the payment amount, or remove the payment.' : 'Choose the next due date, or remove the payment.';
+  note.classList.add('is-problem');
+  note.scrollIntoView({ block: 'center' });
+}
+function saveLoanPay(id, data) {
+  sb.from('accounts').update(data).eq('id', id).then(async function(result) {
+    if (result.error) {
+      console.error('Loan payment save error:', result.error);
+      return showToast("Couldn't save the payment. Check your connection and try again.");
+    }
+    await loadLiabilities();
+    if (cachedAccounts) renderAccounts(cachedAccounts);
+  });
+}
+[loanPayAmtIn, loanPayDateIn].forEach(function(inp) {
+  inp.addEventListener('input', updateLoanPayFields);
+  inp.addEventListener('change', updateLoanPayFields);
+  inp.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
+});
+$('#loanpay-date-row').addEventListener('click', function(e) { openDateRow(e, loanPayDateIn); });
+$('#loanpay-clear').addEventListener('click', function() {
+  loanPayAmtIn.value = loanPayDateIn.value = '';
+  updateLoanPayFields();
 });
 
 // ============================================

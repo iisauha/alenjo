@@ -84,12 +84,12 @@ and writes need a session that passed two-step sign-in. The main tables:
 | `profiles` | Your name, photo and tab order. |
 | `plaid_items` | One row per connected bank: encrypted Plaid token, sync cursor, errors and notices. |
 | `plaid_link_sessions` | Plaid Link sessions in progress (connect or reconnect). |
-| `accounts` | Each account: name, number and balances (encrypted, as Plaid sent them), your nickname, order, totals choice, card design, sign-up bonus and "counts from". |
+| `accounts` | Each account: name, number and balances (encrypted, as Plaid sent them), your nickname, order, totals choice, card design, sign-up bonus, a loan payment you entered and "counts from". |
 | `synced_transactions` | Transactions from Plaid (a posted one is kept, and still counts, if Plaid later removes it; `removed_at` is no longer used). |
 | `transaction_actions` | Your edits to one transaction: category, name, logo, amount, date, split, breakdown by category (`category_parts`: `{category, amount, ways?}` per part, plus `{rest: true, ways}` when the rest is split), reimbursed, ignored, note. |
 | `user_category_map` | Your renamed, deleted and added categories. |
 | `category_budgets` | Monthly budgets per category, money out and money in. |
-| `liabilities` | Card and loan details from Plaid Liabilities (due dates, minimums, rates). |
+| `liabilities` | Card and loan details from Plaid Liabilities (due dates, minimums, rates). When a lender sends no payment and no due date (SoFi student loans), `get_user_liabilities` fills in the monthly payment you entered in the loan's settings. |
 | `investment_holdings`, `investment_securities` | Holdings and the securities they refer to. |
 | `card_designs`, `custom_logos`, `image_cache` | Card art, logos you uploaded, and cached pictures. |
 | `notification_settings`, `push_devices`, `push_queue`, `notified_transactions`, `bill_reminders_sent` | Notification switches, devices, held messages, and what was already sent. |
@@ -149,7 +149,7 @@ so having Alenjo open never swallows one. If the phone drops its subscription, t
 the next time it opens.
 
 Payment due reminders (`bills.js`) cover credit cards and loans, using the due dates and amounts
-from Plaid Liabilities: one two days before the due date and one on the day, at 9 AM your time.
+from Plaid Liabilities (or the loan payment you entered): one two days before the due date and one on the day, at 9 AM your time.
 A bill that is already paid, or has nothing owed, stays quiet.
 
 ## Sign-in and security

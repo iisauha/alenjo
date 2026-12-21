@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MwIhONDr9terlVgaDowJvFn9JMHPot58/xw+YcuJny8=' 'sha256-yvYH4vQhXKQUx2BdS0jID8RcuhoiygWYzIP5J2PP21c=' 'sha256-WvEh6WACgVlM9/shvfoweZtZMMCLE57IhrsPAEDmgU8=' 'sha256-DK/30YoNU7oON8KUL5mBu7GigR8JU0YPeo0tRErJHSs=' 'sha256-wyxfoJWXHZkdi4Yx9mkcS18RXTiJ9LIZToVt4VqU8k0=' 'sha256-/V+OC+/fp3WYmF8W/dhv8jP1P6ME5WetM8tkoma7esc=' 'sha256-A+/zbYPBdij3C7AdfbaNCjVSxWFATh/M4hTXb+6YPDs=' https://cdn.plaid.com https://cdn.jsdelivr.net; worker-src 'self'; connect-src 'self' https://itkufrockebnlzcroigc.supabase.co wss://itkufrockebnlzcroigc.supabase.co https://*.plaid.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; frame-src https://cdn.plaid.com https://*.plaid.com; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MwIhONDr9terlVgaDowJvFn9JMHPot58/xw+YcuJny8=' 'sha256-yvYH4vQhXKQUx2BdS0jID8RcuhoiygWYzIP5J2PP21c=' 'sha256-WvEh6WACgVlM9/shvfoweZtZMMCLE57IhrsPAEDmgU8=' 'sha256-Ti+6EbDY6BdPk27gQK9Ek5NwNtU5aNRcsj+zi2/1NoQ=' 'sha256-wyxfoJWXHZkdi4Yx9mkcS18RXTiJ9LIZToVt4VqU8k0=' 'sha256-/V+OC+/fp3WYmF8W/dhv8jP1P6ME5WetM8tkoma7esc=' 'sha256-A+/zbYPBdij3C7AdfbaNCjVSxWFATh/M4hTXb+6YPDs=' https://cdn.plaid.com https://cdn.jsdelivr.net; worker-src 'self'; connect-src 'self' https://itkufrockebnlzcroigc.supabase.co wss://itkufrockebnlzcroigc.supabase.co https://*.plaid.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; frame-src https://cdn.plaid.com https://*.plaid.com; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -88,7 +88,7 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <!-- Version is stamped by ./release.sh; installed apps compare it with /version.json and update themselves -->
-  <script>var _v = '20261221231009';</script>
+  <script>var _v = '20261221235146';</script>
   <style>
     /* Paint the background and hide every screen until style.css arrives,
        so the raw page never flashes on load */
@@ -96,7 +96,7 @@
     html[data-theme="dark"], html[data-theme="dark"] body { background: #1C1B17; }
     .screen { display: none; }
   </style>
-  <link rel="stylesheet" href="style.css?v=20261221231009">
+  <link rel="stylesheet" href="style.css?v=20261221235146">
 </head>
 <body>
 
@@ -735,6 +735,15 @@
           </div>
           <p class="bonus-note" id="bonus-note" aria-live="polite"></p>
           <button type="button" id="bonus-edit-clear" class="bonus-remove" hidden>Remove bonus</button>
+        </div>
+        <div id="loanpay-section" hidden>
+          <span class="sheet-sec">Monthly payment</span>
+          <div class="manage-group">
+            <label class="set-row manage-row manage-field" for="loanpay-amount"><span>Payment</span><span class="manage-suffix"><span>$</span><input type="number" id="loanpay-amount" inputmode="decimal" step="any" min="0" placeholder="250.00" enterkeyhint="done"></span></label>
+            <label class="set-row manage-row manage-field bonus-date-row" id="loanpay-date-row" for="loanpay-date"><span>Next due date</span><span class="bonus-date"><input type="date" id="loanpay-date"><span class="bonus-date-empty" aria-hidden="true">Choose</span></span></label>
+          </div>
+          <p class="bonus-note" id="loanpay-note" aria-live="polite"></p>
+          <button type="button" id="loanpay-clear" class="bonus-remove" hidden>Remove payment</button>
         </div>
         <div id="card-design-picker-section">
           <span class="sheet-sec">Card design</span>

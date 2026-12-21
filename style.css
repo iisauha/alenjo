@@ -3141,8 +3141,8 @@ html.boot-locked #screen-login { visibility: hidden; }
 .disc-option.is-rec { border-color: var(--accent); }
 
 /* Sign-up bonus: a section on the back of a credit card, fields as one group */
-#bonus-section[hidden] { display: none; }
-#bonus-section .sheet-sec { margin-top: 14px; }
+#bonus-section[hidden], #loanpay-section[hidden] { display: none; }
+#bonus-section .sheet-sec, #loanpay-section .sheet-sec { margin-top: 14px; }
 .bonus-date { position: relative; flex: 1; display: flex; justify-content: flex-end; min-width: 0; }
 .bonus-date input { flex: 1; width: 100%; -webkit-appearance: none; appearance: none; text-align: right; }
 .bonus-date input::-webkit-date-and-time-value { text-align: right; margin: 0; }
@@ -3155,8 +3155,9 @@ html.boot-locked #screen-login { visibility: hidden; }
 .bonus-note.is-problem { color: var(--danger); }
 .bonus-remove { display: block; width: 100%; min-height: 44px; margin-top: 6px; border: none; background: transparent; color: var(--danger); font: 500 0.9375rem 'Inter', sans-serif; cursor: pointer; }
 .bonus-remove[hidden] { display: none; }
-/* The $ sits right next to the amount: the field is as wide as what's typed (sizeBonusTarget) */
-#bonus-target { flex: none; }
+/* The $ sits right next to the amount: the field is as wide as what's typed (sizeMoneyField) */
+#bonus-target, #loanpay-amount { flex: none; }
+#loanpay-section .manage-row::before { display: none; }
 
 /* Transaction popup spacing: every block under the details grid is the same 12px apart
    (card, Venmo, note, Reimbursed / Ignore, Undo), and Done or Save sits 12px under the last one.
