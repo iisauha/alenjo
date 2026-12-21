@@ -17,6 +17,7 @@
   --text-dim: #6F6A61;
   --border: #D2CCBF;
   --track: #D6D0C4;
+  --logo-bg: #FFFFFF;   /* behind store and bank logos, so see-through logos look right */
   --danger: #A23A26;
   --success: #2A6E4D;
   --warning: #9A6A12;
@@ -53,6 +54,7 @@
   --text-dim: #958E81;
   --border: #34312A;
   --track: #34312A;
+  --logo-bg: #FFFFFF;
   --danger: #E8917E;
   --success: #86C6A2;
   --warning: #E0B45E;
@@ -3241,3 +3243,23 @@ html.boot-locked #screen-login { visibility: hidden; }
 #confirm-sheet .delete-btn { width: 100%; min-height: 52px; margin-top: 18px; border-radius: 14px; }
 #confirm-sheet .delete-btn.is-safe { background: var(--accent); color: var(--on-accent); }
 #confirm-sheet .confirm-alt { display: block; width: 100%; min-height: 48px; margin-top: 8px; border: none; background: none; color: var(--danger); font: 600 1rem 'Inter', sans-serif; cursor: pointer; }
+
+/* Benefits tab: card offers (rows reuse Activity's .act-row, .act-avatar and .act-day-head) */
+.offer-cards { display: flex; gap: 8px; overflow-x: auto; margin: 0 calc(-1 * var(--pad)) 4px; padding: 0 var(--pad) 4px; scrollbar-width: none; }
+.offer-cards::-webkit-scrollbar { display: none; }
+.offer-cards .cat-pill { flex: none; gap: 8px; white-space: nowrap; }
+.offer-pill-logo { width: 18px; height: 18px; border-radius: 9px; background: var(--logo-bg); object-fit: contain; }
+.offer-item { border-bottom: 1px solid var(--border); }
+.offer-row { width: 100%; border: none; border-bottom: none; color: var(--text); font: inherit; text-align: left; }
+.offer-row .act-row-meta { white-space: normal; line-height: 1.35; }
+.offer-row .act-row-right { max-width: 38%; }
+.offer-card { max-width: 100%; font-size: 0.75rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.offer-ends { font-size: 0.75rem; color: var(--text-muted); white-space: nowrap; }
+.offer-ends.is-soon { color: var(--pending); }
+.offer-more { padding: 0 2px 14px 52px; font-size: 0.8125rem; line-height: 1.45; color: var(--text-muted); }
+.offer-more p { margin: 0 0 6px; }
+.offer-more .offer-how { color: var(--text); margin: 0; }
+.offer-foot { margin: 14px 2px 24px; font-size: 0.75rem; line-height: 1.45; color: var(--text-muted); }
+.offer-empty { padding: 32px 8px; text-align: center; color: var(--text-muted); font-size: 0.9375rem; line-height: 1.45; }
+.offer-empty p { margin: 0 0 14px; }
+.offer-loading { display: flex; justify-content: center; padding: 48px 0; }
