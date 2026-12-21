@@ -16,7 +16,7 @@ Design: colors, type, components and the design philosophy are in [DESIGN.md](DE
 [How it fits together](#how-it-fits-together) · [Repo layout](#repo-layout) ·
 [Inside app.js](#inside-appjs) · [Database](#database) · [Server functions](#server-functions) ·
 [Plaid costs](#plaid-costs) · [Notifications](#notifications) · [Sign-in and security](#sign-in-and-security) ·
-[History and "counts from"](#history-and-counts-from) · [Show-off mode](#show-off-mode) ·
+[History and "counts from"](#history-and-counts-from) · [Card offers](#card-offers) · [Show-off mode](#show-off-mode) ·
 [Making changes](#making-changes) · [Repo status](#repo-status)
 
 ## How it fits together
@@ -32,6 +32,7 @@ Design: colors, type, components and the design philosophy are in [DESIGN.md](DE
 | Server functions | `supabase/functions/` | Supabase Edge Functions (Deno). See below. |
 | Bank data | Plaid | Transactions, balances, liabilities, investment holdings. Balances are shown exactly as Plaid sends them (no adjusting for rounding). |
 | Logos | logo.dev | Store and bank logos. The publishable key is in `app.js`; the secret key stays on the server. |
+| Card offers | offer.love | Each bank's current offers for the Benefits tab, through the `offers` function (the key stays on the server). |
 
 ## Repo layout
 
@@ -63,7 +64,7 @@ One file, split by `// ====` section headers, in this order:
 | Beta gate + signup, Auth, Password reset | Invite code, sign-up, sign-in with password or Face ID, two-step code, reset link. |
 | Auto-update | Compares `version.json` with the running version and reloads when it changes. |
 | Face ID, Resume, Auto logout | Passkeys, the lock screen when you come back, and locking after you step away. |
-| Screens & tabs, Settings pages | Home, Activity and Settings tabs; Settings is a short list that opens one page per row. |
+| Screens & tabs, Settings pages | Home, Activity, Benefits and Settings tabs; Settings is a short list that opens one page per row. |
 | Private photos, Pictures kept with the app's data | Signed URLs for your photo and card images; logos and art cached in `image_cache`. |
 | Profile, Card designs, Balance toggle | Name and photo, card art (crop and clean up), long-press to hide amounts. |
 | Settings → Accounts, Appearance, Notifications | Account order and totals, Light / Dark / Adaptive, Web Push setup and switches. |
@@ -72,6 +73,7 @@ One file, split by `// ====` section headers, in this order:
 | Home chart, Investment holdings | Available over time under the totals (drag to see a day, 1W to ALL), Assets and Liabilities, budgets, holdings and loans. |
 | Transactions | Activity: month view, chart, category pills, list, search, export. |
 | Add manual transaction, Transaction action sheet | Adding one by hand, and the popup where you edit a single transaction. |
+| Benefits | Card offers for your cards' banks: a pill per card, offers at shops you've used in the last 90 days first, search, and an offer's terms on tap. |
 | Utils | Dates, money formatting and small helpers. |
 
 ## Database
@@ -96,6 +98,7 @@ and writes need a session that passed two-step sign-in. The main tables:
 | `mfa_backup_codes`, `mfa_recovery_log` | Two-step sign-in backup codes (hashed) and the recovery log. |
 | `signup_tickets`, `beta_code_attempts` | Sign-up with an invite code, and its rate limit. |
 | `info_pages` | Privacy, Security and FAQ pages shown inside the app (signed in only). |
+| `offer_cache` | Each bank's offers from offer.love, kept 6 hours and shared by everyone (only the `offers` function reads or writes it). |
 
 Two tables are no longer used by any code: `merchant_logos` (store-wide logo picks, replaced by
 per-transaction logos on November 24, 2026) and `mfa_recovery_codes` (empty, replaced by
@@ -114,6 +117,7 @@ per-transaction logos on November 24, 2026) and `mfa_recovery_codes` (empty, rep
 | `mfa-recovery` | app | Backup codes and email recovery for two-step sign-in |
 | `validate-beta-code` | app | Sign-up invite code (rate limited) |
 | `cache-logos`, `logo-search`, `resolve-logos` | app | Store and bank logos (logo.dev key stays on the server) |
+| `offers` | app | Card offers for the Benefits tab from offer.love, per bank, cached 6 hours |
 
 Shared code lives in `supabase/functions/_shared/`: `plaid.js` (the only way the server talks to
 Plaid, with the billing guard below), `notify.js` (who gets notified, quiet hours, retries),
@@ -124,8 +128,8 @@ Scheduled jobs (pg_cron) call `push` with a secret from Vault: `push-flush-quiet
 
 Function secrets (set in Supabase, never in this repo): `PLAID_CLIENT_ID`, `PLAID_SECRET`,
 `PLAID_ENV`, `PLAID_REDIRECT_URI`, `LOGO_DEV_SECRET`, `BETA_CODE`. Supabase provides `SUPABASE_URL`,
-`SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` itself. The push keys (VAPID) and the cron
-secret live in Supabase Vault.
+`SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` itself. The push keys (VAPID), the cron
+secret and the offer.love key (`offerlove_api_key`, read only by `offers`) live in Supabase Vault.
 
 ## Plaid costs
 
@@ -135,6 +139,20 @@ that is billed per call or would add a product (`/accounts/balance/get`, `/trans
 app only ever uses Transactions, Liabilities and Investments Holdings plus Plaid's free calls.
 Reconnecting (update mode) and Manage are free; removing a bank and adding it again bills twice that
 month. Settings → Billing explains this in the app.
+
+## Card offers
+
+The Benefits tab shows the current offers of the banks your cards are from ("Earn 10% back at
+Starbucks"). offer.love covers Chase, Amex, Citi, Bank of America, Wells Fargo, U.S. Bank and
+PayPal. The app sends only the banks' names to the `offers` function; nothing about you goes to
+offer.love. These are the bank's offers, not yet tied to one card, so the tab reminds you to add an
+offer in the bank's app before you buy. Offers at stores you've bought from in the last 90 days
+come first (matched by store name or website on this phone).
+
+offer.love's free key allows 100 calls a day in all and 10 offers per bank, so `offers` keeps each
+bank's list in `offer_cache` for 6 hours, shared by everyone, and shows the last list it has if
+offer.love can't be reached. A paid key (50 per bank) needs no code change. Earn rates such as
+"3% cash back" aren't shown: offer.love doesn't have them.
 
 ## Notifications
 
