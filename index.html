@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MwIhONDr9terlVgaDowJvFn9JMHPot58/xw+YcuJny8=' 'sha256-yvYH4vQhXKQUx2BdS0jID8RcuhoiygWYzIP5J2PP21c=' 'sha256-WvEh6WACgVlM9/shvfoweZtZMMCLE57IhrsPAEDmgU8=' 'sha256-DK/30YoNU7oON8KUL5mBu7GigR8JU0YPeo0tRErJHSs=' 'sha256-wyxfoJWXHZkdi4Yx9mkcS18RXTiJ9LIZToVt4VqU8k0=' 'sha256-/V+OC+/fp3WYmF8W/dhv8jP1P6ME5WetM8tkoma7esc=' 'sha256-A+/zbYPBdij3C7AdfbaNCjVSxWFATh/M4hTXb+6YPDs=' https://cdn.plaid.com https://cdn.jsdelivr.net; worker-src 'self'; connect-src 'self' https://itkufrockebnlzcroigc.supabase.co wss://itkufrockebnlzcroigc.supabase.co https://*.plaid.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; frame-src https://cdn.plaid.com https://*.plaid.com; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MwIhONDr9terlVgaDowJvFn9JMHPot58/xw+YcuJny8=' 'sha256-yvYH4vQhXKQUx2BdS0jID8RcuhoiygWYzIP5J2PP21c=' 'sha256-WvEh6WACgVlM9/shvfoweZtZMMCLE57IhrsPAEDmgU8=' 'sha256-CIOLtAIbp5/IgMJxBo3Zj7VU9KAjRx6tNr2QnfyPapE=' 'sha256-wyxfoJWXHZkdi4Yx9mkcS18RXTiJ9LIZToVt4VqU8k0=' 'sha256-/V+OC+/fp3WYmF8W/dhv8jP1P6ME5WetM8tkoma7esc=' 'sha256-A+/zbYPBdij3C7AdfbaNCjVSxWFATh/M4hTXb+6YPDs=' https://cdn.plaid.com https://cdn.jsdelivr.net; worker-src 'self'; connect-src 'self' https://itkufrockebnlzcroigc.supabase.co wss://itkufrockebnlzcroigc.supabase.co https://*.plaid.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; frame-src https://cdn.plaid.com https://*.plaid.com; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -88,7 +88,7 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <!-- Version is stamped by ./release.sh; installed apps compare it with /version.json and update themselves -->
-  <script>var _v = '20261221231009';</script>
+  <script>var _v = '20261221235757';</script>
   <style>
     /* Paint the background and hide every screen until style.css arrives,
        so the raw page never flashes on load */
@@ -96,7 +96,7 @@
     html[data-theme="dark"], html[data-theme="dark"] body { background: #1C1B17; }
     .screen { display: none; }
   </style>
-  <link rel="stylesheet" href="style.css?v=20261221231009">
+  <link rel="stylesheet" href="style.css?v=20261221235757">
 </head>
 <body>
 
@@ -313,24 +313,39 @@
 
 
       <div id="connect-cta" class="connect-cta">
-        <p>Link your bank accounts to see your balances and spending</p>
-        <button id="btn-connect-plaid" class="btn-primary">Connect Account</button>
+        <h1 class="page-title">Connect your first bank</h1>
+        <p class="first-lead">Your balances, spending and payment due dates will show up here.</p>
+        <div class="first-facts">
+          <div class="first-fact"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg></span><span>Alenjo can only look<small>It can’t move money or change anything at your bank.</small></span></div>
+          <div class="first-fact"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></span><span>You sign in through Plaid<small>Alenjo never sees your bank password.</small></span></div>
+          <div class="first-fact"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 15l-2.5 2.5a3.5 3.5 0 0 1-5-5L5 9"/><path d="M15 9l2.5-2.5a3.5 3.5 0 0 1 5 5L19 15"/><path d="M4 4l16 16"/></svg></span><span>Disconnect whenever you like<small>It’s in Settings, under Bank connections.</small></span></div>
+        </div>
+        <button id="btn-connect-plaid" class="btn-primary">Connect a bank</button>
+        <button type="button" id="btn-first-demo" class="first-demo">Look around with made-up numbers</button>
       </div>
+
+      <section class="account-section" id="section-upcoming" hidden>
+        <div class="section-header">
+          <h2>Coming up</h2>
+          <span class="section-note" id="upcoming-count"></span>
+        </div>
+        <div class="account-list" id="list-upcoming"></div>
+      </section>
 
       <section class="account-section" id="section-banks">
         <div class="section-header">
           <h2>Banks</h2>
           <span class="section-total" id="banks-total"></span>
         </div>
-        <div class="account-clip"><div class="account-list" id="list-banks"></div></div>
+        <div class="account-list" id="list-banks"></div>
       </section>
 
       <section class="account-section" id="section-credit">
         <div class="section-header">
-          <h2>Credit Cards</h2>
+          <h2>Credit cards</h2>
           <span class="section-total" id="credit-total"></span>
         </div>
-        <div class="account-clip"><div class="account-list" id="list-credit"></div></div>
+        <div class="account-list" id="list-credit"></div>
       </section>
 
       <section class="account-section" id="section-inv-savings">
@@ -338,7 +353,7 @@
           <h2>Savings</h2>
           <span class="section-total" id="inv-savings-total"></span>
         </div>
-        <div class="account-clip"><div class="account-list" id="list-inv-savings"></div></div>
+        <div class="account-list" id="list-inv-savings"></div>
       </section>
 
       <section class="account-section" id="section-inv-investments">
@@ -346,7 +361,7 @@
           <h2>Investments</h2>
           <span class="section-total" id="inv-investments-total"></span>
         </div>
-        <div class="account-clip"><div class="account-list" id="list-inv-investments"></div></div>
+        <div class="account-list" id="list-inv-investments"></div>
       </section>
 
       <section class="account-section" id="section-loans" hidden>
@@ -354,8 +369,10 @@
           <h2>Loans</h2>
           <span class="section-total" id="loans-total"></span>
         </div>
-        <div class="account-clip"><div class="account-list" id="list-loans"></div></div>
+        <div class="account-list" id="list-loans"></div>
       </section>
+
+      <p id="home-synced" class="home-synced" hidden></p>
 
     </section>
 
@@ -377,7 +394,7 @@
           </div>
         </div>
         <label class="act-search" id="act-search" hidden>
-          <input type="search" id="tx-search" placeholder="Search transactions" aria-label="Search transactions" enterkeyhint="search">
+          <input type="search" id="tx-search" placeholder="Search every month" aria-label="Search every month" enterkeyhint="search">
           <button type="button" id="act-search-cancel" class="signin-link">Cancel</button>
         </label>
         <div class="act-filters">
@@ -398,14 +415,21 @@
               <span id="act-spent" class="act-spent-value"></span>
               <span class="act-sub"><span id="act-net" class="act-net" aria-live="polite"></span><span id="act-daily-note"></span></span>
             </div>
-            <div id="act-bars" class="act-bars" role="group" aria-label="Spending by day. Tap a day to see its transactions."></div>
-            <div class="home-ranges act-range" id="act-range" role="group" aria-label="Chart range">
-              <button type="button" data-range="7">1W</button>
-              <button type="button" data-range="14">2W</button>
-              <button type="button" data-range="31">1M</button>
+            <div id="act-strip" class="act-strip" aria-hidden="true" hidden></div>
+            <div class="act-tabs" id="act-tabs" role="group" aria-label="Show">
+              <button type="button" data-view="list" aria-pressed="true">List</button>
+              <button type="button" data-view="cats" aria-pressed="false">Categories</button>
+              <button type="button" data-view="days" aria-pressed="false">By day</button>
             </div>
-            <div id="tx-category-legend" class="act-legend" role="group" aria-label="Filter by category"></div>
-            <div id="act-leg-dots" class="act-leg-dots"></div>
+            <div class="act-days" id="act-days">
+              <div id="act-bars" class="act-bars" role="group" aria-label="Spending by day. Tap a day to see its transactions."></div>
+              <div class="home-ranges act-range" id="act-range" role="group" aria-label="Chart range">
+                <button type="button" data-range="7">1W</button>
+                <button type="button" data-range="14">2W</button>
+                <button type="button" data-range="31">1M</button>
+              </div>
+            </div>
+            <div id="tx-category-legend" class="act-chips" role="group" aria-label="Filter by category"></div>
           </aside>
           <section class="act-list">
             <div id="tx-breakdown"></div>
@@ -437,36 +461,43 @@
         <button type="button" class="set-edit-profile" data-open-page="profile">Edit</button>
       </div>
 
+      <h2 class="set-heading">Money</h2>
+      <div class="set-group set-nav-group">
+        <button type="button" class="set-nav" data-open-page="banks"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></svg></span><span class="set-nav-text"><span>Bank connections</span><span class="set-hint" id="set-sum-banks"></span></span><svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button type="button" class="set-nav" data-open-page="cards"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/></svg></span><span class="set-nav-text"><span>Card designs and logos</span><span class="set-hint" id="set-sum-cards">Card art and store logos</span></span><svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button type="button" class="set-nav" data-open-page="billing"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><span class="set-nav-text"><span>Plaid fees</span><span class="set-hint">What each bank costs</span></span><span class="set-nav-end" id="set-sum-fees"></span><svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      </div>
+
+      <h2 class="set-heading">App</h2>
+      <div class="set-group set-nav-group">
+        <button type="button" class="set-nav" data-open-page="home"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h6"/></svg></span><span class="set-nav-text"><span>Home screen</span><span class="set-hint" id="set-sum-home">Order, hide and pending</span></span><svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button type="button" class="set-nav" data-open-page="notifications"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span><span class="set-nav-text"><span>Notifications</span><span class="set-hint" id="set-sum-notif"></span></span><svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button type="button" class="set-nav" data-open-page="security"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span><span class="set-nav-text"><span>Sign-in and lock</span><span class="set-hint" id="set-sum-lock"></span></span><svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button type="button" class="set-nav" data-open-page="appearance"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></span><span class="set-nav-text"><span>Appearance</span></span><span class="set-nav-end" id="set-sum-theme"></span><svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <label class="set-nav"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.4z"/><path d="M18.5 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg></span><span class="set-nav-text"><span>Show-off mode</span><span class="set-hint">Fake names and numbers for demos</span></span><input type="checkbox" id="show-off-toggle" class="set-switch" role="switch"></label>
+      </div>
+
+      <h2 class="set-heading">About</h2>
+      <div class="set-group set-nav-group">
+        <a href="/faq" data-info class="set-nav"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></svg></span><span class="set-nav-text"><span>FAQs</span></span><svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+        <a href="/privacy" data-info class="set-nav"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><span class="set-nav-text"><span>Privacy policy</span></span><svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+        <a href="/security" data-info class="set-nav"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/></svg></span><span class="set-nav-text"><span>Security</span></span><svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+        <button type="button" class="set-nav" data-open-page="founder"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span><span class="set-nav-text"><span>From the founder</span><span class="set-hint" id="set-sum-founder">Why Alenjo exists</span></span><svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <a href="mailto:isaiahaaguilar1@gmail.com?subject=Alenjo%20feedback" class="set-nav"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span><span class="set-nav-text"><span>Send feedback</span></span><svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+      </div>
+
+      <button type="button" id="btn-sign-out" class="set-signout">Sign out</button>
+      <button type="button" id="btn-delete-account" class="set-delete-link">Delete account</button>
+      </div>
+
+      <div class="set-page" data-page="appearance" hidden>
+        <h1 class="page-title set-page-title">Appearance</h1>
       <div class="theme-grid" role="group" aria-label="Appearance">
         <button type="button" data-theme-choice="light" aria-pressed="false"><span class="theme-prev theme-prev-light" aria-hidden="true"><i></i><i></i></span><span class="theme-name">Light</span></button>
         <button type="button" data-theme-choice="dark" aria-pressed="false"><span class="theme-prev theme-prev-dark" aria-hidden="true"><i></i><i></i></span><span class="theme-name">Dark</span></button>
         <button type="button" data-theme-choice="adaptive" aria-pressed="true"><span class="theme-prev theme-prev-adaptive" aria-hidden="true"><i></i><i></i></span><span class="theme-name">Adaptive</span></button>
       </div>
       <p class="theme-note" id="theme-note" hidden></p>
-
-      <div class="set-group set-nav-group">
-        <button type="button" class="set-nav" data-open-page="notifications"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span><span class="set-nav-text"><span>Notifications</span><span class="set-hint" id="set-sum-notif"></span></span><svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        <button type="button" class="set-nav" data-open-page="home"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h6"/></svg></span><span class="set-nav-text"><span>Home screen</span><span class="set-hint" id="set-sum-home">Order, hide and pending</span></span><svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        <button type="button" class="set-nav" data-open-page="banks"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></svg></span><span class="set-nav-text"><span>Bank connections</span><span class="set-hint" id="set-sum-banks"></span></span><svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        <button type="button" class="set-nav" data-open-page="billing"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><span class="set-nav-text"><span>Billing</span><span class="set-hint">What Plaid charges each month</span></span><svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        <button type="button" class="set-nav" data-open-page="cards"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/></svg></span><span class="set-nav-text"><span>Card designs and logos</span><span class="set-hint" id="set-sum-cards">Card art and store logos</span></span><svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        <button type="button" class="set-nav" data-open-page="security"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span><span class="set-nav-text"><span>Sign-in and lock</span><span class="set-hint" id="set-sum-lock"></span></span><svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-      </div>
-
-      <div class="set-group set-nav-group">
-        <a href="/privacy" data-info class="set-nav"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><span class="set-nav-text"><span>Privacy policy</span></span><svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
-        <a href="/security" data-info class="set-nav"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/></svg></span><span class="set-nav-text"><span>Security</span></span><svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
-        <a href="/faq" data-info class="set-nav"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></svg></span><span class="set-nav-text"><span>FAQs</span></span><svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
-        <button type="button" class="set-nav" data-open-page="founder"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span><span class="set-nav-text"><span>From the founder</span><span class="set-hint" id="set-sum-founder">Why Alenjo exists</span></span><svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        <a href="mailto:isaiahaaguilar1@gmail.com?subject=Alenjo%20feedback" class="set-nav"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span><span class="set-nav-text"><span>Send feedback</span></span><svg class="set-nav-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
-      </div>
-
-      <div class="set-group set-nav-group">
-        <label class="set-nav"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.4z"/><path d="M18.5 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg></span><span class="set-nav-text"><span>Show-off mode</span><span class="set-hint">Fake names and numbers for demos</span></span><input type="checkbox" id="show-off-toggle" class="set-switch" role="switch"></label>
-      </div>
-
-      <button type="button" id="btn-sign-out" class="set-signout">Sign out</button>
-      <button type="button" id="btn-delete-account" class="set-delete-link">Delete account</button>
       </div>
 
       <div class="set-page" data-page="profile" hidden>
@@ -560,21 +591,22 @@
       </div>
       </div>
       <div class="set-page" data-page="billing" hidden>
-        <h1 class="page-title set-page-title">Billing</h1>
-      <div class="set-group">
-        <div class="set-intro"><b>Plaid charges a small monthly fee for each connected bank</b><span>The fee is the same no matter how much you use the app.</span></div>
-        <div id="billing-yours" class="billing-yours" hidden></div>
-      </div>
+        <h1 class="page-title set-page-title">Plaid fees</h1>
+        <div id="billing-yours" hidden></div>
 
-      <h2 class="set-heading">What changes the bill</h2>
-      <div class="set-group">
-        <ul class="set-bullets">
-          <li><b>New bank:</b> $0.30 a month, plus $0.20 with cards or loans and $0.18 with investments.</li>
-          <li><b>Free:</b> syncing, Reconnect, and adding checking or savings.</li>
-          <li><b>Avoid disconnecting and re-adding a bank.</b> That month you pay for it twice. Use Reconnect instead.</li>
-          <li>Months are billed whole. Disconnecting stops the fee next month.</li>
-        </ul>
-      </div>
+        <h2 class="set-heading">How a bank’s fee adds up</h2>
+        <div class="fee-parts">
+          <div class="fee-part"><b>$0.30</b><span>Every bank</span></div>
+          <div class="fee-part"><b>+$0.20</b><span>With cards or loans</span></div>
+          <div class="fee-part"><b>+$0.18</b><span>With investments</span></div>
+        </div>
+
+        <h2 class="set-heading">Good to know</h2>
+        <div class="fee-tips">
+          <p><b>Using Alenjo more costs nothing extra</b>Syncing, Reconnect, and adding checking or savings are free.</p>
+          <p><b>Reconnect instead of removing a bank</b>Disconnecting and adding it back means paying for it twice that month.</p>
+          <p><b>Months are billed whole</b>Disconnecting a bank stops its fee the next month.</p>
+        </div>
       </div>
 
       <div class="set-page" data-page="cards" hidden>
@@ -743,6 +775,7 @@
       </div>
       </div>
       <button type="button" class="manage-hint" id="manage-hint"><span>Tap the card for its settings</span><small id="manage-hint-what"></small></button>
+      <div id="manage-info" class="manage-info"></div>
       <div class="modal-actions">
         <button id="account-edit-cancel" class="btn-secondary-sm">Cancel</button>
         <button id="account-edit-save" class="btn-primary-sm">Done</button>

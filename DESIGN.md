@@ -17,7 +17,7 @@ below follows from that.
 1. **The numbers are the content.** Balances and amounts get the biggest type on the screen, in
    a serif (Newsreader) so they read like a printed statement. Everything around them is quiet
    Inter. Figures are always tabular so columns of amounts line up.
-2. **Paper, not glass.** Warm cream backgrounds, flat surfaces, hairline dividers. No gradients,
+2. **Paper, not glass.** Warm cream backgrounds, flat surfaces, no lines between rows. No gradients,
    glows or heavy shadows. The one real shadow is under a bottom sheet, because a sheet sits on
    top of the page.
 3. **Color means something.** Green is the accent (things you can tap) and means money in.
@@ -25,7 +25,7 @@ below follows from that.
    says it. Pending is orange, not red. Category colors live in charts and legends and never use
    green.
 4. **Group, don't box.** Related settings and details sit together in one rounded group on a
-   lighter fill, separated by hairlines, the way iOS Settings does it. Small grey headings above
+   lighter fill, held apart by space, not lines. Small grey headings above
    a group say what it is. Nothing hides behind a collapsed header without a reason.
 5. **Say it plainly.** Labels are short, everyday words ("Counts from", "Payments due"), not
    jargon or marketing. A hint under a row explains what a switch does before you flip it.
@@ -42,7 +42,9 @@ and confetti.
 - **Colors:** forest green `#2E6B4D` on warm paper `#E6E2D8`, ink text `#33312C`. At night: mint
   `#86C6A2` on espresso `#1C1B17`, cream text `#DCD6CA`.
 - **Fonts:** Newsreader 500 for titles and big numbers, Inter for everything else.
-- **Shape:** rounded groups (radius 16), round pills and switches, 52px rows, no card shadows.
+- **Shape:** rounded groups (radius 16 to 20), round pills and switches, 52px rows, no card shadows.
+- **No divider lines.** Rows are held together by a soft card and by space, never by a thin line
+  between them.
 
 ## Color
 
@@ -72,9 +74,10 @@ In both themes a group is lighter than the page, so it reads as raised without a
 | `--text` | `#33312C` | `#DCD6CA` | Main text, amounts going out, the Home totals |
 | `--text-muted` | `#67625A` | `#A0998C` | Labels, hints, dates, values on the right of a row, inactive tabs |
 | `--text-dim` | `#6F6A61` | `#958E81` | Older screens; treat as muted |
-| `--border` | `#D2CCBF` | `#34312A` | Outlines, ledger dividers on Home and Activity |
-| `--hairline` | `--text` at 10% | same | Dividers inside a group |
-| `--track` | `#D6D0C4` | `#34312A` | Switch when off, progress tracks, accounts with no color |
+| `--border` | `#D2CCBF` | `#34312A` | Outlines on small controls, the edge of the tab bar and sidebar. Never between rows |
+| `--hairline` | `--text` at 10% | same | The faint edge of a card picture. Never between rows |
+| `--track` | `#D6D0C4` | `#34312A` | Progress tracks, accounts with no color |
+| `--switch-off` | `#8F897D` | `#7D766A` | Switch when off |
 
 ### Accent and status
 
@@ -86,19 +89,21 @@ In both themes a group is lighter than the page, so it reads as raised without a
 | `--on-accent` | `#F1EEE6` | `#1C1B17` | Text on a green button |
 | `--success` | `#2A6E4D` | `#86C6A2` | Money in, trend up |
 | `--danger` | `#A23A26` | `#E8917E` | Errors, over budget, a bank that needs reconnecting, delete |
-| `--warning` | `#9A6A12` | `#E0B45E` | Heads-up states |
-| `--pending` | `#A95E0C` | `#EE9A45` | Pending transactions, bank alerts that are a warning rather than an error |
+| `--warning` | `#7E560D` | `#E0B45E` | Heads-up states |
+| `--pending` | `#8F4C08` | `#EE9A45` | Pending transactions, bank alerts that are a warning rather than an error |
 
 Tinted backgrounds are made with `color-mix()`, not new colors. A bank alert is `--danger` at 10%
 over `--bg-card` with a 30% border (`--pending` for a warning); a colored tag is its color at 16%.
 
 ### Chart colors (`app.js`)
 
-- **Spending categories** (`CATEGORY_COLORS`, assigned biggest first): `#4F6BD8` `#D98A2B`
-  `#8A5CC2` `#C2524A` `#3E8CC7` `#B0679A` `#B8913A` `#6D6AC9` `#D46A5A` `#5E7FA3` `#7D4E8F`
-  `#9C5B3C` `#C04F86` `#A8956B` `#8C6A4F`. Never green.
-- **Income sources** (`INCOME_COLORS`): `var(--success)` `#4E9A73` `#3F7F86` `#7FB08F` `#5C8A5A`
-  `#2F5F6E`. Greens and teals only.
+- **Each category keeps one color** in every month and on every chart (`CATEGORY_COLOR`, through
+  `categoryColor()`): Rent & utilities `#4F6BD8`, Food & drink `#D98A2B`, Shopping `#8A5CC2`,
+  Transportation `#C2524A`, Medical `#3E8CC7`, Entertainment `#B0679A`, Personal care `#B8913A`,
+  Travel `#6D6AC9`, and so on. A renamed category keeps its color. One you made gets a color from
+  `CATEGORY_COLORS` picked by its name, so it can match another category's. Never green.
+- **Income sources** (`INCOME_COLORS`, also fixed by name): `var(--success)` `#4E9A73` `#3F7F86`
+  `#7FB08F` `#5C8A5A` `#2F5F6E`. Greens and teals only.
 - Chart colors are the same in light and dark mode.
 
 ### Color do and don't
@@ -171,7 +176,8 @@ titles, names and big amounts, and **Inter** (400 to 700) for everything else. F
   `env(safe-area-inset-*)` on the header, tab bar, sheets and full-screen pages.
 - **Laptop, 900px and wider:** the tab bar becomes a 220px sidebar on the left with the Alenjo
   name on top, and content is centered at up to 1080px wide with 40px sides. The hero number grows
-  to 54.4px. This is the only breakpoint (`max-width: 899px` is its phone side).
+  to 54.4px. Home puts Coming up in a second column beside the totals and accounts, Activity keeps
+  its summary beside the list, and Settings stops at 720px wide. This is the only breakpoint (`max-width: 899px` is its phone side).
 - **Sheets** slide up from the bottom, full width on a phone (up to 500px on wider screens),
   never taller than the screen minus the status bar, with a sticky Cancel above the home
   indicator. Popups are centered cards up to 320px; on phones some (like editing an account)
@@ -234,8 +240,7 @@ Each component lists its look, its states, and the rules that keep it consistent
 
 ### Grouped list (`.set-group`, `.txs-group`, `.manage-group`)
 - `--group-bg`, radius 16, no border, no shadow, `overflow: hidden`.
-- Rows are separated by a `--hairline` that starts 16px in from the left (58px when rows have an
-  icon tile), the way iOS does it.
+- No lines between rows: the row height and padding do the separating.
 - A 13px muted heading (`.set-heading`) names the group; an optional 13px footnote under it explains it.
 - Do: keep related settings in one group. Don't: nest a group in a group, or hide a group behind
   a collapsing header.
@@ -249,26 +254,40 @@ Each component lists its look, its states, and the rules that keep it consistent
 - A two-line row puts a 13px muted hint under the label.
 
 ### Settings link with icon (`.set-nav`)
-- 54 tall, 30px icon tile, label, chevron on the right. Opens a page of its own.
+- 54 tall, 30px icon tile, label, an optional muted value (`.set-nav-end`: "$2.58/mo", "Light"),
+  chevron on the right. Opens a page of its own.
+- Settings has three groups: Money, App and About.
 
 ### Switch (`.set-switch`)
-- 46 by 28, fully round. Off: `--track`. On: `--accent`. White 24px knob with a small shadow,
+- 46 by 28, fully round. Off: `--switch-off`. On: `--accent`. White 24px knob with a small shadow,
   sliding 18px in 0.2s.
 - Focus: 2px accent outline, 2px offset.
 - Do: a switch takes effect at once. Don't: put a switch in a form that needs Save.
 
 ### Input (`.app-input`)
 - In sheets and groups: filled, radius 12, 48 tall, no outline. Focused: 1.5px `--accent` border.
-- On the sign-in card: no box at all, just a bottom border that turns green on focus.
+- On the sign-in card: a filled `--group-bg` box, 60 tall, with the same accent ring on focus.
 - Text is 16px or more. Placeholders are muted and say what goes there ("Name"), not an example.
 
 ### Transaction row (`.act-row`)
-- 60 tall, ledger style: rows sit on the page with a `--border` line under each, no card.
-- Left: 32px round logo. Middle: name (15/500) over meta (12, muted: the account's color dot,
+- 60 tall. Each day's rows sit in one soft card (`.act-day-rows`: `--bg-card`, radius 20), no lines.
+- Left: 38px round logo. Middle: name (15/500) over meta (12, muted:
   account, category). Right: amount (15/600, tabular) over a small line or tags.
 - Amount color: out `--text` with "−", in `--success` with "+", pending `--pending`.
-- Day headers (`.act-day-head`): 12px 600 muted with a `--border` line under them.
-- Rows can be swiped for quick actions; a tap opens the transaction sheet.
+- Day headers (`.act-day-head`): 13px 600 muted, the day left and its total right.
+- Rows can be swiped (left Ignore, right Reimbursed), and the toast that follows has Undo. A tap
+  opens the transaction sheet.
+
+### Activity summary (`.act-summary`)
+- The month's total, one sentence against what came in, a thin strip of category colors in
+  proportion, then three views (`.act-tabs`): **List** (the default), **Categories** and **By day**.
+  The first transactions show without scrolling.
+- Category chips (`.act-chip`) sit above the list with whole-dollar amounts and filter it. Categories
+  has one row each (`.act-cat`) with its share and its budget; a tap opens that list.
+- By day is true to scale: a bar half as tall is half as much. The tallest day on screen fills the
+  chart, and it refits when you swipe to other days. The week view writes each amount on top.
+- Search looks through every month at once, grouped by month with totals. The month, chart and
+  chips step aside while you search.
 
 ### Transaction sheet (`.txs-*`)
 - The amount big on top (Inter 600, 36px) with its tags under it (Split, Adjusted), then the
@@ -321,6 +340,8 @@ Each component lists its look, its states, and the rules that keep it consistent
 - Small pill above the tab bar on `--bg-elevated`, one short sentence, disappears on its own.
 - Do: confirm a result ("Show-off mode is on") or say what failed and what to do. Don't: use a
   toast for anything the person must act on.
+- With a button (`has-action`): a full-width dark bar, one sentence and Undo, up for 6 seconds. Only
+  for taking back what just happened.
 
 ### Confirm sheet (`#confirm-sheet`, `confirmSheet()`)
 - The one way to ask "are you sure?": a bottom sheet over every other popup with a serif
@@ -338,6 +359,32 @@ Each component lists its look, its states, and the rules that keep it consistent
 - Labels in muted text over Newsreader 41.6px numbers, left aligned, no card behind them.
   The "Available" label is `--accent` green. Totals stay `--text` whether positive or
   negative; the sign carries the meaning.
+
+### Account row (`.acct-row`)
+- One per account in a soft card (`.account-list`: `--bg-card`, radius 20, 6px inside), under a 16px
+  600 heading with the group's total. No card outlines, no swiping sideways, no lines.
+- Left: the card design, bank card or logo in a 52px column. Middle: name (15/500) over bank and last
+  digits (13, muted), then one line when it matters (interest rate, all-time gain, paused loan).
+  Right: the balance (16/600), with "7% used" under it for cards.
+- A sign-up bonus runs under its card's row: one line and a 4px bar.
+- A tap opens the account sheet. The card flips to its settings; the numbers (due date, statement,
+  APR, holdings, loan details) are tiles under it. When each bank was last checked is there too,
+  with the oldest time in one line at the bottom of Home.
+
+### Coming up (`#section-upcoming`)
+- Card and loan payments still to pay, soonest first: day in serif, name, how soon and the minimum,
+  amount right. `--warning` within 7 days, `--danger` within 3 or overdue.
+- A payment that covers it takes it off the list; a partial one shows what's left. The rules match
+  the payment reminders in `_shared/bills.js`: change both together.
+- Only what the bank sends. A loan with no due date isn't listed, and nothing is guessed.
+
+### Plaid fees (`.fee-*`)
+- The monthly total big and centered, then one row per bank with its logo, what it pays for and its
+  cost. Under it, three tiles for how a fee adds up.
+
+### First run (`#connect-cta`)
+- A serif title, one sentence, three plain facts with icon tiles, one green button, and "Look around
+  with made-up numbers", which turns on Show-off mode.
 
 ### Home chart (`.home-chart`)
 - Sits right under the totals, which stay where they are. A small muted change line first
@@ -369,9 +416,9 @@ Contrast ratios (WCAG) for the main pairs, worked out from the values above:
 | `--on-accent` on `--accent` (button) | 5.4 | 8.7 |
 | `--success` on `--bg` | 4.7 | 8.7 |
 | `--danger` on `--bg` | 5.1 | 7.2 |
-| `--pending` on `--bg` | 3.8 (below 4.5) | 7.7 |
-| `--warning` on `--bg` | 3.7 (below 4.5) | 8.9 |
-| `--track` (switch off) on `--group-bg` | 1.4 (below 3) | 1.1 (below 3) |
+| `--pending` on `--bg` | 5.1 | 7.7 |
+| `--warning` on `--bg` | 5.0 | 8.9 |
+| `--switch-off` on `--group-bg` | 3.1 | 3.2 |
 
 Rules the app follows, and should keep following:
 
@@ -410,10 +457,6 @@ Found while writing this and still open. (Already fixed: `--pending` declared tw
 - `--bg-input` is identical to `--bg-card`.
 - `--text-dim` and `--text-muted` are almost the same grey, and `--text-dim` fails contrast on
   `--bg` in light mode (4.2). Replacing it with `--text-muted` would fix both.
-- `--pending` and `--warning` are below 4.5 on the light background. They pass in dark mode.
-  Darkening them a step in light mode would make pending amounts easier to read.
-- The switch's off track is almost invisible against its group (1.4 light, 1.1 dark; 3 is the
-  usual minimum for controls). The knob carries it today; a slightly darker track would help.
 - `--sheet-bg`, `--group-bg`, `--hairline` and `--pending` are declared halfway down the file
   instead of with the other theme variables at the top.
 - About 180 font sizes are written as literal rem values; the `--text-*` sizes are used about
