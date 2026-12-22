@@ -4067,20 +4067,6 @@ function getDisplayBalance(account, type) {
 // show, but don't count toward Available / Net worth.
 function inTotals(a) { return !a.exclude_from_totals; }
 
-// One line under the accounts instead of a time on every row: the oldest check, so it never overstates
-function renderHomeSynced(accounts) {
-  var el = $('#home-synced'), oldest = null;
-  accounts.forEach(function(a) {
-    var t = a.is_manual ? null : a.plaid_last_checked_at || a.balance_last_updated_at;
-    if (t && (!oldest || new Date(t) < new Date(oldest))) oldest = t;
-  });
-  el.hidden = !oldest;
-  if (!oldest) return;
-  el.setAttribute('data-ts', oldest);
-  el.setAttribute('data-ts-prefix', 'All accounts synced ');
-  el.textContent = 'All accounts synced ' + formatTimestamp(oldest);
-}
-
 // How Available adds up: each bank account, minus each card, down to the total. Same accounts
 // and balances as the number on Home (renderAccounts keeps an open sheet current).
 function renderAddsUp(banks, credits) {
@@ -4130,7 +4116,6 @@ function renderAccounts(accounts) {
   $('#section-loans').hidden = loans.length === 0;
 
   renderUpcoming(accounts);
-  renderHomeSynced(accounts);
 
   renderSection(listBanks, banks, 'bank');
   var bankSum = banks.reduce(function(s, a) { return s + getDisplayBalance(a, 'bank').amount; }, 0);
@@ -5370,7 +5355,17 @@ function accountCard(account, type) {
     '<span class="acct-row-main"><span class="account-name">' + esc(accountLabel(account)) + '</span>' +
       '<span class="account-sub">' + sub + '</span>' + (account.apy ? '<span class="account-apy">' + formatApy(account) + '</span>' : '') +
       (account.exclude_from_totals ? '<span class="account-flag">Not in totals</span>' : '') + '</span>' +
-    '<span class="acct-card-amt">' + formatSigned(amount) + '</span></button>' + below + '</div>';
+    '<span class="acct-card-amt">' + formatSigned(amount) + syncedNote(account) + '</span></button>' + below + '</div>';
+}
+// When the bank was last checked, small under the balance. Kept current by the minute tick below.
+function syncedNote(account) {
+  var t = account.is_manual ? null : account.plaid_last_checked_at || account.balance_last_updated_at;
+  return t ? '<small class="acct-card-synced" data-ts="' + esc(t) + '" data-ts-prefix="Synced " data-ts-short>Synced ' + shortAgo(t) + '</small>' : '';
+}
+// "3h ago", and only the day once it's older than that
+function shortAgo(ts) {
+  var old = Date.now() - new Date(ts) >= 86400000;
+  return old ? new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : formatTimestamp(ts).replace('Just', 'just');
 }
 function detailTile(label, value, cls) {
   return '<div class="liab-tile' + (cls ? ' ' + cls : '') + '"><span>' + label + '</span><b>' + value + '</b></div>';
@@ -5536,8 +5531,8 @@ function renderUpcoming(accounts) {
   }).join(''));
 }
 
-// What the account sheet shows besides its settings: both balances for a bank account, and when it
-// last synced. Payment details, the bonus line and holdings are on the card on Home.
+// What the account sheet shows besides its settings: both balances for a bank account. Payment
+// details, the bonus line, holdings and when it last synced are on the card on Home.
 function accountInfo(account) {
   var tiles = '', num = function(v) { return v == null || v === '' ? null : parseFloat(v); }, html = '';
   if (account.type === 'depository') {
@@ -5545,8 +5540,6 @@ function accountInfo(account) {
     if (num(account.balance_available) !== null) tiles += detailTile('After pending', formatSigned(num(account.balance_available)));
   }
   if (tiles) html += '<div class="liab-tiles">' + tiles + '</div>';
-  var synced = account.plaid_last_checked_at || account.balance_last_updated_at;
-  if (synced) html += '<p class="acct-synced" data-ts="' + esc(synced) + '" data-ts-prefix="Synced ">Synced ' + formatTimestamp(synced) + '</p>';
   return html;
 }
 
@@ -5772,7 +5765,7 @@ document.addEventListener('click', function(e) {
   // The numbers sit under the card; without a card they come first, above the settings
   var info = $('#manage-info');
   info.innerHTML = acct ? accountInfo(acct) : '';
-  info.hidden = false;
+  info.hidden = !info.innerHTML;
   if (hasCard) $('#manage-hint').after(info); else $('#manage-cardview').before(info);
   accountEditModal.classList.add('visible');
   var mc = accountEditModal.querySelector('.modal-card'); if (mc) mc.scrollTop = 0;
@@ -7585,7 +7578,7 @@ function openTxPage(page) {
   $('#txs-page-title').textContent = page === 'counts' && income ? 'Counts in income' : TX_TITLES[page];
   $('#logo-picker').hidden = page !== 'name';
   if (page === 'parts') openParts();
-  if (page === 'part') partOwed = txAct().amount_override == null;
+  if (page === 'part') { partOwed = txAct().amount_override == null; partBack = false; }
   if (page === 'name') {
     $('#txs-body').innerHTML = '<input type="text" class="app-input txs-text" id="txs-name-input" maxlength="80" aria-label="Name" enterkeyhint="done" autocomplete="off" placeholder="' + esc(txBankName(actionTx)) + '" value="' + esc(txAct().nickname || txBankName(actionTx)) + '">' +
       '<p class="txs-hint" id="txs-bank-name"></p>';
@@ -7662,10 +7655,20 @@ function txChoice(attrs, title, sub, on, dot) {
 // Your part: all of it, an even share or any amount. If someone else covers the rest, are they
 // paying you back (a split) or does it just not count (an adjusted amount)?
 var partOwed = true;
-function partTyped() {
+var partBack = false;   // the amount typed is what someone already gave you back, not your part
+function partField() {
   var el = $('#txs-part-amt');
-  if (!el || el.value === el.defaultValue || el.value === '') return null;
-  return Math.round(parseFloat(el.value) * 100) / 100;
+  return !el || el.value === '' ? null : Math.round(parseFloat(el.value) * 100) / 100;
+}
+// What's in the box, once you've changed it
+function partRaw() {
+  var el = $('#txs-part-amt');
+  return el && el.value !== el.defaultValue ? partField() : null;
+}
+// The same as your part
+function partTyped() {
+  var v = partRaw();
+  return v == null || !partBack ? v : Math.round((Math.abs(actionTx.amount) - v) * 100) / 100;
 }
 function partError(v) {
   var total = Math.abs(actionTx.amount);
@@ -7683,19 +7686,29 @@ function renderPartPage() {
     }).join('') +
     '<label class="txs-row txs-field"><span class="txs-choice-text">More people</span><span class="txs-more' + (ways > 4 ? ' is-on' : '') + '"><span>' + (ways > 4 ? 'Split ' + ways + ' ways' : 'Choose') + '</span>' + WAYS_SVG +
       '<select id="txs-more" aria-label="Split between more people"><option value="" disabled' + (ways > 4 ? '' : ' selected') + '>Choose</option>' + more.map(function(n) { return '<option value="' + n + '"' + (n === ways ? ' selected' : '') + '>Split ' + n + ' ways</option>'; }).join('') + '</select></span></label>' +
-    '<label class="txs-row txs-field"><span class="txs-choice-text">Another amount</span><span class="parts-amt">$<input type="number" id="txs-part-amt" inputmode="decimal" enterkeyhint="done" min="0" step="0.01" placeholder="0.00" aria-label="Another amount" value="' + (all || ways || byPart ? '' : share.toFixed(2)) + '"></span></label>' +
-    '</div><div id="txs-owed"></div>';
+    '</div><p class="txs-sec">Another amount</p>' +
+    (actionTx.amount < 0 ? '' : '<div class="txs-seg" role="group" aria-label="What the amount is"><button type="button" data-back="" aria-pressed="' + !partBack + '">Your part</button><button type="button" data-back="1" aria-pressed="' + partBack + '">Given back to you</button></div>') +
+    '<div class="txs-group"><label class="txs-row txs-field"><span class="txs-choice-text" id="txs-part-label"></span><span class="parts-amt">$<input type="number" id="txs-part-amt" inputmode="decimal" enterkeyhint="done" min="0" step="0.01" placeholder="0.00" value="' +
+      (all || ways || byPart ? '' : (partBack ? total - share : share).toFixed(2)) + '"></span></label><div class="txs-row txs-math" id="txs-math" aria-live="polite" hidden></div></div><div id="txs-owed"></div>';
   renderOwed();
 }
+// The sum under the box as you type: "$14.68 − $5.00" and what that leaves
+function renderPartMath() {
+  var v = partField(), total = Math.abs(actionTx.amount), box = $('#txs-math'), ok = v != null && !partError(v);
+  $('#txs-part-label').textContent = partBack ? 'Given back to you' : 'Your part';
+  box.hidden = !ok;
+  if (ok) box.innerHTML = '<span class="txs-choice-text">' + formatMoney(total) + ' − ' + formatMoney(v) + '</span><span class="txs-math-sum">' + (partBack ? 'Your part' : 'The rest') + ' <b>' + formatMoney(total - v) + '</b></span>';
+}
 function renderOwed() {
-  var tx = actionTx, a = txAct(), total = Math.abs(tx.amount), typed = partTyped(), err = partError(typed), share = typed != null && !err ? typed : txShare(tx), box = $('#txs-owed');
+  renderPartMath();
+  var tx = actionTx, a = txAct(), total = Math.abs(tx.amount), typed = partTyped(), err = partError(partRaw()), share = typed != null && !err ? typed : txShare(tx), box = $('#txs-owed');
   if (err) { box.innerHTML = '<p class="txs-hint is-error">' + esc(err) + '</p>'; return; }
   if (share >= total - 0.004) { box.innerHTML = ''; return; }
   if (typed == null && hasPartSplits(a)) box.innerHTML = '<p class="txs-hint">Split by category: you count ' + formatMoney(share) + ' of ' + formatMoney(total) + '. A choice here replaces that.</p>';
-  else if (tx.amount < 0 || !(share > 0)) { box.innerHTML = ''; return; }
+  else if (tx.amount < 0 || partBack || !(share > 0)) { box.innerHTML = ''; return; }
   else box.innerHTML = '<p class="txs-sec">The other ' + formatMoney(total - share) + '</p><div class="txs-group">' +
     txChoice('data-owed="1"', 'Someone owes me', 'A split', partOwed) +
-    txChoice('data-owed=""', 'Just leave it out', 'The amount was wrong, or the rest isn’t mine', !partOwed) + '</div>';
+    txChoice('data-owed=""', 'Just leave it out', 'Already given back, or never mine', !partOwed) + '</div>';
   var ask = typed == null ? venmoAsk(tx) : null;
   if (ask) box.innerHTML += '<a class="txs-venmo" target="_blank" rel="noopener" href="' + esc(ask.url) + '"><span class="txs-venmo-mark" aria-hidden="true">V</span><span>' + esc(ask.text) + '</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg></a>';
 }
@@ -7713,9 +7726,12 @@ function savePart(share, ways, stay) {
   saveTx(upd, all ? 'All of it counts' : upd.split_ways ? 'Split ' + ways + ' ways' : 'Your part is ' + formatMoney(share), stay);
 }
 function commitPart() {
-  var v = partTyped(), err = partError(v);
+  var v = partTyped(), err = partError(partRaw());
   if (err) { showToast(err); return false; }
-  if (v != null) savePart(v, null, true);
+  if (v != null) {
+    if (partBack) partOwed = false;   // already paid back, so nobody owes you
+    savePart(v, null, true);
+  }
   return true;
 }
 
@@ -7779,7 +7795,17 @@ function renderCountsPage() {
     var b = e.target.closest('button');
     if (!b || !actionTx) return;
     var d = b.dataset;
-    if ('ways' in d) savePart(evenShare(Math.abs(actionTx.amount), +d.ways), +d.ways > 1 ? +d.ways : null, +d.ways > 1);
+    if ('back' in d) {
+      // Something typed stays as typed and changes meaning; a saved amount is shown the other way
+      var typing = partRaw() != null;
+      partBack = !!d.back;
+      if (typing) {
+        body.querySelectorAll('[data-back]').forEach(function(x) { x.setAttribute('aria-pressed', String(!!x.dataset.back === partBack)); });
+        renderOwed();
+      } else renderPartPage();
+      $('#txs-part-amt').focus();
+    }
+    else if ('ways' in d) { partBack = false; savePart(evenShare(Math.abs(actionTx.amount), +d.ways), +d.ways > 1 ? +d.ways : null, +d.ways > 1); }
     else if ('owed' in d) {
       var typed = partTyped(), a = txAct();
       partOwed = !!d.owed;
@@ -7791,6 +7817,10 @@ function renderCountsPage() {
     else if ('counts' in d) saveTx({ action_type: d.counts || null }, d.counts === 'reimbursed' ? 'Marked as reimbursed' : d.counts ? 'Ignored' : 'Counts again');
   });
   body.addEventListener('input', function(e) { if (e.target.id === 'txs-part-amt') renderOwed(); });
+  // Once the keyboard is up, keep the box and the sum under it in view
+  body.addEventListener('focusin', function(e) {
+    if (e.target.id === 'txs-part-amt') setTimeout(function() { if (document.activeElement === e.target) e.target.closest('.txs-group').scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 350);
+  });
   body.addEventListener('change', function(e) {
     if (e.target.id === 'txs-more') savePart(evenShare(Math.abs(actionTx.amount), +e.target.value), +e.target.value, true);
     if (e.target.id === 'tx-date-input' && e.target.value) { dateDraft = e.target.value; renderDatePage(); }
@@ -8405,7 +8435,7 @@ setInterval(function() {
   document.querySelectorAll('[data-ts]').forEach(function(el) {
     var ts = el.getAttribute('data-ts');
     var prefix = el.getAttribute('data-ts-prefix') || '';
-    var formatted = formatTimestamp(ts);
+    var formatted = el.hasAttribute('data-ts-short') ? shortAgo(ts) : formatTimestamp(ts);
     if (formatted) el.textContent = prefix + formatted;
   });
 }, 60000);

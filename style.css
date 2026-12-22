@@ -2173,7 +2173,8 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .action-sheet { border-radius: 24px 24px 0 0; padding-left: 16px; padding-right: 16px; }
 .action-sheet::before { width: 40px; height: 5px; border-radius: 3px; margin-bottom: 14px; background: color-mix(in srgb, var(--text) 18%, transparent); }
 /* A solid band the size of the gap hides what scrolls under the pinned button, with no fade over the button above */
-.action-sheet > .action-sheet-cancel { box-shadow: 0 -12px 0 var(--sheet-bg); }
+/* The sheet's own color all around the button, so a scrolling list never touches it or shows below it */
+.action-sheet > .action-sheet-cancel { --low: calc(4px + env(safe-area-inset-bottom)); box-shadow: -14px 0 0 12px var(--sheet-bg), 14px 0 0 12px var(--sheet-bg), -14px var(--low) 0 12px var(--sheet-bg), 14px var(--low) 0 12px var(--sheet-bg); }
 .delete-title, .manage-card h3 { font-size: 1.625rem; letter-spacing: -0.01em; }
 
 /* Grouped lists (Settings, sheets, account popup, transaction sheet, budgets) */
@@ -2562,7 +2563,6 @@ html.boot-locked #screen-login { visibility: hidden; }
 .up-cal-day { fill: var(--text); font: 500 20px var(--serif); font-variant-numeric: lining-nums; }
 .up-when { color: var(--warning); font-weight: 500; }
 .up-when.is-urgent { color: var(--danger); font-weight: 500; }
-.home-synced { margin: 0 0 24px; text-align: center; font-size: 0.75rem; color: var(--text-muted); }
 
 .act-day-rows { display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 20px; background: var(--bg-card); }
 /* The chart's legend: names in two rows, more pages to the side */
@@ -2648,7 +2648,6 @@ html.boot-locked #screen-login { visibility: hidden; }
 .manage-info .liab-tile span { font-size: 0.75rem; }
 .manage-info .liab-tile b { font-size: 1rem; flex-wrap: wrap; }
 .manage-info .liab-tile b small { font-size: 0.75rem; }
-.acct-synced { margin: 10px 4px 0; font-size: 0.75rem; color: var(--text-muted); }
 
 /* Laptop: accounts on the left, what's due next beside them */
 @media (min-width: 900px) {
@@ -2658,7 +2657,7 @@ html.boot-locked #screen-login { visibility: hidden; }
   #tab-snapshot > * { grid-column: 1; min-width: 0; }
   #snapshot-error { grid-row: 1; } #bank-alerts { grid-row: 2; } #net-cash { grid-row: 3; } #connect-cta { grid-row: 4; }
   #section-banks { grid-row: 5; } #section-credit { grid-row: 6; } #section-inv-savings { grid-row: 7; }
-  #section-inv-investments { grid-row: 8; } #section-loans { grid-row: 9; } #home-synced { grid-row: 10; }
+  #section-inv-investments { grid-row: 8; } #section-loans { grid-row: 9; }
   #snapshot-error, #bank-alerts, #connect-cta { grid-column: 1 / -1; }
   #connect-cta { width: 100%; }
   #tab-settings > * { max-width: 720px; }
@@ -2742,7 +2741,8 @@ html.boot-locked #screen-login { visibility: hidden; }
 .acct-card { flex: 0 0 100%; min-width: 0; box-sizing: border-box; padding: 6px 16px; border-radius: 20px; background: var(--bg-card); scroll-snap-align: start; scroll-snap-stop: always; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .acct-card-top { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 6px 0; box-sizing: border-box; border: none; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .acct-card-top:focus-visible, .card-more > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
-.acct-card-amt { flex: none; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.acct-card-amt { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; line-height: 1.25; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.acct-card-synced { font-size: 0.75rem; font-weight: 400; letter-spacing: 0; color: var(--text-muted); }
 .acct-card.is-found { animation: card-found 1.4s ease-out; }
 @keyframes card-found { 0%, 45% { box-shadow: inset 0 0 0 2px var(--accent); } 100% { box-shadow: inset 0 0 0 2px transparent; } }
 .card-meter { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--text) 11%, transparent); overflow: hidden; }
@@ -2804,8 +2804,10 @@ div.card-due { padding: 4px 0 10px; }
 #tx-action-sheet .action-sheet { display: flex; flex-direction: column; max-height: 94vh; max-height: 94dvh; padding-top: 14px; }
 #tx-action-sheet .action-sheet > * { flex: none; }
 /* The button stays put; what scrolls under it is fully covered, rounded corners included */
-.txs-foot { position: sticky; bottom: calc(-1rem - env(safe-area-inset-bottom)); z-index: 1; margin: auto -16px calc(-1rem - env(safe-area-inset-bottom)); padding: 0 16px calc(1rem + env(safe-area-inset-bottom)); background: var(--sheet-bg); }
+.txs-foot { position: sticky; bottom: calc(-1rem - env(safe-area-inset-bottom)); z-index: 1; margin: auto -16px calc(-1rem - env(safe-area-inset-bottom)); padding: 10px 16px calc(1rem + env(safe-area-inset-bottom)); background: var(--sheet-bg); }
 .txs-foot .action-sheet-cancel { min-height: 52px; }
+/* A scrolling list fades into the gap above the button instead of being cut off against it */
+.txs-foot::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 14px; background: linear-gradient(to top, var(--sheet-bg), transparent); pointer-events: none; }
 #txs-main, #txs-page { padding-bottom: 14px; }
 #txs-page { animation: txs-in 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
 #txs-main[hidden], #txs-page[hidden], #txs-page [hidden] { display: none; }
@@ -2852,6 +2854,10 @@ button.txs-row:active { background: color-mix(in srgb, var(--text) 6%, transpare
 #tx-action-sheet input[type="date"].txs-text { -webkit-appearance: none; appearance: none; text-align: left; }
 #tx-action-sheet input[type="date"].txs-text::-webkit-date-and-time-value { text-align: left; }
 .txs-field { cursor: pointer; }
+.txs-math { min-height: 40px; padding-top: 0; font-size: 0.9375rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.txs-math[hidden] { display: none; }
+.txs-math-sum { flex: none; }
+.txs-math-sum b { margin-left: 4px; font-weight: 600; color: var(--text); }
 .txs-more { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--text-muted); }
 .txs-more.is-on { color: var(--accent); font-weight: 600; }
 .txs-more select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; -webkit-appearance: none; appearance: none; }
