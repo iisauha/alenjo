@@ -1415,8 +1415,6 @@ function refreshSettingsSummary() {
   }
   // Built only from this phone's settings (no server check), so it reads the same every time
   put('set-sum-lock', (hasPasskeyHere() ? 'Face ID on' : 'Face ID off') + ' · locks after ' + Math.round(getLockMs() / 60000) + ' min');
-  var look = document.querySelector('[data-theme-choice][aria-pressed="true"] .theme-name');
-  if (look) put('set-sum-theme', look.textContent);
   if (changed) try { localStorage.setItem(SET_SUMS_KEY, JSON.stringify(saved)); } catch (e) {}
 }
 (function wireSettingsPages() {
@@ -1436,7 +1434,6 @@ function refreshSettingsSummary() {
   if ((el = $('#faceid-status'))) watch.observe(el, { childList: true, characterData: true, subtree: true });
   if ((el = $('#notif-options'))) watch.observe(el, { attributes: true, attributeFilter: ['hidden'] });
   tab.addEventListener('change', function() { setTimeout(refreshSettingsSummary, 0); });
-  document.querySelectorAll('[data-theme-choice]').forEach(function(b) { b.addEventListener('click', function() { setTimeout(refreshSettingsSummary, 0); }); });
   refreshSettingsSummary();
 })();
 
@@ -5355,8 +5352,13 @@ function accountCard(account, type) {
   if (type === 'credit') {
     var limit = parseFloat(account.balance_limit) || 0;
     if (limit > 0) {
-      var used = Math.min(100, Math.max(0, amount / limit * 100));
-      below += '<div class="card-meter' + (used > 75 ? ' is-high' : used > 30 ? ' is-mid' : '') + '"><i style="width:' + used.toFixed(1) + '%"></i></div>' +
+      var used = Math.min(100, Math.max(0, amount / limit * 100)), bonus = bonusInBar(account);
+      // One bar for both: what you owe on top, what you've spent toward the bonus behind it in a
+      // lighter green, and a tick at the bonus target
+      below += '<div class="card-track"><div class="card-meter' + (used > 75 ? ' is-high' : used > 30 ? ' is-mid' : '') + '">' +
+          (bonus ? '<span class="card-meter-bonus" style="width:' + Math.min(100, Math.max(0, bonus.earned / limit * 100)).toFixed(1) + '%"></span>' : '') +
+          '<i style="width:' + used.toFixed(1) + '%"></i></div>' +
+          (bonus ? '<span class="card-tick" style="left:' + (bonus.target / limit * 100).toFixed(1) + '%"></span>' : '') + '</div>' +
         '<div class="card-line"><span>' + formatSigned(amount) + ' of ' + wholeDollars(limit) + '</span><span>' + (amount < 0 ? 'credit' : used.toFixed(0) + '% used') + '</span></div>';
     }
     below += bonusSection(account);
@@ -5373,6 +5375,11 @@ function accountCard(account, type) {
 function detailTile(label, value, cls) {
   return '<div class="liab-tile' + (cls ? ' ' + cls : '') + '"><span>' + label + '</span><b>' + value + '</b></div>';
 }
+// The bonus, when it can share the balance bar: still running, and its target fits under the limit
+function bonusInBar(account) {
+  var b = bonusState(account);
+  return b && !b.reached && !b.expired && b.target <= (parseFloat(account.balance_limit) || 0) ? b : null;
+}
 // "Bonus $1,623 of $4,000", opening to how much is left and for how long
 function bonusSection(account) {
   var b = bonusState(account);
@@ -5382,8 +5389,10 @@ function bonusSection(account) {
     tiles = detailTile(b.expired ? 'Short by' : 'Left to spend', formatMoney(left)) +
       (b.expired ? detailTile('Ended', formatLiabDate(b.endDate)) : detailTile('Days left', b.daysLeft) + detailTile('Ends', formatLiabDate(b.endDate)) + detailTile('To spend a day', formatMoney(left / Math.max(1, b.daysLeft))));
   } else tiles = detailTile('Spent', formatMoney(b.earned)) + detailTile('Target', wholeDollars(b.target));
-  return moreSection(account.id + ':b', '<span class="card-bonus' + (b.expired ? ' is-over' : '') + '">' + esc(b.reached || b.expired ? b.text : 'Bonus ' + wholeDollars(b.earned) + ' of ' + wholeDollars(b.target)) + '</span>' + (b.reached || b.expired ? '' : '<span class="more-word">by ' + formatLiabDate(b.endDate) + '</span>'),
-    '<div class="card-meter' + (b.expired ? ' is-off' : '') + '"><i style="width:' + b.pct.toFixed(1) + '%"></i></div><div class="liab-tiles">' + tiles + '</div>');
+  // Its own bar only when it isn't in the balance bar; the dot ties the line to that bar's lighter green
+  var inBar = !!bonusInBar(account);
+  return moreSection(account.id + ':b', '<span class="card-bonus' + (b.expired ? ' is-over' : '') + '">' + (inBar ? '<i class="card-bonus-dot"></i>' : '') + esc(b.reached || b.expired ? b.text : 'Bonus ' + wholeDollars(b.earned) + ' of ' + wholeDollars(b.target)) + '</span>' + (b.reached || b.expired ? '' : '<span class="more-word">by ' + formatLiabDate(b.endDate) + '</span>'),
+    (inBar ? '' : '<div class="card-meter' + (b.expired ? ' is-off' : '') + '"><i style="width:' + b.pct.toFixed(1) + '%"></i></div>') + '<div class="liab-tiles">' + tiles + '</div>');
 }
 // "Due Dec 30 · in 9 days", opening to what the bank sends about the card or loan
 function paymentSection(account, type) {
