@@ -390,7 +390,8 @@ Each component lists its look, its states, and the rules that keep it consistent
   negative; the sign carries the meaning.
 - A tap on Available opens "How it adds up" (`#adds-sheet`): bank accounts, minus each card, amounts
   in serif lined up on the right, then the total in `--success`, or `--danger` below zero. The total
-  has no box behind it. The pending switch is there and in Settings. Press and hold hides amounts.
+  has no box behind it. Each list is its own box, biggest balance first, three accounts at a time: more
+  scroll inside it, stopping on whole rows, with "1–3 of 11" by the heading. The pending switch is there and in Settings. Press and hold hides amounts.
 
 ### Account card (`.acct-card`)
 - Each group is a swipe row (`.card-row`) of full-width cards, one at a time, with dots under it. The
