@@ -4072,20 +4072,39 @@ function inTotals(a) { return !a.exclude_from_totals; }
 function renderAddsUp(banks, credits) {
   var group = function(title, list, type) {
     if (!list.length) return '';
-    return '<p class="adds-label">' + title + '</p><div class="adds-group">' + list.map(function(a) {
-      var n = getDisplayBalance(a, type).amount, sign = type === 'credit' ? (n < 0 ? '+' : n > 0 ? '−' : '') : n < 0 ? '−' : '';
+    // Biggest first, three in view; the rest scroll inside the box
+    var amount = function(a) { return getDisplayBalance(a, type).amount; }, more = list.length > ADDS_ROWS;
+    list = list.slice().sort(function(a, b) { return Math.abs(amount(b)) - Math.abs(amount(a)); });
+    return '<div class="adds-label"><span>' + title + '</span>' + (more ? '<span class="adds-count"></span>' : '') + '</div>' +
+      '<div class="adds-group"><div class="adds-scroll" data-type="' + type + '"' + (more ? ' tabindex="0" role="group" aria-label="' + title + ', ' + list.length + ' accounts"' : '') + '>' + list.map(function(a) {
+      var n = amount(a), sign = type === 'credit' ? (n < 0 ? '+' : n > 0 ? '−' : '') : n < 0 ? '−' : '';
       return '<div class="acct-row adds-row"><span class="acct-row-badge">' + accountBadge(a) + '</span><span class="acct-row-main"><span class="account-name">' + esc(accountLabel(a)) + '</span>' +
         '<span class="account-sub">' + esc([a.institution, a.mask ? shownMask(a.mask) : ''].filter(Boolean).join(' · ')) + '</span></span><b>' + (sign ? '<i>' + sign + '</i>' : '') + formatMoney(n) + '</b></div>';
-    }).join('') + '</div>';
+    }).join('') + '</div></div>';
   };
+  var at = {};
+  document.querySelectorAll('.adds-scroll').forEach(function(el) { at[el.dataset.type] = el.scrollTop; });
   $('#adds-rows').innerHTML = group('In your banks', banks, 'bank') + group('Minus your cards', credits, 'credit') ||
     '<p class="adds-label">None of your accounts count toward Available.</p>';
+  document.querySelectorAll('.adds-scroll').forEach(function(el) { el.scrollTop = at[el.dataset.type] || 0; showAddsCount(el); });
   $('#adds-total').textContent = formatSigned(lastAvailableCash);
   $('#adds-total').className = hideMoney ? '' : lastAvailableCash < 0 ? 'is-down' : 'is-up';
 }
+var ADDS_ROWS = 3;   // the same number is in .adds-scroll's height
+// "1–3 of 11" by the heading, and a fade at the bottom while there's more below
+function showAddsCount(el) {
+  var n = el.children.length, count = el.parentNode.previousElementSibling.querySelector('.adds-count');
+  if (!count) return;
+  var first = Math.min(n - ADDS_ROWS, Math.round(el.scrollTop / (el.children[0].offsetHeight || 1))) + 1;
+  count.textContent = first + '–' + (first + ADDS_ROWS - 1) + ' of ' + n;
+  el.classList.toggle('has-more', first + ADDS_ROWS - 1 < n);
+}
+// Scroll events don't bubble, so listen on the way down
+$('#adds-rows').addEventListener('scroll', function(e) { if (e.target.classList.contains('adds-scroll')) showAddsCount(e.target); }, true);
 function openAddsUp() {
   var ov = $('#adds-sheet');
   ov.querySelector('.action-sheet').scrollTop = 0;
+  ov.querySelectorAll('.adds-scroll').forEach(function(el) { el.scrollTop = 0; showAddsCount(el); });
   ov.classList.add('visible'); ov.setAttribute('aria-hidden', 'false');
   $('#adds-close').focus({ preventScroll: true });
 }
