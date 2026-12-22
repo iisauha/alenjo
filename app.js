@@ -6356,21 +6356,22 @@ function prevMonthKey(month) {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
 }
 function wholeMoney(v) { return formatMoney(v); }   // keeps the cents
-// Spending categories: bright colors only, no browns or grays. These are for categories you made,
-// picked by name, in shades the built-in ones below don't use.
+// Spending categories: Alenjo's original chart colors, without its browns and with no greens
+// (green means income). These are for categories you made, picked by name.
 var CATEGORY_COLORS = [
-  '#6CA6F5', '#58BDE4', '#F4A066', '#938BF0', '#EBBF4B',
-  '#B58AEE', '#DE8AD3', '#86C770', '#F08478', '#F07F9F'
+  '#4F6BD8', '#D98A2B', '#8A5CC2', '#C2524A', '#3E8CC7', '#B0679A',
+  '#B8913A', '#6D6AC9', '#D46A5A', '#5E7FA3', '#7D4E8F', '#C04F86'
 ];
-// Income sources: soft greens and teals (money in; the plain green is the app's own)
-var INCOME_COLORS = ['var(--success)', '#5DBB8C', '#4DB5A6', '#86C770', '#53B3BF', '#A9CB5C'];
+// Income sources: greens and teals (green means money in)
+var INCOME_COLORS = ['var(--success)', '#4E9A73', '#3F7F86', '#7FB08F', '#5C8A5A', '#2F5F6E'];
 // Each category keeps one color in every month, on every chart. A category you made gets one
-// picked from its name, so it stays put too.
+// picked from its name (or listed here), so it stays put too.
 var CATEGORY_COLOR = {
-  'Rent & utilities': '#6E9AF2', 'Food & drink': '#F59B57', 'Shopping': '#A588EE', 'Transportation': '#EF7680',
-  'Medical': '#4FB6E3', 'Entertainment': '#EE86BD', 'Personal care': '#E9B93A', 'Travel': '#62BD82',
-  'Bank fees': '#F2876B', 'Services': '#7F8CEE', 'Government & charity': '#CB82DF', 'Home': '#98C24C',
-  'Income': '#D873AE', 'Other': '#45BDBD', 'Uncategorized': '#9AA8DC'
+  'Food & drink': '#D98A2B', 'Shopping': '#C2524A', 'Personal care': '#B0679A', 'Home': '#B8913A',
+  'Gifts': '#4F6BD8', 'Roth IRA': '#8A5CC2', 'Subscription': '#3E8CC7', 'Subscriptions': '#3E8CC7',
+  'Rent & utilities': '#5E7FA3', 'Transportation': '#6D6AC9', 'Medical': '#7D4E8F', 'Entertainment': '#C04F86',
+  'Travel': '#D46A5A', 'Bank fees': '#5E7FA3', 'Services': '#3E8CC7', 'Government & charity': '#8A5CC2',
+  'Income': '#C04F86', 'Other': '#5E7FA3', 'Uncategorized': '#6D6AC9'
 };
 function nameHash(name) {
   var h = 0;

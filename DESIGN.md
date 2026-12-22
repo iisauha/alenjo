@@ -22,7 +22,7 @@ below follows from that.
    top of the page.
 3. **Color means something.** Green is the accent (things you can tap) and means money in.
    Red is for real problems only, so money going out stays in plain text; the minus sign already
-   says it. Pending is orange, not red. Category colors are soft pastels and live only in the
+   says it. Pending is orange, not red. Category colors live only in the
    chart and its legend.
 4. **Group, don't box.** Related settings and details sit together in one rounded group on a
    lighter fill, held apart by space, not lines. Small grey headings above
@@ -91,7 +91,7 @@ In both themes a group is lighter than the page, so it reads as raised without a
 | `--danger` | `#A23A26` | `#E8917E` | Errors, over budget, a bank that needs reconnecting, delete |
 | `--warning` | `#7E560D` | `#E0B45E` | Heads-up states |
 | `--pending` | `#BD3C00` | `#EE9A45` | Pending amounts, bank alerts that are a warning rather than an error |
-| `--pending-fill` / `--on-pending` | `#F6BC78` / `#1C1B17` | same | The Pending tag: solid orange, dark text |
+| `--pending-fill` / `--on-pending` | `#D98A2B` / `#1C1B17` | same | The Pending tag: solid orange, dark text |
 
 Tinted backgrounds are made with `color-mix()`, not new colors. A bank alert is `--danger` at 10%
 over `--bg-card` with a 30% border (`--pending` for a warning); a colored tag is its color at 16%,
@@ -99,20 +99,20 @@ except Pending, which is solid.
 
 ### Chart colors (`app.js`)
 
-- **Soft pastels at mid strength.** Blue, orange, purple, coral, sky, pink, yellow, green. Never brown or
-  dull, never so pale that they wash out on the cream background.
-- **Each category keeps one color** in every month (`CATEGORY_COLOR`, through `categoryColor()`): Rent &
-  utilities `#6E9AF2`, Food & drink `#F59B57`, Shopping `#A588EE`, Transportation `#EF7680`, Medical
-  `#4FB6E3`, Entertainment `#EE86BD`, Personal care `#E9B93A`, Travel `#62BD82`, and so on. A renamed
-  category keeps its color. One you made gets a color from `CATEGORY_COLORS` picked by its name, so it
-  can match another category's.
-- **Income sources** (`INCOME_COLORS`, also fixed by name): `var(--success)` and soft greens and teals.
+- **The original palette** (`CATEGORY_COLORS`): `#4F6BD8` `#D98A2B` `#8A5CC2` `#C2524A` `#3E8CC7` `#B0679A`
+  `#B8913A` `#6D6AC9` `#D46A5A` `#5E7FA3` `#7D4E8F` `#C04F86`. Bright and pastel versions were both tried
+  and rejected. No browns, and no greens: green means income.
+- **Each category keeps one color** in every month (`CATEGORY_COLOR`, through `categoryColor()`): Food &
+  drink `#D98A2B`, Shopping `#C2524A`, Personal care `#B0679A`, Home `#B8913A`, Gifts `#4F6BD8`, and so on.
+  A renamed built-in category keeps its color. One you made gets a color picked by its name, so it can
+  match another category's.
+- **Income sources** (`INCOME_COLORS`, also fixed by name): `var(--success)` and greens and teals.
 - Chart colors are the same in light and dark mode.
 
 ### Color do and don't
 
 - Do use `--success` only for money coming in. Don't use it for a badge or decoration.
-  Category colors in the chart are separate and can be green.
+  Category colors in the spending chart are never green.
 - Do keep money going out in `--text` with a minus sign. Don't make spending red.
 - Do use `--danger` for something that needs fixing. Don't use it for emphasis.
 - Do add a new color as a variable in both theme blocks at the top of `style.css`. Don't write a
