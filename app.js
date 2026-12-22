@@ -6512,8 +6512,8 @@ function renderTransactionMonth() {
   if (cardId !== 'all' || (!moneyIn && !spent)) net.innerHTML = '';
   else if (incomeMode) {
     if (!moneyIn) net.innerHTML = 'Nothing has come in yet';
-    else if (gap >= 0) net.innerHTML = 'You kept <b class="good">' + pctOf(gap) + '</b> of it · <button type="button" class="act-made-link" data-show-income="0">Back to spending</button>';
-    else net.innerHTML = 'You spent <b class="bad">' + pctOf(-gap) + ' more</b> than this · <button type="button" class="act-made-link" data-show-income="0">Back to spending</button>';
+    else if (gap >= 0) net.innerHTML = 'You kept <b class="good">' + pctOf(gap) + '</b> of it';
+    else net.innerHTML = 'You spent <b class="bad">' + pctOf(-gap) + ' more</b> than this';
   } else if (activeCategoryFilter) {
     // A category picked: its share of your income, then whether it's within its budget
     var catAmt = outByCat[activeCategoryFilter] || 0, cb = monthBudgets(month, 'out')[activeCategoryFilter];
@@ -6525,7 +6525,7 @@ function renderTransactionMonth() {
   else if (!moneyIn) net.innerHTML = 'Nothing has come in yet';
   // The whole line opens your income. "So far" only this month: more can still go out or come in.
   else {
-    var soFar = month === nyDay().slice(0, 7) ? ' so far' : '';
+    var soFar = month === nyDay().slice(0, 7) ? '<span class="act-sofar"> so far</span>' : '';
     net.innerHTML = '<button type="button" class="act-vs" data-show-income="1"><span>' +
       (gap ? '<b class="' + (gap > 0 ? 'good' : 'bad') + '">' + wholeMoney(Math.abs(gap)) + (gap > 0 ? ' under' : ' over') + '</b> your income' : 'Exactly your income') + soFar + '</span>' +
       '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>';
@@ -6596,6 +6596,9 @@ function renderTransactionMonth() {
     $('#act-spent-label').textContent = new Date(y, m - 1, activeDay).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + (activeCategoryFilter ? ' · ' + activeCategoryFilter : '');
     $('#act-spent').textContent = formatMoney(dayAmt);
     $('#act-daily-note').innerHTML = '<button type="button" class="act-pill" id="act-clear-day">All of ' + MONTH_LONG[m - 1] + '</button>';
+  } else if (incomeMode) {
+    // The pill always leads back out of what you opened: a day, or your income (on any account)
+    $('#act-daily-note').innerHTML = '<button type="button" class="act-pill" id="act-show-spending" aria-label="Back to spending"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Spending</button>';
   } else if (cardId === 'all') {
     $('#act-daily-note').innerHTML = '<button type="button" class="act-pill" id="act-set-budget">Budgets</button>';
   } else {
@@ -6853,10 +6856,11 @@ var actRange = parseInt(localStorage.getItem('alenjo_act_range') || '7', 10) || 
     renderTransactionMonth();
   });
   note.addEventListener('click', function(e) {
+    if (e.target.closest('#act-show-spending')) { incomeMode = false; activeCategoryFilter = null; renderTransactionMonth(); }
     if (e.target.id === 'act-clear-day') { activeDay = null; renderTransactionMonth(); }
     if (e.target.id === 'act-set-budget') openBudgetSheet('out');
   });
-  // The income line / "Back to spending" under the big number
+  // The income line under the big number
   $('#act-net').addEventListener('click', function(e) {
     var b = e.target.closest('[data-show-income]'); if (!b) return;
     incomeMode = b.dataset.showIncome === '1'; activeCategoryFilter = null;

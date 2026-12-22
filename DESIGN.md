@@ -293,8 +293,11 @@ Each component lists its look, its states, and the rules that keep it consistent
 - Search looks through every month at once, grouped by month with totals. The month, chart and
   names step aside while you search.
 - Under Spent, one tappable line opens your income: "$532.83 over your income so far" and a right
-  arrow. Under is `--success`, over is `--danger`; "so far" only in the current month. Budgets (or
-  "All of December" with a day picked) is a pill at the right end of that line (`.act-pill`), clear of "Updated today" above.
+  arrow. Under is `--success`, over is `--danger`; "so far" only in the current month. The right end
+  of that line is one outlined pill (`.act-pill`, the same as All accounts and Add): Budgets, or the
+  way back from what you opened ("All of December" with a day picked, "‹ Spending" in the income
+  view). Under 390 wide "so far" is dropped so it stays on one line. The row is 36 tall in every view,
+  clear of "Updated today" above.
 
 ### Transaction sheet (`.txs-*`)
 - One way to change anything: a list of identical lines (label, value, arrow), and each line opens
