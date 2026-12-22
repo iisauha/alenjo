@@ -7660,9 +7660,9 @@ function renderDatePage() {
     rows.push([base, 'The day you paid' + time + (tx.pending ? '. Not posted yet' : tx.date === base ? '. Posted the same day' : '')]);
     if (!tx.pending && tx.date !== base) rows.push([tx.date, 'The day it posted']);
   }
-  var html = rows.map(function(r) { return txChoice('data-day="' + r[0] + '"', txDayText(r[0]), r[1], r[0] === now); }).join('');
+  var html = rows.map(function(r) { return txChoice('data-day="' + esc(r[0]) + '"', txDayText(r[0]), r[1], r[0] === now); }).join('');
   if ($('#txs-days')) { $('#txs-days').innerHTML = html; if (!dateDraft) $('#tx-date-input').value = now; return; }
-  $('#txs-body').innerHTML = '<div class="txs-group" id="txs-days">' + html + '</div><p class="txs-sec">Another day</p><input type="date" class="app-input txs-text" id="tx-date-input" aria-label="Another day" value="' + now + '">';
+  $('#txs-body').innerHTML = '<div class="txs-group" id="txs-days">' + html + '</div><p class="txs-sec">Another day</p><input type="date" class="app-input txs-text" id="tx-date-input" aria-label="Another day" value="' + esc(now) + '">';
 }
 function saveTxDate(day, stay) {
   dateDraft = null;
