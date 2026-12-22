@@ -2,6 +2,8 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { plaidRequest, webhookUrl } from "./plaid.js";
 import { deliver } from "./notify.js";
+import { sealerFor } from "./sealer.js";
+import { mergeReconnected } from "./reconnect.js";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -144,6 +146,13 @@ Deno.serve(async (req: Request) => {
       user = u;
     }
 
+    // Locks each row before it's saved (does nothing while encryption is off)
+    const sealer = await sealerFor(user.id);
+    const save = async (table: string, row: any, onConflict: string) => {
+      const { error } = await adminClient.from(table).upsert(await sealer.seal(table, row), { onConflict });
+      if (error) throw new Error('save ' + table + ': ' + error.message);
+    };
+
     const { data: allItems, error: itemsError } = await adminClient.rpc('get_user_plaid_items', {
       p_user_id: user.id,
     });
@@ -285,10 +294,7 @@ Deno.serve(async (req: Request) => {
           if (tx.pending_transaction_id) {
             await migratePendingAction(adminClient, user.id, tx.pending_transaction_id, tx.transaction_id);
           }
-          await adminClient.from('synced_transactions').upsert(
-            buildTxRow(tx, user.id, item.id),
-            { onConflict: 'id' }
-          );
+          await save('synced_transactions', buildTxRow(tx, user.id, item.id), 'id');
           totalAdded++;
 
           if (!firstSync && tx.amount) {
@@ -325,10 +331,7 @@ Deno.serve(async (req: Request) => {
           if (tx.pending_transaction_id) {
             await migratePendingAction(adminClient, user.id, tx.pending_transaction_id, tx.transaction_id);
           }
-          await adminClient.from('synced_transactions').upsert(
-            buildTxRow(tx, user.id, item.id),
-            { onConflict: 'id' }
-          );
+          await save('synced_transactions', buildTxRow(tx, user.id, item.id), 'id');
           totalModified++;
         }
 
@@ -388,11 +391,10 @@ Deno.serve(async (req: Request) => {
       // Re-added a bank whose history you kept? Once its full history is in, fold the old
       // history in: duplicates dropped (your edits move over), anything the new import missed kept.
       if (updateStatus === 'HISTORICAL_UPDATE_COMPLETE') {
-        const { data: merged, error: mergeErr } = await adminClient.rpc('merge_reconnected_history', {
-          p_user_id: user.id, p_item_id: item.id,
-        });
-        if (mergeErr) console.error('history merge failed:', mergeErr.message);
-        else if (merged?.accounts) console.log('merged kept history:', JSON.stringify(merged));
+        try {
+          const merged = await mergeReconnected(adminClient, sealer, user.id, item.id);
+          if (merged.accounts) console.log('merged kept history:', JSON.stringify(merged));
+        } catch (e) { console.error('history merge failed:', (e as Error)?.message); }
       }
 
       try {
@@ -425,7 +427,7 @@ Deno.serve(async (req: Request) => {
             console.error('Holdings API error:', holdingsData.error_code, holdingsData.error_message);
           } else {
             for (const sec of (holdingsData.securities || [])) {
-              await adminClient.from('investment_securities').upsert({
+              await save('investment_securities', {
                 user_id: user.id,
                 security_id: sec.security_id,
                 name: sec.name,
@@ -435,7 +437,7 @@ Deno.serve(async (req: Request) => {
                 close_price_as_of: sec.close_price_as_of || null,
                 iso_currency_code: sec.iso_currency_code || 'USD',
                 updated_at: new Date().toISOString(),
-              }, { onConflict: 'user_id,security_id' });
+              }, 'user_id,security_id');
             }
 
             const holdings = holdingsData.holdings || [];
@@ -448,7 +450,7 @@ Deno.serve(async (req: Request) => {
               for (const h of holdings) {
                 const mapped = plaidToAccount[h.account_id];
                 if (!mapped) continue;
-                await adminClient.from('investment_holdings').insert({
+                await adminClient.from('investment_holdings').insert(await sealer.seal('investment_holdings', {
                   user_id: user.id,
                   account_id: mapped.id,
                   security_id: h.security_id,
@@ -458,7 +460,7 @@ Deno.serve(async (req: Request) => {
                   institution_price: h.institution_price,
                   institution_price_as_of: h.institution_price_as_of || null,
                   iso_currency_code: h.iso_currency_code || 'USD',
-                });
+                }));
                 holdingsSynced++;
               }
             }
@@ -485,7 +487,7 @@ Deno.serve(async (req: Request) => {
               const cashApr = cc.aprs?.find((a: any) => a.apr_type === 'cash_apr');
               const btApr = cc.aprs?.find((a: any) => a.apr_type === 'balance_transfer_apr');
 
-              await adminClient.from('liabilities').upsert({
+              await save('liabilities', {
                 user_id: user.id,
                 account_id: mapped.id,
                 liability_type: 'credit',
@@ -500,7 +502,7 @@ Deno.serve(async (req: Request) => {
                 minimum_payment_amount: cc.minimum_payment_amount,
                 next_payment_due_date: cc.next_payment_due_date || null,
                 updated_at: new Date().toISOString(),
-              }, { onConflict: 'account_id' });
+              }, 'account_id');
               liabilitiesSynced++;
             }
 
@@ -508,7 +510,7 @@ Deno.serve(async (req: Request) => {
               const mapped = plaidToAccount[sl.account_id];
               if (!mapped) continue;
 
-              await adminClient.from('liabilities').upsert({
+              await save('liabilities', {
                 user_id: user.id,
                 account_id: mapped.id,
                 liability_type: 'student',
@@ -528,7 +530,7 @@ Deno.serve(async (req: Request) => {
                 next_payment_due_date: sl.next_payment_due_date || null,
                 is_overdue: sl.is_overdue || false,
                 updated_at: new Date().toISOString(),
-              }, { onConflict: 'account_id' });
+              }, 'account_id');
               liabilitiesSynced++;
             }
 
@@ -539,7 +541,7 @@ Deno.serve(async (req: Request) => {
               const addr = mg.property_address;
               const addrStr = addr ? [addr.street, addr.city, addr.region, addr.postal_code].filter(Boolean).join(', ') : null;
 
-              await adminClient.from('liabilities').upsert({
+              await save('liabilities', {
                 user_id: user.id,
                 account_id: mapped.id,
                 liability_type: 'mortgage',
@@ -561,7 +563,7 @@ Deno.serve(async (req: Request) => {
                 ytd_interest_paid: mg.ytd_interest_paid || null,
                 ytd_principal_paid: mg.ytd_principal_paid || null,
                 updated_at: new Date().toISOString(),
-              }, { onConflict: 'account_id' });
+              }, 'account_id');
               liabilitiesSynced++;
             }
           }
