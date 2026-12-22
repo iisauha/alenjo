@@ -339,11 +339,12 @@ Each component lists its look, its states, and the rules that keep it consistent
   counts). A purchase split evenly opens with every part split that way; a custom split or adjusted
   amount keeps one share for all parts, so the chips are hidden. Picking a category under One puts
   all of it back in one place.
-- Your part: All of it, Half, A third, A quarter, More people (5 and up). Under them, another
-  amount, for money out as "Your part" or "Given back to you", with the sum under the box as you type
-  ("$14.68 − $5.00", "Your part $9.68"). Given back saves as an adjusted amount, since nobody owes you
-  anymore. For your part, the rest is either "Someone owes me" (a split, with Request on Venmo under
-  it) or "Just leave it out" (an adjusted amount).
+- Your part fits without scrolling: "Your part" / "Given back to you", then the amount (Newsreader
+  500, 44px, typed in place) with a line under it ("of $5.42 · you're owed $2.71"), then All, Half,
+  Third, Quarter and More (5 and up) in one row, each with its dollars. The row sets the number above
+  it, whichever the switch says. The switch says what the rest is: "Your part" saves a split and shows Request on Venmo, "Given back to you" saves an adjusted
+  amount, since nobody owes you anymore. Money in has no switch. The keyboard opens only when you
+  tap the amount, and the sheet stays where it is.
 - Date: the day you paid, the day it posted, or any other day. Counts in spending: Yes, No
   reimbursed, No ignored; transfers and purchases from before you added the account say why they
   don't count. No merchant website or map (Plaid's location is too often wrong).
