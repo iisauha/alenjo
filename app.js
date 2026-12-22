@@ -6622,21 +6622,12 @@ function renderTransactionMonth() {
   // Stay on the legend page you were on (read before rebuilding: measuring the pages resets it)
   var legKey = month + '|' + cardId + '|' + (activeDay || '') + '|' + incomeMode;
   var keepPage = legend.dataset.key === legKey ? Math.round(legend.scrollLeft / Math.max(1, legend.clientWidth)) : 0;
-  var legPages = paginateLegend(legend, legEntries.map(function(e) {
+  legItems = legEntries.map(function(e) {
     var on = activeCategoryFilter === e[0];
     return '<button type="button" class="act-leg' + (on ? ' on' : activeCategoryFilter ? ' dim' : '') + '" data-cat="' + esc(e[0]) + '" aria-pressed="' + on + '"><i style="background:' + categoryColorMap[e[0]] + '"></i><span>' + esc(e[0]) + '</span></button>';
-  }));
-  // A picked category always stays in view: go to its page if it's on another one
-  if (activeCategoryFilter) {
-    var picked = 'data-cat="' + esc(activeCategoryFilter) + '"';
-    legPages.forEach(function(pg, i) { if (pg.indexOf(picked) !== -1) keepPage = i; });
-  }
-  keepPage = Math.min(keepPage, Math.max(0, legPages.length - 1));
-  legend.innerHTML = legPages.join('');
+  });
   legend.dataset.key = legKey;
-  legend.scrollLeft = keepPage * legend.clientWidth;
-  $('#act-leg-dots').innerHTML = legPages.length > 1 ? legPages.map(function(_, i) { return '<button type="button" data-page="' + i + '" aria-label="Page ' + (i + 1) + ' of ' + legPages.length + '"></button>'; }).join('') : '';
-  updateLegendDots();
+  drawLegend(keepPage);
 
   // ---- Transactions grouped by day
   displayTx.sort(function(a, b) {
@@ -6797,30 +6788,54 @@ function closePicker() {
   });
 })();
 
-// Legend pages: never more than two rows (and at most 6 names) per page.
-// Long names like "Rent & utilities" take more room, so a page may hold fewer.
-function paginateLegend(legend, items) {
-  var pages = [], i, avail = legend.clientWidth - 8, GAP = 4;
-  if (avail <= 0) {   // not on screen yet: fall back to 6 per page
-    for (i = 0; i < items.length; i += 6) pages.push(items.slice(i, i + 6));
-  } else {
-    legend.innerHTML = '<div class="act-leg-page">' + items.join('') + '</div>';
-    var widths = Array.prototype.map.call(legend.firstChild.children, function(el) { return Math.ceil(el.getBoundingClientRect().width); });
-    var page = [], rows = 1, rowW = 0;
-    items.forEach(function(it, k) {
-      var w = Math.min(widths[k], avail);
-      if (page.length === 6) { pages.push(page); page = []; rows = 1; rowW = 0; }
-      if (rowW && rowW + GAP + w > avail) {
-        if (rows === 2) { pages.push(page); page = []; rows = 1; }
-        else rows = 2;
-        rowW = 0;
-      }
-      rowW += (rowW ? GAP : 0) + w;
-      page.push(it);
-    });
-    if (page.length) pages.push(page);
+// Legend pages: two rows and at most 6 names each. The rows are real rows that can't wrap, so a third
+// one is impossible; what doesn't fit goes to the next page. Pages depend on how wide the names are
+// drawn, so they're worked out again when that changes: the tab is shown (it has no width before),
+// the screen turns, or the font arrives. Until then a name too long for its row ends in "…".
+var legItems = [], legWidth = 0;
+function drawLegend(keepPage) {
+  var legend = $('#tx-category-legend'), pages = paginateLegend(legend, legItems);
+  // A picked category always stays in view: go to its page if it's on another one
+  if (activeCategoryFilter) {
+    var picked = 'data-cat="' + esc(activeCategoryFilter) + '"';
+    pages.forEach(function(pg, i) { if (pg.indexOf(picked) !== -1) keepPage = i; });
   }
-  return pages.map(function(p) { return '<div class="act-leg-page">' + p.join('') + '</div>'; });
+  keepPage = Math.min(keepPage, Math.max(0, pages.length - 1));
+  legend.innerHTML = pages.join('');
+  legWidth = legend.clientWidth;
+  legend.scrollLeft = keepPage * legWidth;
+  $('#act-leg-dots').innerHTML = pages.length > 1 ? pages.map(function(_, i) { return '<button type="button" data-page="' + i + '" aria-label="Page ' + (i + 1) + ' of ' + pages.length + '"></button>'; }).join('') : '';
+  updateLegendDots();
+}
+// Same names, new widths: stay on the page that holds the name you were looking at
+function redrawLegend() {
+  var legend = $('#tx-category-legend');
+  if (!legItems.length || !legend.clientWidth) return;
+  var page = legend.children[Math.round(legend.scrollLeft / legend.clientWidth)], first = page && page.querySelector('.act-leg'), cat = first && first.dataset.cat;
+  drawLegend(0);
+  if (!cat || activeCategoryFilter) return;
+  Array.prototype.forEach.call(legend.children, function(pg, i) {
+    if (Array.prototype.some.call(pg.querySelectorAll('.act-leg'), function(b) { return b.dataset.cat === cat; })) legend.scrollLeft = i * legend.clientWidth;
+  });
+  updateLegendDots();
+}
+function paginateLegend(legend, items) {
+  var pages = [], avail = legend.clientWidth - 8, GAP = 4, widths = [];
+  if (avail > 0) {
+    legend.innerHTML = '<div class="act-leg-page is-measuring">' + items.join('') + '</div>';
+    widths = Array.prototype.map.call(legend.firstChild.children, function(el) { return Math.ceil(el.getBoundingClientRect().width); });
+  }
+  var rows = null, rowW = 0, count = 0;
+  items.forEach(function(it, k) {
+    // Not on screen yet: three to a row for now
+    var w = avail > 0 ? Math.min(widths[k], avail) : 1, full = avail > 0 ? rowW + GAP + w > avail : rowW === 3;
+    if (!rows || count === 6 || (full && rows.length === 2)) { rows = [[]]; pages.push(rows); rowW = count = 0; }
+    else if (full) { rows.push([]); rowW = 0; }
+    rowW += avail > 0 ? (rowW ? GAP : 0) + w : 1;
+    rows[rows.length - 1].push(it);
+    count++;
+  });
+  return pages.map(function(p) { return '<div class="act-leg-page">' + p.map(function(row) { return '<div class="act-leg-row">' + row.join('') + '</div>'; }).join('') + '</div>'; });
 }
 // Which legend page you're on
 function updateLegendDots() {
@@ -6841,9 +6856,12 @@ function scrollBarsToFocus() {
   el._focusDay = null;
 }
 if (window.ResizeObserver) {
-  new ResizeObserver(function() { requestAnimationFrame(function() { scrollBarsToFocus(); updateLegendDots(); }); })
-    .observe(document.getElementById('tx-content'));
+  new ResizeObserver(function() { requestAnimationFrame(function() {
+    scrollBarsToFocus();
+    if ($('#tx-category-legend').clientWidth !== legWidth) redrawLegend(); else updateLegendDots();
+  }); }).observe(document.getElementById('tx-content'));
 }
+if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function() { redrawLegend(); });
 var actRange = parseInt(localStorage.getItem('alenjo_act_range') || '7', 10) || 7;
 (function wireActBars() {
   var bars = $('#act-bars'), range = $('#act-range'), note = $('#act-daily-note');

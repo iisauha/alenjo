@@ -292,7 +292,7 @@ Each component lists its look, its states, and the rules that keep it consistent
   each color in it, so the category you spent most on shows the most color. A day's biggest category is
   at the bottom. One very big day does shrink the rest; a tiny day still gets a 2px sliver, and the
   whole column is the tap target.
-- The category names (`.act-leg`) are the legend and the filter: two rows to a page, swipe or use the
+- The category names (`.act-leg`) are the legend and the filter: never more than two rows to a page, swipe or use the
   dots for more. No tabs and no other views.
 - Search looks through every month at once, grouped by month with totals. The month, chart and
   names step aside while you search.
