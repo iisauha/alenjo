@@ -378,6 +378,8 @@ Each component lists its look, its states, and the rules that keep it consistent
   cards sit side by side in a grid.
 - Top: the card design, bank card or logo on the left, name (15/500) over bank and last digits
   (13, muted), the balance (20/600) on the right. Cards add a 6px bar with "7% used".
+  A running sign-up bonus shares that bar: the balance on top, spending toward the bonus behind it in
+  a lighter green, and a tick at the target. If the target is above the limit, it keeps its own bar.
 - Then up to two lines with a chevron that open on the card itself (`.card-more`): the sign-up bonus
   (what's left, days, a day's share) and the due date (statement, minimum, APR, last payment, or the
   loan's details). Investments open to their holdings. What you leave open stays open.
