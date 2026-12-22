@@ -1865,8 +1865,8 @@ input, select, textarea, .app-input { font-size: max(16px, 1rem); }
 .liab-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 10px 0 6px; }
 .liab-tile { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--bg-elevated); }
 .liab-tile span { font-size: 0.6875rem; color: var(--text-muted); }
-.liab-tile b { font-size: 0.9375rem; font-weight: 600; font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 6px; }
-.liab-tile b small { font-size: 0.6875rem; font-weight: 400; color: var(--text-muted); }
+.liab-tile b { font-size: 0.9375rem; font-weight: 600; font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.liab-tile b small { white-space: nowrap; font-size: 0.6875rem; font-weight: 400; color: var(--text-muted); }
 .liab-tile.liab-urgent b { color: var(--danger); }
 /* investments: holdings */
 .hold-list { display: flex; flex-direction: column; padding: 6px 0 2px; }
