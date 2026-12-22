@@ -129,7 +129,7 @@ titles, names and big amounts, and **Inter** (400 to 700) for everything else. F
 |---|---|---|---|---|
 | Hero amount | Newsreader 500 | 41.6px (54.4px on laptop) | 1.05 / -2% | Home totals (`.hero-stat-value`) |
 | Page title | Newsreader 500 | 32px | normal | `.page-title` |
-| Sheet amount | Newsreader 500 | 32px | 1.1 | Top of a transaction (`.txs-amt`) |
+| Sheet amount | Newsreader 500 | 44px | 1.1 | Top of a transaction (`.txs-amt`) |
 | Sign-in title | Newsreader 500 | 30.4px | -1% | `.login-title` |
 | Update title | Newsreader 500 | 28px | 1.2 | `.update-card h2` |
 | Sheet title | Newsreader 500 | 26px | -1% | Popup titles |
@@ -163,7 +163,7 @@ titles, names and big amounts, and **Inter** (400 to 700) for everything else. F
   `--pad`), 24 (`--space-lg`), 32 (`--space-xl`). Page sides and row padding are 16. Gaps inside
   a row are 12; between pills 8; a group heading sits 24 above its group and 8 above the rows.
 - **Radius:** 4 to 6 (tags), 8 (icon tiles), 10 (`--radius-sm`: small controls, sidebar items),
-  12 (inputs, split fields, logo tiles), 14 (`--radius`: buttons, bank alerts), 16 (grouped
+  12 (inputs, logo tiles), 14 (`--radius`: buttons, bank alerts), 16 (grouped
   lists, popups), 18 (sign-in card), 24 (top corners of a bottom sheet), fully round (pills,
   switches, avatars, logos, the Reconnect button).
 - **Heights:** tap targets 44 minimum; settings rows 52; rows with an icon 54; sheet rows 48 to
@@ -297,38 +297,43 @@ Each component lists its look, its states, and the rules that keep it consistent
   "All of December" with a day picked) is a pill at the right end of that line (`.act-pill`), clear of "Updated today" above.
 
 ### Transaction sheet (`.txs-*`)
-- The amount big on top (Inter 600, 36px) with its tags under it (Split, Adjusted), then the
-  logo and name, the date, and a two-column grid (status, how it was paid, category, split).
-- Under the grid, one block per thing, each exactly 12px apart: the breakdown (only when broken
-  up), the card it was on, Request on Venmo (split only), the note, Reimbursed / Breakdown /
-  Ignore (each with its icon over the word). Done sticks to the bottom, 12px under the last block.
-- Breakdown: one purchase across categories ($70 at Amazon: $10 Gifts, $20 Home, the rest
-  Shopping). The parts are a group, category left and amount right, "the rest" last; Breakdown
-  shows as on when there are parts. Its picker has one row per part (the phone's own category
-  picker, an amount, ×), then the rest in the main category. Parts are out of the full receipt:
-  split or adjusted, each shrinks by the same share ("of $10.00" next to what counts). Each part
-  counts toward its own category in the chart, budgets, the category filter and the export.
-  Each part (and the rest) can be split on its own: under its category, a quiet "Just me" opens
-  the phone's picker for "Split 2 ways" and up, which turns into a green chip with "Your share"
-  on the right ($25: $5 Loans just me, $20 Personal care split 2 ways = $15 counts). A purchase
-  split evenly opens with every part split that way; a custom split or adjusted amount keeps one
-  share for all parts, so the chips are hidden. The rest's chip hides when nothing is left over.
-  Below the group, one line only when it differs: "You count $15.00 of $25.00". Inside any
-  picker the date's status line ("Swiped · not posted yet") and Pending step back. No merchant website or map (Plaid's location is too often wrong).
-- Category and Split change without the pencil: each has a small down arrow and opens its choices
-  right under the facts (`.txs-pick`, 44px pills). Category lists the six you use most, then All
-  categories; Split lists Just me to 4 ways, then Other amount. A pick saves at once with Undo, shown
-  at the top of the screen so it never covers the sheet's buttons.
-- The pencil top right turns on editing: a small grey pencil appears next to everything you can
-  change, the amount and name are typed in place, and Done becomes Save. Each edit applies to
-  this one transaction.
+- One way to change anything: a list of identical lines (label, value, arrow), and each line opens
+  one page. No pencil, no edit mode, no Save button.
+- On top, centered: the logo, the name, the amount (Newsreader 500, 44px) and one quiet line
+  (Pending, "Not counted" or "Your part of $66.35", In store or Online, the account).
+- Two groups of lines: Category, Your part, Date; then Name and logo, Note, Counts in spending
+  (Counts in income for money in). "Undo all my changes" shows under them once something changed,
+  Delete transaction only for ones added by hand. Close sticks to the bottom.
+- A page (`#txs-page`): back arrow, title, choices with a small explanation and a check on the
+  current one, Done. It's at least as tall as the list, so the sheet doesn't jump. The only step
+  further in is framing a logo you upload.
+- Tapping a choice saves it at once and goes back, with Undo at the top of the screen so it never
+  covers the sheet's buttons. Undo puts back only what that change touched. Your part and the logo
+  stay on their page. What you type (name, note, an amount, a day) saves when you leave the page,
+  by Done, back or closing; an amount that can't be right says so and keeps you there.
+- Each line changes only its own thing: changing the category of an ignored transaction leaves it
+  ignored.
+- Category has One and Several. One: the seven you use most, then All categories, a box for a new
+  one, and Edit (rename or delete a category everywhere). After a change, "What your bank sent"
+  marks the original.
+- Several: one purchase across categories ($70 at Amazon: $10 Gifts, $20 Home, the rest Shopping).
+  The first row is the main category and holds the rest, so it always adds up. Each other row has
+  the phone's own category picker, an amount and ×. Parts are out of the full receipt; split or
+  adjusted, each shrinks by the same share. Each part counts toward its own category in the chart,
+  budgets, the category filter and the export. Each part (and the rest) can be split on its own: a
+  quiet "Just me" opens the phone's picker for "Split 2 ways" and up, which turns into a green chip
+  with "Your share" on the right ($25: $5 Loans just me, $20 Personal care split 2 ways = $15
+  counts). A purchase split evenly opens with every part split that way; a custom split or adjusted
+  amount keeps one share for all parts, so the chips are hidden. Picking a category under One puts
+  all of it back in one place.
+- Your part: All of it, Half, A third, A quarter, More people (5 and up), Another amount. For money
+  out, the other part is either "Someone owes me" (a split, with Request on Venmo under it) or
+  "Just leave it out" (an adjusted amount).
+- Date: the day you paid, the day it posted, or any other day. Counts in spending: Yes, No
+  reimbursed, No ignored; transfers and purchases from before you added the account say why they
+  don't count. No merchant website or map (Plaid's location is too often wrong).
 
-### Category pill (`.cat-pill`)
-- 38 tall, fully round, 14 sides, `--bg-card` with a `--border` outline, Inter 500 14px.
-- Selected: `--accent-subtle` fill, no outline, `--accent` 600 text.
-- Pills wrap in rows with 8px gaps.
-
-### Tag (`.act-tag`, `.act-tag-*`, `.txs-adj`)
+### Tag (`.act-tag`, `.act-tag-*`)
 - 11px Inter 600, about 2 by 6 padding, small radius.
 - Plain tags (Moved): `--bg-elevated` with muted text. Colored tags: their color at 16% behind
   text in that color. Pending: solid `--pending-fill`. Edited: `--accent` on `--accent-subtle`. Split: blue.
