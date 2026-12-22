@@ -418,6 +418,7 @@ Each component lists its look, its states, and the rules that keep it consistent
   soon and the minimum, amount right. `--warning` within 7 days, `--danger` within 3 or overdue.
 - A payment that covers it takes it off the list; a partial one shows what's left. The rules match
   the payment reminders in `_shared/bills.js`: change both together.
+- Only what's due in the next 30 days, plus anything overdue. With nothing in that window it says so.
 - Three at most, then "Show 2 more".
 - A tap glides the page to that card and swipes its row to it (`goToCard`), about a second, then a
   green outline fades. It never opens the account sheet. Reduced motion jumps instead.

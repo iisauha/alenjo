@@ -5509,6 +5509,7 @@ function calendarIcon(ymd) {
     '<path class="up-cal-line" d="M11 2.5v5M33 2.5v5"/>' +
     '<text class="up-cal-month" x="22" y="14.6">' + month + '</text><text class="up-cal-day" x="22" y="35.6">' + day + '</text></svg>';
 }
+var UPCOMING_DAYS = 30;   // how far ahead Coming up looks; overdue ones always show
 var upcomingAll = false;
 $('#upcoming-more').addEventListener('click', function() { upcomingAll = !upcomingAll; renderUpcoming(cachedAccounts || []); });
 function renderUpcoming(accounts) {
@@ -5517,7 +5518,7 @@ function renderUpcoming(accounts) {
     var l = (a.type === 'credit' || a.type === 'loan') && liabilityFor(a);
     return l ? billFor(a, l) : null;
   }).filter(Boolean);
-  var bills = all.filter(function(b) { return !b.paid; }).sort(function(a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; });
+  var bills = all.filter(function(b) { return !b.paid && b.days <= UPCOMING_DAYS; }).sort(function(a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; });
   sec.hidden = !all.length;
   if (!all.length) return;
   $('#upcoming-count').textContent = bills.length ? bills.length + (bills.length === 1 ? ' payment' : ' payments') : '';
@@ -5533,7 +5534,7 @@ function renderUpcoming(accounts) {
       '<span class="acct-row-main"><span class="account-name">' + esc(accountLabel(b.account)) + '</span>' +
         '<span class="account-sub"><span class="up-when ' + cls + '">' + when + '</span>' + (b.note ? ' · ' + b.note : '') + '</span></span>' +
       '<span class="acct-row-amt">' + (b.amount == null ? '' : formatMoney(b.amount)) + '<small>' + b.kind + '</small></span></button>';
-  }).join('') : '<p class="up-none">Nothing left to pay right now.</p>');
+  }).join('') : '<p class="up-none">Nothing to pay in the next ' + UPCOMING_DAYS + ' days.</p>');
 }
 
 // What the account sheet shows besides its settings: both balances for a bank account, and when it
