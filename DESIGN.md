@@ -189,6 +189,8 @@ titles, names and big amounts, and **Inter** (400 to 700) for everything else. F
 - **Full-screen pages** (privacy, security, update required) cover everything and slide in from
   the right or fade in.
 - Hover styles are wrapped in `@media (hover: hover)` so they don't stick after a tap.
+- Pressing a row inside a card dims its text and picture to 55%. It never draws a second background
+  inside the card or shrinks. Settings rows reach the card's edges, so they fill evenly instead.
 
 ## Motion
 

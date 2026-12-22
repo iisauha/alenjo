@@ -1613,7 +1613,7 @@ body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; colo
    ============================================ */
 .act-day-head { display: flex; justify-content: space-between; padding: 18px 4px 8px; font-size: 0.8125rem; font-weight: 600; color: var(--text-muted); }
 .act-row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 10px; border-radius: 14px; cursor: pointer; background: transparent; animation: none; }
-.act-row:hover { background: color-mix(in srgb, var(--text) 3%, transparent); }
+@media (hover: hover) { .act-row:hover { background: color-mix(in srgb, var(--text) 3%, transparent); } }
 .act-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 8px; }
 .act-row.is-excluded { opacity: 0.5; }
 .act-avatar { position: relative; width: 38px; height: 38px; border-radius: 19px; flex-shrink: 0; overflow: hidden; background: var(--bg-elevated); display: flex; align-items: center; justify-content: center; }
@@ -1766,7 +1766,8 @@ input, select, textarea, .app-input { font-size: max(16px, 1rem); }
 .picker-sheet .action-sheet-header { padding: 0 0.5rem; margin-bottom: 6px; }
 .picker-list { display: flex; flex-direction: column; max-height: 60vh; overflow-y: auto; }
 .picker-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 0 0.75rem; border: none; border-radius: 12px; background: transparent; color: var(--text); font: 500 1rem 'Inter', sans-serif; text-align: left; cursor: pointer; }
-.picker-row:hover, .picker-row:focus-visible { background: var(--bg-elevated); outline: none; }
+.picker-row:focus-visible { background: var(--bg-elevated); outline: none; }
+@media (hover: hover) { .picker-row:hover { background: var(--bg-elevated); } }
 .picker-row.on { color: var(--accent); font-weight: 600; }
 @media (min-width: 900px) {
   .picker-overlay { align-items: center; }
@@ -2087,7 +2088,6 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .set-nav-text .set-hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .set-nav-text .set-hint:empty { display: none; }
 .set-nav-chev { flex-shrink: 0; color: var(--text-muted); }
-.set-nav:active { background: var(--bg-elevated); }
 #set-main .set-signout { margin-top: 20px; }
 .set-page[hidden], #set-main[hidden] { display: none; }
 .set-back { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin: 0 0 0 -8px; padding: 0 8px 0 0; border: none; background: none; color: var(--accent); font: 500 1rem 'Inter', sans-serif; cursor: pointer; }
@@ -2538,7 +2538,6 @@ html.boot-locked #screen-login { visibility: hidden; }
 .section-note { font-size: 0.8125rem; color: var(--text-muted); }
 .account-list { display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 20px; background: var(--bg-card); }
 .acct-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px; border: none; border-radius: 14px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background 0.15s; }
-.acct-row:active { background: color-mix(in srgb, var(--text) 5%, transparent); }
 @media (hover: hover) { .acct-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent); } }
 .acct-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .acct-row-badge { flex: none; display: flex; justify-content: center; width: 52px; }
@@ -2829,7 +2828,6 @@ div.card-due { padding: 4px 0 10px; }
 .txs-group + .txs-group { margin-top: 12px; }
 .txs-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 6px 12px; border: none; border-radius: 16px; background: none; color: var(--text); font: 400 1rem/1.3 'Inter', sans-serif; text-align: left; -webkit-tap-highlight-color: transparent; }
 button.txs-row { cursor: pointer; transition: background 0.15s; }
-button.txs-row:active { background: color-mix(in srgb, var(--text) 6%, transparent); }
 @media (hover: hover) { button.txs-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent); } }
 .txs-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .txs-label { flex: none; }
@@ -2899,3 +2897,9 @@ button.txs-row:active { background: color-mix(in srgb, var(--text) 6%, transpare
 .add-tx-row select, #add-tx-date { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; font-size: 16px; cursor: pointer; }
 .add-tx-row .picker-hit:focus-visible { outline: none; }
 #add-tx-save { width: 100%; min-height: 52px; margin-top: 16px; padding: 0; font-size: 1rem; }
+
+/* ---- Pressing a row in a card: its text and picture dim. No second background inside the card,
+   and no shrinking. Settings rows reach the card's edges, so those fill evenly instead. ---- */
+.act-row > *, .acct-row > *, .txs-row > * { transition: opacity 0.15s; }
+.act-row:active:not(.is-swiping) > *, button.acct-row:active > *, button.txs-row:active > * { opacity: 0.55; }
+button:is(.acct-row, .txs-row, .set-row, .set-nav, .picker-row):active { transform: none; }
