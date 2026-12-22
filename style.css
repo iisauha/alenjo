@@ -2916,3 +2916,56 @@ button:is(.acct-row, .txs-row, .set-row, .set-nav, .picker-row):active { transfo
 .part-more select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; -webkit-appearance: none; appearance: none; }
 .part-more:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
 @media (max-width: 359px) { .part-ways > * { font-size: 0.75rem; } .part-ways small { font-size: 0.625rem; } }
+
+/* An account with an APY has a third line: room between the lines and around them */
+.acct-card-top:has(.account-apy) { padding: 12px 0; }
+.acct-card .account-apy { margin-top: 5px; }
+
+/* ---- Transaction popup: details, money, then whether it counts. Tight enough to fit a phone ---- */
+#txs-main { position: relative; }
+#txs-main .txs-hero { padding: 0 8px 12px; }
+#txs-main .txs-avatar { width: 48px; height: 48px; margin-bottom: 6px; }
+#txs-main .txs-amt { display: flex; justify-content: center; margin: 3px 0 2px; cursor: text; }
+#txs-main .txs-row { min-height: 44px; padding: 3px 12px; }
+#txs-main .txs-group + .txs-group { margin-top: 10px; }
+#txs-main .txs-row:has(small:not(:empty)) { min-height: 52px; }
+#txs-amt-size { visibility: hidden; padding-right: 3px; white-space: pre; }
+#txs-amt-input { position: absolute; inset: 0; width: 100%; padding: 0; border: none; background: none; color: inherit; font: inherit; letter-spacing: inherit; font-variant-numeric: inherit; outline: none; caret-color: var(--accent); }
+#txs-amt-input::placeholder { color: var(--text-muted); opacity: 0.6; }
+.txs-undo { position: absolute; top: -8px; right: -4px; min-width: 44px; min-height: 44px; padding: 0 8px; border: none; background: none; color: var(--accent); font: 500 0.875rem 'Inter', sans-serif; cursor: pointer; }
+.txs-undo[hidden] { display: none; }
+.txs-label small { display: block; margin-top: 2px; font-size: 0.75rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.txs-label small:empty { display: none; }
+.txs-date { position: relative; }
+.txs-date input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+.txs-date:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+#txs-note { flex: 1; min-width: 0; max-height: 4.2em; padding: 0; border: none; background: none; color: var(--text); font: 400 1rem/1.3 'Inter', sans-serif; text-align: right; resize: none; outline: none; overflow-y: auto; }
+#txs-note::placeholder { color: var(--text-muted); }
+.txs-reset { flex: none; min-height: 44px; padding: 0 8px; border: none; background: none; color: var(--accent); font: 500 0.875rem 'Inter', sans-serif; cursor: pointer; }
+.txs-reset[hidden] { display: none; }
+
+/* ---- Breakdown: the list scrolls in its own box, so the page never has to ---- */
+#money-split .part-card { padding: 12px 16px; }
+#txs-body .txs-sec { margin-top: 14px; }
+#parts-list { max-height: max(11rem, calc(100dvh - 37.5rem - max(24px, env(safe-area-inset-top)) - env(safe-area-inset-bottom))); overflow-y: auto; overscroll-behavior: contain; }
+.parts-row { padding: 2px 6px 6px 12px; }
+.parts-row.is-rest { padding-right: 12px; }
+.parts-sub { padding-left: 18px; }
+.parts-cat .txs-dot { flex: none; margin-right: 2px; }
+.parts-all { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; color: var(--accent); font: 500 0.9375rem 'Inter', sans-serif; cursor: pointer; }
+.parts-all select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.parts-all:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 13px; }
+.parts-quick { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 12px 12px; }
+.parts-quick p { flex: 0 0 100%; margin: 0; font-size: 0.8125rem; color: var(--text-muted); }
+.parts-quick button, .parts-quick .parts-all { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; border: none; border-radius: 13px; background: color-mix(in srgb, var(--text) 7%, transparent); font: 400 0.9375rem 'Inter', sans-serif; cursor: pointer; }
+.parts-quick button { color: var(--text); }
+/* "Put back" takes the arrow's place at the end, away from where you tap to type a new amount */
+.txs-row[for="txs-amt-input"] .txs-label { flex: 1; min-width: 0; }
+.txs-row[for="txs-amt-input"] .txs-val { flex: none; }
+.txs-reset { margin-right: -8px; }
+/* Undo, next to Done after a change */
+.txs-foot { display: flex; gap: 10px; }
+.txs-foot .action-sheet-cancel { flex: 1; width: auto; margin: 0; }
+.txs-foot #txs-undo-last { flex: 0 0 34%; color: var(--accent); }
+.txs-foot #txs-undo-last[hidden] { display: none; }
+#txs-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

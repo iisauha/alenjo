@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MwIhONDr9terlVgaDowJvFn9JMHPot58/xw+YcuJny8=' 'sha256-yvYH4vQhXKQUx2BdS0jID8RcuhoiygWYzIP5J2PP21c=' 'sha256-WvEh6WACgVlM9/shvfoweZtZMMCLE57IhrsPAEDmgU8=' 'sha256-HjUR+ktEeBGhEHvPlQdGe60KP0S5GYdkOm+hAdKUVno=' 'sha256-wyxfoJWXHZkdi4Yx9mkcS18RXTiJ9LIZToVt4VqU8k0=' 'sha256-/V+OC+/fp3WYmF8W/dhv8jP1P6ME5WetM8tkoma7esc=' 'sha256-A+/zbYPBdij3C7AdfbaNCjVSxWFATh/M4hTXb+6YPDs=' https://cdn.plaid.com https://cdn.jsdelivr.net; worker-src 'self'; connect-src 'self' https://itkufrockebnlzcroigc.supabase.co wss://itkufrockebnlzcroigc.supabase.co https://*.plaid.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; frame-src https://cdn.plaid.com https://*.plaid.com; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MwIhONDr9terlVgaDowJvFn9JMHPot58/xw+YcuJny8=' 'sha256-yvYH4vQhXKQUx2BdS0jID8RcuhoiygWYzIP5J2PP21c=' 'sha256-WvEh6WACgVlM9/shvfoweZtZMMCLE57IhrsPAEDmgU8=' 'sha256-BMTdQfUftuUmHPuGHcYLnoF67Tx+j+qrE3IfpT7n57E=' 'sha256-wyxfoJWXHZkdi4Yx9mkcS18RXTiJ9LIZToVt4VqU8k0=' 'sha256-/V+OC+/fp3WYmF8W/dhv8jP1P6ME5WetM8tkoma7esc=' 'sha256-A+/zbYPBdij3C7AdfbaNCjVSxWFATh/M4hTXb+6YPDs=' https://cdn.plaid.com https://cdn.jsdelivr.net; worker-src 'self'; connect-src 'self' https://itkufrockebnlzcroigc.supabase.co wss://itkufrockebnlzcroigc.supabase.co https://*.plaid.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; frame-src https://cdn.plaid.com https://*.plaid.com; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -88,7 +88,7 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <!-- Version is stamped by ./release.sh; installed apps compare it with /version.json and update themselves -->
-  <script>var _v = '20261222014550';</script>
+  <script>var _v = '20261222025106';</script>
   <style>
     /* Paint the background and hide every screen until style.css arrives,
        so the raw page never flashes on load */
@@ -96,7 +96,7 @@
     html[data-theme="dark"], html[data-theme="dark"] body { background: #1C1B17; }
     .screen { display: none; }
   </style>
-  <link rel="stylesheet" href="style.css?v=20261222014550">
+  <link rel="stylesheet" href="style.css?v=20261222025106">
 </head>
 <body>
 
@@ -982,15 +982,28 @@
   <div id="tx-action-sheet" class="action-sheet-overlay">
     <div class="action-sheet" role="dialog" aria-modal="true" aria-label="Transaction">
       <div id="txs-main">
+        <button type="button" class="txs-undo" id="txs-undo-all" aria-label="Undo all my changes" hidden>Undo all</button>
         <div class="txs-hero">
           <span class="act-avatar txs-avatar" id="txs-avatar"></span>
           <h2 class="txs-name" id="txs-name"></h2>
-          <div class="txs-amt" id="txs-amt"></div>
+          <label class="txs-amt" id="txs-amt"><span id="txs-amt-sign"></span><span class="part-amt-box"><span id="txs-amt-size" aria-hidden="true"></span><input type="text" id="txs-amt-input" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Amount in dollars"></span></label>
           <p class="txs-line" id="txs-line"></p>
         </div>
-        <div class="txs-group" id="txs-lines"></div>
-        <div class="txs-group" id="txs-lines-2"></div>
-        <button type="button" class="txs-link" id="txs-undo-all" hidden>Undo all my changes</button>
+        <div class="txs-group">
+          <div id="txs-line-name"></div>
+          <label class="txs-row txs-field txs-date"><span class="txs-label">Date<small id="txs-date-sub"></small></span><span class="txs-val"><span id="txs-date-val"></span></span><svg class="txs-go" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><input type="date" id="txs-date-input" aria-label="Date"></label>
+          <div id="txs-line-cat"></div>
+          <label class="txs-row txs-field"><span class="txs-label">Note</span><textarea id="txs-note" rows="1" maxlength="500" placeholder="Add" enterkeyhint="done" aria-label="Note"></textarea></label>
+        </div>
+        <div class="txs-group">
+          <label class="txs-row txs-field" for="txs-amt-input"><span class="txs-label">Amount<small id="txs-amount-sub"></small></span><span class="txs-val"><span id="txs-amount-val"></span></span><button type="button" class="txs-reset" id="txs-amount-reset" hidden>Put back</button><svg class="txs-go" id="txs-amount-go" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></label>
+          <div id="txs-lines-2"></div>
+        </div>
+        <div class="txs-group" id="txs-counts">
+          <label class="txs-row txs-field"><span class="txs-choice-text">Ignore<small id="txs-ignore-sub"></small></span><input type="checkbox" class="set-switch" role="switch" id="txs-ignore"></label>
+          <label class="txs-row txs-field"><span class="txs-choice-text">Reimbursed<small id="txs-reimb-sub"></small></span><input type="checkbox" class="set-switch" role="switch" id="txs-reimb"></label>
+        </div>
+        <p class="txs-hint" id="txs-early" hidden>This is from before you added the account to Alenjo, so it shows in the list but doesn’t count in your totals.</p>
         <button type="button" class="txs-link is-danger" id="btn-delete-tx" hidden>Delete transaction</button>
       </div>
       <div id="txs-page" hidden>
@@ -1025,7 +1038,7 @@
         <button type="button" id="logo-reset" class="signin-link" hidden>Use the automatic logo</button>
       </div>
       </div>
-      <div class="txs-foot"><button type="button" class="action-sheet-cancel" id="action-sheet-cancel">Close</button></div>
+      <div class="txs-foot"><button type="button" class="action-sheet-cancel" id="txs-undo-last" hidden>Undo</button><button type="button" class="action-sheet-cancel" id="action-sheet-cancel">Close</button><span class="sr-only" id="txs-said" aria-live="polite"></span></div>
     </div>
   </div>
 
