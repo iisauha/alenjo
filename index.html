@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MwIhONDr9terlVgaDowJvFn9JMHPot58/xw+YcuJny8=' 'sha256-yvYH4vQhXKQUx2BdS0jID8RcuhoiygWYzIP5J2PP21c=' 'sha256-WvEh6WACgVlM9/shvfoweZtZMMCLE57IhrsPAEDmgU8=' 'sha256-prH8IG8uzeFbVKjis87KDr3Mcs0NRK02ddCKTjJCBKI=' 'sha256-wyxfoJWXHZkdi4Yx9mkcS18RXTiJ9LIZToVt4VqU8k0=' 'sha256-/V+OC+/fp3WYmF8W/dhv8jP1P6ME5WetM8tkoma7esc=' 'sha256-A+/zbYPBdij3C7AdfbaNCjVSxWFATh/M4hTXb+6YPDs=' https://cdn.plaid.com https://cdn.jsdelivr.net; worker-src 'self'; connect-src 'self' https://itkufrockebnlzcroigc.supabase.co wss://itkufrockebnlzcroigc.supabase.co https://*.plaid.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; frame-src https://cdn.plaid.com https://*.plaid.com; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MwIhONDr9terlVgaDowJvFn9JMHPot58/xw+YcuJny8=' 'sha256-yvYH4vQhXKQUx2BdS0jID8RcuhoiygWYzIP5J2PP21c=' 'sha256-WvEh6WACgVlM9/shvfoweZtZMMCLE57IhrsPAEDmgU8=' 'sha256-Ez2C6fAdPKUG0HCYtcunRmZqXfwszFfkEnknO8Rjlic=' 'sha256-wyxfoJWXHZkdi4Yx9mkcS18RXTiJ9LIZToVt4VqU8k0=' 'sha256-/V+OC+/fp3WYmF8W/dhv8jP1P6ME5WetM8tkoma7esc=' 'sha256-A+/zbYPBdij3C7AdfbaNCjVSxWFATh/M4hTXb+6YPDs=' https://cdn.plaid.com https://cdn.jsdelivr.net; worker-src 'self'; connect-src 'self' https://itkufrockebnlzcroigc.supabase.co wss://itkufrockebnlzcroigc.supabase.co https://*.plaid.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; frame-src https://cdn.plaid.com https://*.plaid.com; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -88,7 +88,7 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <!-- Version is stamped by ./release.sh; installed apps compare it with /version.json and update themselves -->
-  <script>var _v = '20261222000053';</script>
+  <script>var _v = '20261222000619';</script>
   <style>
     /* Paint the background and hide every screen until style.css arrives,
        so the raw page never flashes on load */
@@ -96,7 +96,7 @@
     html[data-theme="dark"], html[data-theme="dark"] body { background: #1C1B17; }
     .screen { display: none; }
   </style>
-  <link rel="stylesheet" href="style.css?v=20261222000053">
+  <link rel="stylesheet" href="style.css?v=20261222000619">
 </head>
 <body>
 
@@ -749,24 +749,12 @@
       <div class="manage-cardview" id="manage-cardview">
         <button type="button" class="manage-cardface" id="manage-cardface" aria-label="Show card settings" aria-expanded="false"></button>
         <div id="manage-details" class="manage-details" hidden>
-          <button type="button" class="manage-back-head" id="manage-flip-back" aria-label="Show the card">
-            <span class="manage-back-thumb" id="manage-back-thumb"></span>
-            <span class="manage-back-text"><span>Card settings</span><small>Tap to flip back</small></span>
-          </button>
+          <button type="button" class="manage-cardback" id="manage-flip-back" aria-label="Show the front of the card"></button>
         <div class="manage-group">
+          <button type="button" class="set-row manage-row manage-link" id="bonus-row" data-open-bonus hidden><span>Sign-up bonus<small id="bonus-row-sub"></small></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
           <label class="set-row manage-row manage-field" id="apy-field"><span>Interest rate<small id="apy-hint">Copy it from your bank's app</small></span><span class="manage-suffix"><input type="number" id="apy-input" inputmode="decimal" step="0.01" min="0" max="25" placeholder="4.20"><span>% APY</span></span></label>
-          <label class="set-row manage-row manage-toggle"><span>Hide account</span><input type="checkbox" id="edit-hide" class="set-switch" role="switch"></label>
-          <label class="set-row manage-row manage-toggle"><span>Exclude from balance</span><input type="checkbox" id="edit-exclude" class="set-switch" role="switch"></label>
-        </div>
-        <div id="bonus-section" hidden>
-          <span class="sheet-sec">Sign-up bonus</span>
-          <div class="manage-group bonus-group">
-            <label class="set-row manage-row manage-field" for="bonus-target"><span>Spend target</span><span class="manage-suffix"><span>$</span><input type="number" id="bonus-target" inputmode="decimal" step="any" min="0" placeholder="4,000" enterkeyhint="done"></span></label>
-            <label class="set-row manage-row manage-field bonus-date-row" id="bonus-start-row" for="bonus-start"><span>Start date</span><span class="bonus-date"><input type="date" id="bonus-start"><span class="bonus-date-empty" aria-hidden="true">Choose</span></span></label>
-            <label class="set-row manage-row manage-field" for="bonus-months"><span>Time to complete</span><span class="manage-suffix"><input type="number" id="bonus-months" inputmode="numeric" min="1" max="60" step="1" placeholder="3" enterkeyhint="done"><span>months</span></span></label>
-          </div>
-          <p class="bonus-note" id="bonus-note" aria-live="polite"></p>
-          <button type="button" id="bonus-edit-clear" class="bonus-remove" hidden>Remove bonus</button>
+          <label class="set-row manage-row manage-toggle"><span>Show on Home<small>Off hides it and leaves it out of totals</small></span><input type="checkbox" id="edit-show" class="set-switch" role="switch"></label>
+          <label class="set-row manage-row manage-toggle"><span><span id="edit-count-label">Count in Available</span><small>Off leaves it out of your totals</small></span><input type="checkbox" id="edit-count" class="set-switch" role="switch"></label>
         </div>
         <div id="card-design-picker-section">
           <span class="sheet-sec">Card design</span>
@@ -776,6 +764,17 @@
       </div>
       <button type="button" class="manage-hint" id="manage-hint"><span>Tap the card for its settings</span><small id="manage-hint-what"></small></button>
       <div id="manage-info" class="manage-info"></div>
+      <div id="bonus-section">
+          <button type="button" class="bonus-back" id="bonus-back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span id="bonus-back-name"></span></button>
+          <div id="bonus-hero"></div>
+          <div class="manage-group bonus-group">
+            <label class="set-row manage-row manage-field" for="bonus-target"><span>Spend target</span><span class="manage-suffix"><span>$</span><input type="number" id="bonus-target" inputmode="decimal" step="any" min="0" placeholder="4,000" enterkeyhint="done"></span></label>
+            <label class="set-row manage-row manage-field bonus-date-row" id="bonus-start-row" for="bonus-start"><span>Start date</span><span class="bonus-date"><input type="date" id="bonus-start"><span class="bonus-date-empty" aria-hidden="true">Choose</span></span></label>
+            <label class="set-row manage-row manage-field" for="bonus-months"><span>Time to complete</span><span class="manage-suffix"><input type="number" id="bonus-months" inputmode="numeric" min="1" max="60" step="1" placeholder="3" enterkeyhint="done"><span>months</span></span></label>
+          </div>
+          <p class="bonus-note" id="bonus-note" aria-live="polite"></p>
+          <button type="button" id="bonus-edit-clear" class="bonus-remove" hidden>Remove bonus</button>
+        </div>
       <div class="modal-actions">
         <button id="account-edit-cancel" class="btn-secondary-sm">Cancel</button>
         <button id="account-edit-save" class="btn-primary-sm">Done</button>
@@ -1048,9 +1047,10 @@
         <div class="txs-facts">
           <div class="txs-fact"><span class="txs-fact-label">Status</span><span class="txs-fact-val" id="txs-status"></span></div>
           <div class="txs-fact" id="txs-paid-fact"><span class="txs-fact-label">Paid</span><span class="txs-fact-val" id="txs-paid"></span></div>
-          <button type="button" class="txs-fact" id="txs-cat"><span class="txs-fact-label">Category</span><span class="txs-fact-val"><span id="txs-cat-val"></span><svg class="txs-pen" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg></span></button>
-          <button type="button" class="txs-fact" id="txs-split"><span class="txs-fact-label">Split</span><span class="txs-fact-val"><span id="txs-split-val"></span><svg class="txs-pen" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg></span></button>
+          <button type="button" class="txs-fact" id="txs-cat"><span class="txs-fact-label">Category</span><span class="txs-fact-val"><i id="txs-cat-dot"></i><span id="txs-cat-val"></span><svg class="txs-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><svg class="txs-pen" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg></span></button>
+          <button type="button" class="txs-fact" id="txs-split"><span class="txs-fact-label">Split</span><span class="txs-fact-val"><span id="txs-split-val"></span><svg class="txs-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><svg class="txs-pen" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg></span></button>
         </div>
+        <div class="txs-pick" id="txs-pick" hidden></div>
         <div class="txs-group txs-parts" id="txs-parts" hidden></div>
         <div class="txs-card" id="txs-card" hidden>
           <span class="txs-card-art" id="txs-card-art"></span>

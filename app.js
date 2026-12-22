@@ -1873,6 +1873,7 @@ function setDesignStatus(msg, err) {
   el.hidden = false;
   el.textContent = msg;
   el.classList.toggle('error', !!err);
+  if (err && editingAccountId) showToast(msg);   // started from an account's sheet, where that line isn't visible
 }
 
 var cropperAssetsPromise = null;
@@ -2560,6 +2561,11 @@ async function finalizeDesignUpload(processedBlob) {
   cachedCardDesigns.unshift(ins.data);
   renderCardDesignsSettings();
   setDesignStatus('');
+  // Added from an account's sheet: pick it right away (Done still saves it)
+  if (editingAccountId && accountEditModal.classList.contains('visible')) {
+    renderCardDesignPicker(ins.data.id);
+    renderManageCardFace(cachedAccounts && cachedAccounts.find(function(a) { return a.id === editingAccountId; }));
+  }
   showToast('Design added');
 }
 
@@ -2604,9 +2610,6 @@ function renderCardDesignPicker(selectedId) {
     });
   }
   var html = '<button type="button" class="card-design-option none' + (!selectedId ? ' selected' : '') + '" data-design-id="">None</button>';
-  if (cachedCardDesigns.length === 0) {
-    html += '<div class="card-design-picker-empty">Upload designs in Settings &rarr; Card designs and logos.</div>';
-  } else {
     cachedCardDesigns.forEach(function(d) {
       var takenBy = usedBy[d.id];
       var classes = 'card-design-option';
@@ -2617,7 +2620,7 @@ function renderCardDesignPicker(selectedId) {
         '<div class="card-design-option-img" style="background-image:url(' + esc(d.url) + ')"></div>' +
       '</button>';
     });
-  }
+  html += '<button type="button" class="card-design-add" data-add-design aria-label="Add a card design"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>';
   el.innerHTML = html;
 }
 
@@ -5179,6 +5182,7 @@ function accountInfo(account) {
     tile('Due', formatLiabDate(liab.next_payment_due_date) + '<small>' + (late ? 'overdue' : n < 0 ? '' : n === 0 ? 'today' : n === 1 ? 'tomorrow' : 'in ' + n + ' days') + '</small>', late ? 'liab-urgent' : '');
   };
   if (account.type === 'credit') {
+    html += bonusTile(account);
     var limit = num(account.balance_limit);
     tile('Balance', formatSigned(getDisplayBalance(account, 'credit').amount));
     if (limit) tile('Limit', wholeDollars(limit));
@@ -5361,12 +5365,12 @@ function renderManageCardFace(acct) {
   face.style.backgroundImage = '';
   face.style.backgroundColor = bankCol || '';
   var name = nicknameInput.value.trim() || acct.name || 'Account';
-  var thumb = $('#manage-back-thumb');
-  if (thumb) {
-    thumb.className = 'manage-back-thumb' + (design ? ' has-art' : '');
-    thumb.style.backgroundColor = bankCol || '';
-    thumb.innerHTML = design ? '<img src="' + esc(design.url) + '" alt="">' : bankCol ? '<span class="acct-bank-logo" style="background-image:url(' + esc(pic(logo)) + ')"></span>' : esc((acct.institution || name).charAt(0).toUpperCase());
-  }
+  // The other side: the same color (or a soft blur of your card art) with a stripe
+  var back = $('#manage-flip-back');
+  back.className = 'manage-cardback' + (design ? ' has-art' : bankCol ? ' is-bank' : '');
+  back.style.backgroundColor = bankCol || '';
+  back.innerHTML = (design ? '<img src="' + esc(design.url) + '" alt="">' : '') + '<span class="mcb-stripe"></span>' +
+    '<span class="mcb-foot"><span>' + esc([acct.institution, acct.mask ? shownMask(acct.mask) : ''].filter(Boolean).join(' · ')) + '</span><small>Tap to flip back</small></span>';
   face.innerHTML = design ? '<img src="' + esc(design.url) + '" alt="' + esc(name) + ' card">' :
     '<span class="mcf-bank">' + (bankCol ? '<span class="mcf-logo" style="background-image:url(' + esc(pic(logo)) + ')"></span>' : '') + esc(acct.institution || '') + '</span>' +
     '<span class="mcf-name">' + esc(name) + '</span>' +
@@ -5404,6 +5408,10 @@ function renderManageCardFace(acct) {
   $('#manage-cardface').addEventListener('click', function() { flip(true); });
   $('#manage-hint').addEventListener('click', function() { flip(true); });
   $('#manage-flip-back').addEventListener('click', function() { flip(false); });
+  // The sign-up bonus has its own page, opened from under the card or from the back of it
+  accountEditModal.addEventListener('click', function(e) { if (e.target.closest('[data-open-bonus]')) showBonusPage(true); });
+  $('#bonus-back').addEventListener('click', function() { showBonusPage(false); });
+  $('#card-design-picker').addEventListener('click', function(e) { if (e.target.closest('[data-add-design]')) $('#card-design-upload').click(); });
   // Picking a card design updates the big card right away
   $('#card-design-picker').addEventListener('click', function() {
     setTimeout(function() { renderManageCardFace(cachedAccounts && cachedAccounts.find(function(a) { return a.id === editingAccountId; })); }, 0);
@@ -5425,8 +5433,10 @@ document.addEventListener('click', function(e) {
   $('#apy-hint').hidden = !isDeposit;
   $('#apy-input').value = acct && acct.apy != null ? acct.apy : '';
   fillBonusFields(acct);
-  $('#edit-exclude').checked = !!(acct && acct.exclude_from_totals);
-  $('#edit-hide').checked = !!(acct && acct.is_hidden);
+  $('#edit-count').checked = !(acct && acct.exclude_from_totals);
+  $('#edit-show').checked = !(acct && acct.is_hidden);
+  $('#edit-count-label').textContent = accountHasCard(acct) ? 'Count in Available' : 'Count in totals';
+  accountEditModal.classList.remove('on-bonus');
   $('#manage-title').textContent = 'Manage ' + ((acct && acct.institution) || '') + ' account';
   $('#manage-subtitle').textContent = acct ? [acct.institution, acct.mask ? shownMask(acct.mask) : ''].filter(Boolean).join(' · ') : '';
   $('#manage-name').textContent = nicknameInput.value || (acct && acct.name) || 'Account';
@@ -5440,7 +5450,7 @@ document.addEventListener('click', function(e) {
   $('#manage-details').hidden = hasCard; $('#manage-cardface').hidden = !hasCard;
   $('#manage-cardface').setAttribute('aria-expanded', 'false'); $('#manage-hint').hidden = !hasCard;
   // Say what's on the back, so it isn't mistaken for the payment details on Home
-  $('#manage-hint-what').textContent = acct && acct.type === 'credit' ? 'Sign-up bonus, card design, hide or exclude' : 'Interest rate, card design, hide or exclude';
+  $('#manage-hint-what').textContent = acct && acct.type === 'credit' ? 'Sign-up bonus, card design, what counts' : 'Interest rate, card design, what counts';
   // A small tilt on open hints that the card can be tapped
   var cf = $('#manage-cardface'); cf.classList.remove('hint-tilt'); void cf.offsetWidth; cf.classList.add('hint-tilt');
   renderManageCardFace(acct);
@@ -5505,8 +5515,8 @@ $('#account-edit-save').addEventListener('click', function() {
     if (apyVal !== null && isNaN(apyVal)) apyVal = null;
     var changes = {
       apy: acctNow.type === 'depository' ? apyVal : acctNow.apy || null,
-      exclude_from_totals: $('#edit-exclude').checked,
-      is_hidden: $('#edit-hide').checked
+      exclude_from_totals: !$('#edit-count').checked,
+      is_hidden: !$('#edit-show').checked
     };
     Object.assign(acctNow, changes);
     var settingsId = acctNow.id;
@@ -5535,7 +5545,7 @@ nicknameInput.addEventListener('keydown', function(e) {
   if (e.key === 'Escape') { $('#account-edit-cancel').click(); }
 });
 
-// Sign-up bonus: a section in a credit card's settings (the back of the card), saved with Done
+// Sign-up bonus: its own page in a credit card's sheet, saved with Done
 var bonusTargetIn = $('#bonus-target'), bonusStartIn = $('#bonus-start'), bonusMonthsIn = $('#bonus-months');
 
 function bonusValues() {
@@ -5557,17 +5567,44 @@ function updateBonusFields() {
   $('#bonus-start-row').classList.toggle('is-empty', !v.start);
   $('#bonus-edit-clear').hidden = v.empty;
   var note = 'Purchases from the start date count toward it. Refunds count against the purchase they undo.';
-  if (v.ok) {
-    var end = new Date(v.start + 'T00:00:00');
-    end.setMonth(end.getMonth() + v.months);
-    note = 'Spend ' + formatMoney(v.target) + ' by ' + end.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + '. Refunds count against the purchase they undo.';
-  }
   $('#bonus-note').textContent = note;
   $('#bonus-note').classList.remove('is-problem');
+  renderBonusHero();
+}
+// The top of the bonus page and its row on the back, from what's typed in right now
+function renderBonusHero() {
+  var acct = cachedAccounts && cachedAccounts.find(function(a) { return a.id === editingAccountId; });
+  var v = bonusValues(), b = acct && v.ok ? bonusState(Object.assign({}, acct, { bonus_target_amount: v.target, bonus_start_date: v.start, bonus_months: v.months })) : null;
+  $('#bonus-row-sub').textContent = b ? (b.reached ? 'Earned' : b.expired ? 'Ended ' + formatLiabDate(b.endDate) : formatMoney(b.earned) + ' of ' + wholeDollars(b.target)) : 'Track the spending it takes';
+  if (!b) {
+    $('#bonus-hero').innerHTML = '<div class="bonus-hero"><small>Sign-up bonus</small><p>Add the offer’s spend target and dates, and Alenjo keeps count of what’s left.</p></div>';
+    return;
+  }
+  var left = b.target - b.earned, days = Math.max(1, b.daysLeft), year = ', ' + b.endDate.slice(0, 4);
+  var html = '<div class="bonus-hero"><small>Sign-up bonus</small><b>' + (b.reached ? 'Earned' : formatMoney(left)) + '</b><p>' +
+    (b.reached ? 'You reached the spend target' : b.expired ? 'short when it ended ' + formatLiabDate(b.endDate) + year : 'left to spend by ' + formatLiabDate(b.endDate) + year) + '</p></div>' +
+    '<div class="bonus-prog"><span class="bonus-bar"><i style="width:' + b.pct.toFixed(1) + '%"></i></span><span class="bonus-ends"><span>' + formatMoney(b.earned) + ' spent</span><span>' + wholeDollars(b.target) + '</span></span></div>';
+  if (!b.reached && !b.expired) html += '<div class="bonus-tiles"><div><small>Days left</small><b>' + b.daysLeft + '</b></div><div><small>To spend a day</small><b>' + formatMoney(left / days) + '</b></div></div>';
+  $('#bonus-hero').innerHTML = html;
+}
+function showBonusPage(on) {
+  accountEditModal.classList.toggle('on-bonus', on);
+  if (on) $('#bonus-back-name').textContent = $('#manage-name').textContent;
+  var mc = accountEditModal.querySelector('.modal-card'); if (mc) mc.scrollTop = 0;
+  if (on) $('#bonus-back').focus({ preventScroll: true });
+}
+// Under the card, only when there's a bonus to follow
+function bonusTile(account) {
+  var b = bonusState(account);
+  if (!b) return '';
+  var chev = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+  return '<button type="button" class="bonus-tile" data-open-bonus><span class="bonus-tile-top"><span>Sign-up bonus</span><small>' +
+    (b.reached ? '' : b.expired ? 'Ended ' + formatLiabDate(b.endDate) : b.daysLeft === 0 ? 'Last day' : b.daysLeft + (b.daysLeft === 1 ? ' day left' : ' days left')) + chev + '</small></span><b>' +
+    (b.reached ? 'Earned' : formatMoney(b.target - b.earned) + ' <em>' + (b.expired ? 'short' : 'to go') + '</em>') + '</b><span class="bonus-bar"><i style="width:' + b.pct.toFixed(1) + '%"></i></span></button>';
 }
 function fillBonusFields(acct) {
   var isCredit = !!(acct && acct.type === 'credit');
-  $('#bonus-section').hidden = !isCredit;
+  $('#bonus-row').hidden = !isCredit;
   bonusTargetIn.value = isCredit && acct.bonus_target_amount ? acct.bonus_target_amount : '';
   bonusStartIn.value = isCredit && acct.bonus_start_date ? acct.bonus_start_date : '';
   bonusMonthsIn.value = isCredit && acct.bonus_months ? acct.bonus_months : '';
@@ -5585,13 +5622,12 @@ function bonusEdits(acct) {
 }
 function showBonusProblem() {
   var v = bonusValues(), note = $('#bonus-note');
-  if ($('#manage-details').hidden) $('#manage-cardface').click();
+  showBonusPage(true);
   note.textContent = !(v.target > 0) ? 'Add a spend target, or remove the bonus.'
     : !v.start ? 'Choose a start date, or remove the bonus.'
     : 'Time to complete should be 1 to 60 months.';
   note.classList.add('is-problem');
-  // Wait for the flip, in case the card was showing
-  setTimeout(function() { note.scrollIntoView({ block: 'center' }); }, 200);
+  note.scrollIntoView({ block: 'center' });
 }
 // Shows the change right away; if the save fails, puts it back and says so
 function saveBonus(acct, data) {
@@ -7076,7 +7112,7 @@ document.addEventListener('click', function(e) {
 function openActionSheet(tx) {
   actionTxId = tx.id;
   actionTx = tx;
-  txEditing = false; txDraft = {}; txDraftLogo = undefined;
+  txEditing = false; txDraft = {}; txDraftLogo = undefined; quickPick = null;
   var action = txActions[tx.id] || {};
   renderMonthMove(tx);
   var noteEl = $('#tx-note');
@@ -7137,9 +7173,11 @@ function renderTxSheetInner(tx) {
   $('#txs-amt-sub').textContent = eff.beforeTracking ? 'Before you added this account · not counted' : eff.excluded ? (eff.actionType === 'reimbursed' ? 'Reimbursed · not counted in spending' : 'Ignored · not counted in spending')
     : tx.pending ? 'Pending' : '';
 
+  $('#txs-cat-dot').style.background = eff.parts ? 'none' : categoryColor(normalizeCategory(eff.category));
+  $('#txs-cat-dot').hidden = !!eff.parts;
   $('#txs-cat-val').textContent = eff.parts ? normalizeCategory(eff.parts[0].category) + ' +' + (eff.parts.length - 1) : normalizeCategory(eff.category);
   renderTxParts(eff, income);
-  $('#txs-split-val').textContent = eff.partSplit ? 'By category' : action.split_ways > 1 ? action.split_ways + ' ways' : action.split_portion > 0 ? 'Custom' : 'Off';
+  $('#txs-split-val').textContent = eff.partSplit ? 'By category' : action.split_ways > 1 ? action.split_ways + ' ways' : action.split_portion > 0 ? 'Custom' : 'Just me';
   renderVenmoRequest(tx, eff, action, income);
   document.querySelectorAll('#tx-action-options .action-toggle[data-toggle]').forEach(function(btn) {
     btn.classList.toggle('active', action.action_type === btn.dataset.toggle);
@@ -7173,15 +7211,62 @@ function withTxPreview(fn) {
     if (hadA) txActions[id] = oldA; else delete txActions[id];
   }
 }
-// From a picker: in edit mode, hold the change until Save; otherwise save now
+// From a picker: in edit mode, hold the change until Save; otherwise save now, with Undo
 function stageOrSave(updates) {
   if (!actionTxId) return;
-  if (!txEditing) { saveMultiAction(actionTxId, updates, { quiet: true }); return; }
+  if (!txEditing) {
+    quickTxSave(updates, updates.hasOwnProperty('category_override') ? 'Moved to ' + normalizeCategory(updates.category_override || actionTx.enriched_category_primary || actionTx.category) : 'Saved');
+    return;
+  }
   Object.assign(txDraft, updates);
   if (updates.hasOwnProperty('split_ways') || updates.hasOwnProperty('split_portion') || updates.hasOwnProperty('amount_override')) delete txDraft._amt;
   showMainOptions();
   renderTxSheet(actionTx);
 }
+// Saves a change made without the pencil. Undo puts back only what this change touched.
+function quickTxSave(updates, msg) {
+  var id = actionTxId, saved = txActions[id] || {}, before = {};
+  // Changing something you'd ignored counts it again, same as Save does
+  if ((updates.split_ways || updates.category_override) && (saved.action_type === 'ignored' || saved.action_type === 'reimbursed')) updates.action_type = null;
+  Object.keys(updates).forEach(function(k) { before[k] = saved[k] != null ? saved[k] : null; });
+  saveMultiAction(id, updates, { quiet: true });
+  if (actionTxId === id) { showMainOptions(); renderTxSheet(actionTx); }
+  showToast(msg, { label: 'Undo', run: function() { saveMultiAction(id, before, { quiet: true }); } });
+}
+// The six categories you use most, for money going the same way as this transaction
+function topCategories(tx, current) {
+  var n = {}, income = tx.amount < 0;
+  txData.forEach(function(t) {
+    if ((t.amount < 0) !== income) return;
+    var c = normalizeCategory(getEffectiveTx(t).category);
+    if (c && c !== 'Uncategorized' && !isTransferCategory(c)) n[c] = (n[c] || 0) + 1;
+  });
+  var top = Object.keys(n).sort(function(a, b) { return n[b] - n[a] || a.localeCompare(b); });
+  allCategories().forEach(function(c) { if (top.indexOf(c) < 0 && !isTransferCategory(c)) top.push(c); });
+  return [current].concat(top.filter(function(c) { return c !== current; })).slice(0, 6);
+}
+var quickPick = null;   // 'cat', 'split' or null: which choices are open under the facts
+function renderQuickPick() {
+  var box = $('#txs-pick');
+  if (!actionTx || txEditing) quickPick = null;
+  $('#txs-cat').setAttribute('aria-expanded', quickPick === 'cat');
+  $('#txs-split').setAttribute('aria-expanded', quickPick === 'split');
+  box.hidden = !quickPick;
+  if (!quickPick) { box.innerHTML = ''; return; }
+  var pill = function(attr, label, on, dot) {
+    return '<button type="button" class="txs-pick-btn' + (on ? ' on' : '') + '" ' + attr + ' aria-pressed="' + on + '">' + (dot ? '<i style="background:' + dot + '"></i>' : '') + esc(label) + '</button>';
+  };
+  if (quickPick === 'cat') {
+    var now = normalizeCategory(getEffectiveTx(actionTx).category);
+    box.innerHTML = topCategories(actionTx, now).map(function(c) { return pill('data-pick-cat="' + esc(c) + '"', c, c === now, categoryColor(c)); }).join('') +
+      '<button type="button" class="txs-pick-btn more" data-pick-more>All categories</button>';
+  } else {
+    var a = txActions[actionTx.id] || {}, custom = a.split_portion > 0 || hasPartSplits(a) || a.split_ways > 4;
+    box.innerHTML = [1, 2, 3, 4].map(function(w) { return pill('data-pick-ways="' + w + '"', w === 1 ? 'Just me' : w + ' ways', !custom && (a.split_ways > 1 ? +a.split_ways : 1) === w); }).join('') +
+      '<button type="button" class="txs-pick-btn more" data-pick-more>Other amount</button>';
+  }
+}
+function openSplitEditor() { showSubPicker('#split-picker'); openSplitPicker(); }
 function txCountedAmount(tx) {
   var eff = getEffectiveTx(tx);
   return (eff.isSplit || eff.isAdjusted) && !eff.excluded ? Math.abs(eff.amount) : Math.abs(tx.amount);
@@ -7253,6 +7338,7 @@ function applyTxEditUi() {
   done.textContent = txEditing ? 'Save' : 'Done';
   done.classList.toggle('is-save', txEditing);
   $('#tx-date-input').disabled = !txEditing;
+  renderQuickPick();
   if (!txEditing || !actionTx) return;
   var tx = actionTx;
   var name = $('#txs-name-input');
@@ -7300,11 +7386,42 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(function()
   ['#txs-name-input', '#txs-amt-input'].forEach(function(sel) {
     $(sel).addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); } });
   });
-  $('#txs-cat').addEventListener('click', function() { if (actionTx && txEditing) showRecatPicker(); });
+  // Category and Split open right away. With the pencil on, they open their full pickers and wait for Save.
+  $('#txs-cat').addEventListener('click', function() {
+    if (!actionTx) return;
+    if (txEditing) { showRecatPicker(); return; }
+    if (getEffectiveTx(actionTx).parts) { openPartsPicker(); return; }
+    quickPick = quickPick === 'cat' ? null : 'cat';
+    renderQuickPick();
+  });
   $('#txs-split').addEventListener('click', function() {
-    if (!actionTx || !txEditing) return;
-    showSubPicker('#split-picker');
-    openSplitPicker();
+    if (!actionTx) return;
+    if (txEditing) { openSplitEditor(); return; }
+    quickPick = quickPick === 'split' ? null : 'split';
+    renderQuickPick();
+  });
+  $('#txs-pick').addEventListener('click', function(e) {
+    var b = e.target.closest('button');
+    if (!b || !actionTx) return;
+    var was = quickPick;
+    quickPick = null;
+    if (b.hasAttribute('data-pick-more')) {
+      if (was === 'cat') { renderQuickPick(); showRecatPicker(); }
+      else { setTxEditing(true); openSplitEditor(); }
+      return;
+    }
+    if (b.classList.contains('on')) { renderQuickPick(); return; }
+    if (was === 'cat') {
+      var c = b.dataset.pickCat;
+      stageOrSave({ category_override: c === normalizeCategory(actionTx.enriched_category_primary || actionTx.category) ? null : c });
+      return;
+    }
+    // An even split replaces a custom amount, and any splits on parts of a breakdown
+    var ways = +b.dataset.pickWays, a = txActions[actionTx.id] || {};
+    var upd = { split_ways: ways > 1 ? ways : null, split_portion: null };
+    if (ways > 1) upd.amount_override = null;
+    if (hasPartSplits(a)) upd.category_parts = partsWithoutSplits(a);
+    quickTxSave(upd, ways > 1 ? 'Split ' + ways + ' ways' : 'Split removed');
   });
 })();
 
@@ -8194,6 +8311,7 @@ async function saveMultiAction(txId, updates, opts) {
       console.error('Failed to save action:', result.error);
       if (previous && Object.keys(previous).length) txActions[txId] = previous; else delete txActions[txId];
       renderTransactionMonth();
+      if (actionTx && actionTx.id === txId && !txEditing) renderTxSheet(actionTx);
       showToast("Couldn't save. Check your connection and try again.");
     }
   });
@@ -8305,7 +8423,7 @@ function showToast(msg, action) {
   if (existing) existing.remove();
   clearTimeout(toastTimer);
   var toast = document.createElement('div');
-  toast.className = 'toast' + (action ? ' has-action' : '');
+  toast.className = 'toast' + (action ? ' has-action' : '') + (action && actionSheet.classList.contains('visible') ? ' is-top' : '');   // an open sheet's buttons stay reachable
   toast.setAttribute('role', 'status');
   var text = document.createElement('span');
   text.textContent = msg;

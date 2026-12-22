@@ -1107,13 +1107,6 @@ input.app-input[type="date"]::-webkit-calendar-picker-indicator {
   font-size: var(--text-xs);
 }
 
-.card-design-picker-empty {
-  grid-column: 1 / -1;
-  font-size: var(--text-xs);
-  color: var(--text-muted);
-  padding: 0.5rem 0;
-}
-
 /* Account management in settings (horizontal carousel) */
 
 .accounts-manage-list {
@@ -2634,13 +2627,6 @@ button.txs-fact { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 @media (prefers-reduced-motion: reduce) { .hint-tilt, .flip-out, .flip-in { animation: none; } }
 /* Back of the card: a small card to flip back, then the details */
 .manage-details { transform-origin: center; }
-.manage-back-head { display: flex; align-items: center; gap: 12px; width: 100%; margin-bottom: 10px; padding: 10px 12px; border: none; border-radius: 14px; background: var(--group-bg); color: var(--text); text-align: left; font: inherit; cursor: pointer; }
-.manage-back-thumb { flex: none; display: flex; align-items: center; justify-content: center; width: 54px; height: 34px; border-radius: 5px; background: var(--sheet-bg); color: var(--text-muted); font-weight: 600; box-shadow: 0 0 0 1px var(--hairline); }
-.manage-back-thumb.has-art { background: none; box-shadow: none; }
-.manage-back-thumb img { width: 100%; height: 100%; object-fit: contain; }
-.manage-back-text { display: flex; flex-direction: column; }
-.manage-back-text span { font-weight: 600; }
-.manage-back-text small { font-size: 0.75rem; color: var(--text-muted); }
 
 /* Set before the first paint when reopening with Face ID: lock screen up, sign-in page never shown */
 html.boot-locked #lock-screen[hidden] { display: flex !important; }
@@ -2652,12 +2638,12 @@ html.boot-locked #screen-login { visibility: hidden; }
 .txs-edit-toggle span { display: none; }
 .txs-edit-toggle.is-on svg { display: none; }
 .txs-edit-toggle.is-on span { display: inline; color: var(--text); }
-/* Viewing: nothing looks or acts editable */
+/* Viewing: only Category and Split can be changed; their small arrow says so */
+#tx-action-sheet .is-editing .txs-chev { display: none; }
 #tx-action-sheet .action-sheet:not(.is-editing) .txs-pen,
 #tx-action-sheet .action-sheet:not(.is-editing) .txs-avatar-badge { display: none; }
 #tx-action-sheet .action-sheet:not(.is-editing) .txs-edit,
 #tx-action-sheet .action-sheet:not(.is-editing) .txs-avatar-btn,
-#tx-action-sheet .action-sheet:not(.is-editing) button.txs-fact,
 #tx-action-sheet .action-sheet:not(.is-editing) .txs-when { pointer-events: none; cursor: default; }
 #tx-action-sheet .action-sheet:not(.is-editing) #tx-date-reset { display: none; }
 /* Editing: same layout as viewing. Everything you can change just gets a small grey pencil
@@ -2779,8 +2765,6 @@ html.boot-locked #screen-login { visibility: hidden; }
 .manage-cardface.is-bank .mcf-bank { display: flex; align-items: center; gap: 10px; }
 .manage-cardface.is-bank .mcf-mask { color: rgba(255,255,255,0.85); }
 .mcf-logo { width: 30px; height: 30px; flex-shrink: 0; border-radius: 8px; background: #FFFFFF center / 80% no-repeat; }
-.manage-back-thumb { position: relative; }
-.manage-back-thumb .acct-bank-logo { top: 50%; left: 50%; transform: translate(-50%, -50%); }
 
 /* Request your share of a split on Venmo */
 .txs-venmo { display: flex; align-items: center; gap: 12px; min-height: 52px; margin: 12px 0 0; padding: 0 16px; border-radius: 14px; background: var(--group-bg); color: var(--text); font-weight: 600; text-decoration: none; -webkit-tap-highlight-color: transparent; }
@@ -3060,3 +3044,60 @@ html.boot-locked #screen-login { visibility: hidden; }
   .act-list .act-day:first-child .act-day-head { padding-top: 0; }
   .act-cats { margin-top: 0; }
 }
+
+/* Category and Split choices, right under the facts */
+#tx-action-sheet button.txs-fact { position: relative; }
+#tx-action-sheet button.txs-fact::after { content: ''; position: absolute; inset: -6px -8px; }   /* 44px touch area */
+.txs-chev { flex: none; margin-left: -2px; color: var(--text-muted); transition: transform 0.2s ease; }
+.txs-fact[aria-expanded="true"] .txs-fact-val, .txs-fact[aria-expanded="true"] .txs-chev { color: var(--accent); }
+.txs-fact[aria-expanded="true"] .txs-chev { transform: rotate(180deg); }
+.txs-fact-val i[hidden] { display: none; }
+.txs-pick { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; padding: 12px; border-radius: 20px; background: var(--group-bg); }
+.txs-pick[hidden] { display: none; }
+.txs-pick-btn { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; border: none; border-radius: 22px; background: var(--sheet-bg); color: var(--text); font: 500 0.875rem 'Inter', sans-serif; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.txs-pick-btn i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.txs-pick-btn.on { background: var(--accent-subtle); color: var(--accent); font-weight: 600; }
+.txs-pick-btn.more { background: none; color: var(--accent); font-weight: 600; }
+.toast.is-top { top: calc(12px + env(safe-area-inset-top)); bottom: auto; }
+
+/* Back of the card */
+.manage-cardback { position: relative; display: flex; flex-direction: column; width: 100%; aspect-ratio: 2.05; margin: 0 0 14px; padding: 0; border: none; border-radius: 16px; overflow: hidden; background: var(--group-bg); color: var(--text); font: 500 0.9375rem/1.3 'Inter', sans-serif; text-align: left; box-shadow: 0 10px 24px rgba(0,0,0,.16), 0 0 0 1px var(--hairline); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.manage-cardback[hidden] { display: none; }
+.manage-cardback.is-bank, .manage-cardback.has-art { color: #FFFFFF; }
+.manage-cardback img { position: absolute; inset: -12%; width: 124%; height: 124%; object-fit: cover; filter: blur(18px) brightness(0.55); }
+.mcb-stripe { position: relative; height: 20%; margin-top: 6%; background: color-mix(in srgb, #000000 42%, transparent); }
+.manage-cardback:not(.is-bank, .has-art) .mcb-stripe { background: color-mix(in srgb, var(--text) 78%, var(--group-bg)); }
+.mcb-foot { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding: 16px 18px; }
+.mcb-foot small { font-size: 0.8125rem; font-weight: 400; opacity: 0.85; }
+.manage-link { width: 100%; border: none; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.manage-link[hidden] { display: none; }
+.manage-link > span { flex: 1; font-weight: 500; }
+.manage-link svg { flex: none; color: var(--text-muted); }
+.manage-link small, .manage-toggle small { display: block; margin-top: 1px; font-size: 0.8125rem; font-weight: 400; color: var(--text-muted); }
+.manage-details .manage-group .manage-row { min-height: 56px; }
+#account-edit-modal .card-design-add { flex: 0 0 88px; display: grid; place-items: center; height: 56px; border: none; border-radius: 9px; background: var(--group-bg); color: var(--accent); cursor: pointer; }
+
+/* Sign-up bonus: a tile under the card and its own page */
+.bonus-tile { display: block; width: 100%; margin: 0 0 8px; padding: 16px; border: none; border-radius: 20px; background: var(--group-bg); color: var(--text); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.bonus-tile-top { display: flex; align-items: center; justify-content: space-between; font-size: 0.875rem; font-weight: 500; color: var(--accent); }
+.bonus-tile-top small { display: inline-flex; align-items: center; gap: 4px; font-size: 0.8125rem; font-weight: 400; color: var(--text-muted); }
+.bonus-tile b { display: block; margin: 4px 0 10px; font: 500 1.625rem/1.1 var(--serif); font-variant-numeric: tabular-nums; }
+.bonus-tile em { font: 400 0.9375rem 'Inter', sans-serif; color: var(--text-muted); }
+.bonus-bar { display: block; height: 6px; border-radius: 5px; background: color-mix(in srgb, var(--text) 11%, transparent); overflow: hidden; }
+.bonus-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+#bonus-section { display: none; }
+#account-edit-modal.on-bonus #bonus-section { display: block; }
+#account-edit-modal.on-bonus :is(.manage-name-row, .manage-subtitle, .manage-cardview, .manage-hint, .manage-info) { display: none; }
+.bonus-back { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-height: 44px; margin-left: -4px; padding: 0 8px 0 0; border: none; background: none; color: var(--accent); font: 500 0.9375rem 'Inter', sans-serif; cursor: pointer; }
+.bonus-back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bonus-hero { padding: 4px 0 20px; text-align: center; }
+.bonus-hero small { font-size: 0.875rem; font-weight: 500; color: var(--accent); }
+.bonus-hero b { display: block; margin: 2px 0 4px; font: 500 3.25rem/1.05 var(--serif); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.bonus-hero p { max-width: 34ch; margin: 4px auto 0; font-size: 0.9375rem; line-height: 1.45; color: var(--text-muted); }
+.bonus-prog { margin: 0 4px 18px; }
+.bonus-prog .bonus-bar { height: 10px; }
+.bonus-ends { display: flex; justify-content: space-between; margin-top: 8px; font-size: 0.8125rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.bonus-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; text-align: center; }
+.bonus-tiles div { padding: 14px 8px; border-radius: 20px; background: var(--group-bg); }
+.bonus-tiles small { display: block; font-size: 0.8125rem; color: var(--text-muted); }
+.bonus-tiles b { font: 500 1.5rem/1.3 var(--serif); font-variant-numeric: tabular-nums; }

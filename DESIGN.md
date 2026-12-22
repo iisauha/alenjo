@@ -308,6 +308,10 @@ Each component lists its look, its states, and the rules that keep it consistent
   share for all parts, so the chips are hidden. The rest's chip hides when nothing is left over.
   Below the group, one line only when it differs: "You count $15.00 of $25.00". Inside any
   picker the date's status line ("Swiped · not posted yet") and Pending step back. No merchant website or map (Plaid's location is too often wrong).
+- Category and Split change without the pencil: each has a small down arrow and opens its choices
+  right under the facts (`.txs-pick`, 44px pills). Category lists the six you use most, then All
+  categories; Split lists Just me to 4 ways, then Other amount. A pick saves at once with Undo, shown
+  at the top of the screen so it never covers the sheet's buttons.
 - The pencil top right turns on editing: a small grey pencil appears next to everything you can
   change, the amount and name are typed in place, and Done becomes Save. Each edit applies to
   this one transaction.
@@ -367,7 +371,12 @@ Each component lists its look, its states, and the rules that keep it consistent
   digits (13, muted), then one line when it matters (interest rate, all-time gain, paused loan).
   Right: the balance (16/600), with "7% used" under it for cards.
 - A sign-up bonus runs under its card's row: one line and a 4px bar.
-- A tap opens the account sheet. The card flips to its settings; the numbers (due date, statement,
+- The card in the account sheet flips to its back (`.manage-cardback`): the same color, or a blur of
+  your card art, with a stripe. Under it: sign-up bonus, Show on Home, Count in Available, card design.
+  Switches say what's on, never what's off.
+- A sign-up bonus is a tile under the card (`.bonus-tile`). It opens the bonus page: what's left in
+  the big serif, progress, days left, what that is a day, then the fields, saved with Done.
+- A tap opens the account sheet. The numbers (due date, statement,
   APR, holdings, loan details) are tiles under it. When each bank was last checked is there too,
   with the oldest time in one line at the bottom of Home.
 
