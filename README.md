@@ -26,7 +26,7 @@ Design: colors, type, components and the design philosophy are in [DESIGN.md](DE
 | App | `index.html`, `app.js`, `style.css` | The whole app, plain JavaScript (no build step). Served by GitHub Pages from `main` at alenjo.com (`CNAME`). |
 | Service worker | `sw.js` | Notifications only (no offline caching, so it never serves an old version). |
 | Excel export | `xlsx-export.js` | Builds the .xlsx (table, summary with live formulas, charts). Loaded on demand. |
-| Vendored libraries | `vendor/` | supabase-js and Chart.js, pinned copies. `vendor/package.json` lists them so Dependabot can flag updates (not installed with npm). |
+| Vendored libraries | `vendor/` | supabase-js, a pinned copy. `vendor/package.json` lists it so Dependabot can flag updates (not installed with npm). |
 | Loaded from the web | | Plaid Link, Google Fonts (Inter, Newsreader), and the photo cropper (cropperjs from jsDelivr, pinned version with an integrity check, loaded only when you crop). |
 | Database | Supabase Postgres | Row-level security on every table; two-step sign-in enforced by the database (`mfa_satisfied()`). Bank tokens and account details are encrypted. |
 | Server functions | `supabase/functions/` | Supabase Edge Functions (Deno). See below. |
