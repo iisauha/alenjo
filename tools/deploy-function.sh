@@ -18,7 +18,10 @@ while [ "$changed" = 1 ]; do
   changed=0
   for dep in $(grep -ho "\./[a-z]*\.js" "$TMP/supabase/functions/$NAME"/* | sort -u); do
     f=$(basename "$dep")
-    if [ ! -f "$TMP/supabase/functions/$NAME/$f" ]; then cp "supabase/functions/_shared/$f" "$TMP/supabase/functions/$NAME/"; changed=1; fi
+    if [ ! -f "$TMP/supabase/functions/$NAME/$f" ]; then
+      src="supabase/functions/_shared/$f"; [ -f "$src" ] || src="$f"   # seal.js is shared with the app, so it sits at the top
+      cp "$src" "$TMP/supabase/functions/$NAME/"; changed=1
+    fi
   done
 done
 (cd "$TMP" && supabase functions deploy "$NAME" --project-ref "$PROJECT" --no-verify-jwt)

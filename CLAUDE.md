@@ -42,5 +42,6 @@ server functions and how notifications, Plaid costs and sign-in work.
 - Every Plaid call goes through `plaidRequest` in `_shared/plaid.js`. Don't add an endpoint to its allow list that Plaid bills per call or that adds a product (see README, Plaid costs).
 - An edit to a transaction (category, name, logo, amount, date) is saved in `transaction_actions` for that one transaction only.
 - Talk to Supabase through `sb` (and server functions through `fetch`), never a second client for data: Show-off mode wraps both to serve fake data and drop writes.
+- Private columns (`FIELDS` in `seal.js`) are read through `openRows` and saved through `saveRows` in the app, and through a sealer from `_shared/sealer.js` on the server. Never filter or sort on them in the database: once encrypted they are empty there. A new private column goes in `FIELDS`.
 - Colors come from the CSS variables in `style.css`, never hex values in new code.
 - No secrets in the repo. The Supabase anon key, the VAPID public key and the logo.dev publishable key in `app.js` are public by design; everything else is a function secret or in Vault.

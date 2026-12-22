@@ -2,6 +2,7 @@
 // sure each transaction notifies once, holds them during quiet hours, and
 // sends to every device where you allowed notifications.
 import { sendPush } from './webpush.js';
+import { sealerFor } from './sealer.js';
 
 const DEFAULTS = { purchases: true, deposits: true, card_payments: true, transfers: true, bills: true, min_amount: 0, quiet: true, quiet_start: 22, quiet_end: 7, tz: 'America/New_York' };
 
@@ -139,7 +140,12 @@ export async function deliver(admin, userId, items) {
   const due = want.filter((t) => fresh.has(t.id) && !(t.pending_id && seenPending.has(t.pending_id)));
   if (!due.length) return { sent: 0, already: want.length };
   const hold = async (list, extra) => {
-    const { error: e } = await admin.from('push_queue').insert(list.map((t) => ({ user_id: userId, item: { ...t, ...extra } })));
+    const sealer = await sealerFor(userId);
+    const rows = await Promise.all(list.map(async (t) => {
+      const item = { ...t, ...extra };
+      return { user_id: userId, item: sealer.on ? { sealed: await sealer.sealValue('push_queue', item) } : item };
+    }));
+    const { error: e } = await admin.from('push_queue').insert(rows);
     if (e) console.error('could not hold notifications', e.message);
   };
   if (inQuietHours(s)) { await hold(due, {}); return { queued: due.length }; }
@@ -163,6 +169,10 @@ export async function flushQueues(admin) {
     const s = await settingsFor(admin, uid);
     if (inQuietHours(s)) continue;
     const list = byUser[uid];
+    try {
+      const sealer = await sealerFor(uid);
+      for (const r of list) if (r.item.sealed) r.item = await sealer.openValue('push_queue', r.item.sealed);
+    } catch (e) { console.error('flush: could not unlock', e.message); continue; }
     // Held overnight -> one summary. Only retries of a failed send -> sent as they were.
     const overnight = list.some((r) => !r.item.retry);
     // Cleared once it reaches your phone (or there's no phone to send to). If the push service

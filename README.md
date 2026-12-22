@@ -14,7 +14,7 @@ Design: colors, type, components and the design philosophy are in [DESIGN.md](DE
 ## Contents
 
 [How it fits together](#how-it-fits-together) · [Repo layout](#repo-layout) ·
-[Inside app.js](#inside-appjs) · [Database](#database) · [Server functions](#server-functions) ·
+[Inside app.js](#inside-appjs) · [Database](#database) · [Encrypted data](#encrypted-data) · [Server functions](#server-functions) ·
 [Plaid costs](#plaid-costs) · [Notifications](#notifications) · [Sign-in and security](#sign-in-and-security) ·
 [History and "counts from"](#history-and-counts-from) · [Show-off mode](#show-off-mode) ·
 [Making changes](#making-changes) · [Repo status](#repo-status)
@@ -28,7 +28,7 @@ Design: colors, type, components and the design philosophy are in [DESIGN.md](DE
 | Excel export | `xlsx-export.js` | Builds the .xlsx (table, summary with live formulas, charts). Loaded on demand. |
 | Vendored libraries | `vendor/` | supabase-js, a pinned copy. `vendor/package.json` lists it so Dependabot can flag updates (not installed with npm). |
 | Loaded from the web | | Plaid Link, Google Fonts (Inter, Newsreader), and the photo cropper (cropperjs from jsDelivr, pinned version with an integrity check, loaded only when you crop). |
-| Database | Supabase Postgres | Row-level security on every table; two-step sign-in enforced by the database (`mfa_satisfied()`). Bank tokens and account details are encrypted. |
+| Database | Supabase Postgres | Row-level security on every table; two-step sign-in enforced by the database (`mfa_satisfied()`). Bank tokens and account details are encrypted, and so is everything in [Encrypted data](#encrypted-data) once it is switched on. |
 | Server functions | `supabase/functions/` | Supabase Edge Functions (Deno). See below. |
 | Bank data | Plaid | Transactions, balances, liabilities, investment holdings. Balances are shown exactly as Plaid sends them (no adjusting for rounding). |
 | Logos | logo.dev | Store and bank logos. The publishable key is in `app.js`; the secret key stays on the server. |
@@ -39,6 +39,7 @@ Design: colors, type, components and the design philosophy are in [DESIGN.md](DE
 |---|---|
 | `index.html` | Every screen and popup, the Content-Security-Policy, and small inline scripts (theme before first paint, version, error fallback). |
 | `app.js` | All app code in one file, wrapped in one function. See [Inside app.js](#inside-appjs). |
+| `seal.js` | Locks and unlocks saved data. The same file runs in the app and in the server functions. See [Encrypted data](#encrypted-data). |
 | `style.css` | All styles. Theme colors are CSS variables at the top (`:root` and `:root[data-theme="dark"]`). |
 | `xlsx-export.js`, `sw.js` | Excel export and the notification service worker. |
 | `manifest.json`, `icon-*.png`, `apple-touch-icon.png`, `favicon.ico`, `alenjo*.png` | Home Screen app details, icons and the logo. |
@@ -61,6 +62,7 @@ One file, split by `// ====` section headers, in this order:
 |---|---|
 | Supabase init, Show-off mode | The Supabase client, and the fake-data layer around it (see Show-off mode). |
 | Beta gate + signup, Auth, Password reset | Invite code, sign-up, sign-in with password or Face ID, two-step code, reset link. |
+| Encrypted data | Gets your key after sign-in, unlocks what loads and locks what you save. |
 | Auto-update | Compares `version.json` with the running version and reloads when it changes. |
 | Face ID, Resume, Auto logout | Passkeys, the lock screen when you come back, and locking after you step away. |
 | Screens & tabs, Settings pages | Home, Activity and Settings tabs; Settings is a short list that opens one page per row. |
@@ -93,13 +95,57 @@ and writes need a session that passed two-step sign-in. The main tables:
 | `investment_holdings`, `investment_securities` | Holdings and the securities they refer to. |
 | `card_designs`, `custom_logos`, `image_cache` | Card art, logos you uploaded, and cached pictures. |
 | `notification_settings`, `push_devices`, `push_queue`, `notified_transactions`, `bill_reminders_sent` | Notification switches, devices, held messages, and what was already sent. |
-| `mfa_backup_codes`, `mfa_recovery_log` | Two-step sign-in backup codes (hashed) and the recovery log. |
+| `mfa_backup_codes`, `mfa_recovery_log` | Two-step sign-in backup codes (hashed, plus an encrypted copy) and the recovery log. |
 | `signup_tickets`, `beta_code_attempts` | Sign-up with an invite code, and its rate limit. |
 | `info_pages` | Privacy, Security and FAQ pages shown inside the app (signed in only). |
+| `key_log` | Each time a data key was given out or a bulk encryption job ran, kept 90 days. Server only. |
 
 Two tables are no longer used by any code: `merchant_logos` (store-wide logo picks, replaced by
 per-transaction logos on November 24, 2026) and `mfa_recovery_codes` (empty, replaced by
 `mfa_backup_codes`). They are left in place until someone decides to drop them.
+
+## Encrypted data
+
+What people save is locked before it is stored, with a key the database never sees, so someone
+reading the database (the dashboard, SQL, or an assistant connected to it) gets scrambled text.
+It stays off until the `DATA_KEY` secret is set. Until then everything is saved as it always was.
+
+- **What is covered:** the private columns of `synced_transactions`, `transaction_actions`,
+  `category_budgets`, `user_category_map`, `liabilities`, `investment_holdings`,
+  `investment_securities` and waiting notifications in `push_queue`. The exact list is `FIELDS` in
+  `seal.js`. Ids, times, statuses and row counts stay readable, because syncing needs them.
+- **Not covered yet:** account names and balances and bank tokens use the older encryption, whose
+  key is in Supabase Vault, so anyone who can run SQL as an admin can still unlock them. Which bank
+  is connected, nicknames, profile names and photos are not encrypted.
+- **How:** each person's key is made from `DATA_KEY` and their user id (HKDF-SHA256). A row's
+  private columns become one AES-256-GCM value in `sealed`, tied to that person and table, so it
+  can't be moved to another. Budget and category names are part of a primary key, so they become
+  scrambled labels (HMAC) instead.
+- **In the app:** `data-key` gives a signed-in person their own key after two-step sign-in. It
+  stays in memory only. If it can't be fetched, Activity says so and nothing is overwritten.
+- **The limit:** Alenjo's server can unlock data, because it has to sync banks and send
+  notifications while the app is closed. Someone who can change the server functions or read their
+  secrets could too. This is not end-to-end encryption.
+- **Losing `DATA_KEY` loses** edits, notes, budgets, categories and transactions added by hand.
+  Keep it in a password manager. A forgotten password or lost phone is fine: the key
+  comes from the server, not from the password.
+
+Secrets: `DATA_KEY` (32 random bytes or more, base64) and `DATA_ONLY` (who has readable copies turned off:
+empty for nobody, `all`, or user ids separated by commas).
+
+**Switching it on**, in this order, with a backup taken first:
+
+1. Deploy `data-key`, `seal-data`, `sync-transactions` and `push`, then apply the migrations. Nothing
+   changes yet. The app can be published before or after.
+2. Set `DATA_KEY`. New saves now keep an encrypted copy next to the readable one.
+3. Run `seal-data` with `fill`, then `check`. Every row must match.
+4. Give installed apps a few days to update, then set `DATA_ONLY` to one user id, later to `all`.
+   From then on saves are encrypted only.
+5. Run `seal-data` with `erase`. It clears a readable copy only if the encrypted one unlocks and
+   matches. Then `VACUUM FULL` those tables, and delete the backup once you're sure.
+
+To back out, empty `DATA_ONLY` and run `restore`. `seal-data` takes `{action, user_id}` with
+the cron secret in `x-cron-secret`, and answers with counts only.
 
 ## Server functions
 
@@ -109,6 +155,8 @@ per-transaction logos on November 24, 2026) and `mfa_recovery_codes` (empty, rep
 | `sync-transactions` | app, `plaid-webhook` | Pull new transactions, balances, holdings, liabilities |
 | `plaid-webhook` | Plaid | Signed webhooks; runs the sync (tried twice), which notifies |
 | `push` | app, cron | Test push, quiet-hours flush, payment due reminders |
+| `data-key` | app | Gives you your own encryption key, after two-step sign-in |
+| `seal-data` | by hand | Encrypts, checks, erases or restores saved data in bulk (counts only) |
 | `cleanup-items` | app | Remove a bank connection |
 | `delete-account` | app | Delete your account and everything in it |
 | `mfa-recovery` | app | Backup codes and email recovery for two-step sign-in |
@@ -117,13 +165,16 @@ per-transaction logos on November 24, 2026) and `mfa_recovery_codes` (empty, rep
 
 Shared code lives in `supabase/functions/_shared/`: `plaid.js` (the only way the server talks to
 Plaid, with the billing guard below), `notify.js` (who gets notified, quiet hours, retries),
-`webpush.js` (Web Push encryption and VAPID) and `bills.js` (payment due reminders).
+`webpush.js` (Web Push encryption and VAPID), `bills.js` (payment due reminders), `sealer.js` (who
+gets which key), `sealdata.js` (the bulk jobs) and `reconnect.js` (moves your history and edits to
+the new account when a bank is connected again).
 
 Scheduled jobs (pg_cron) call `push` with a secret from Vault: `push-flush-quiet-hours` every
 15 minutes and `bill-reminders` every hour (each person's reminders go out at 9 AM their time).
 
 Function secrets (set in Supabase, never in this repo): `PLAID_CLIENT_ID`, `PLAID_SECRET`,
-`PLAID_ENV`, `PLAID_REDIRECT_URI`, `LOGO_DEV_SECRET`, `BETA_CODE`. Supabase provides `SUPABASE_URL`,
+`PLAID_ENV`, `PLAID_REDIRECT_URI`, `LOGO_DEV_SECRET`, `BETA_CODE`, and `DATA_KEY` and
+`DATA_ONLY` ([Encrypted data](#encrypted-data)). Supabase provides `SUPABASE_URL`,
 `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` itself. The push keys (VAPID) and the cron
 secret live in Supabase Vault.
 

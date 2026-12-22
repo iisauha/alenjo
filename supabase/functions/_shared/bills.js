@@ -3,6 +3,7 @@
 // quiet hours). Due dates and amounts come from Plaid Liabilities, which the
 // sync already saves. A bill that is paid, or that has nothing owed, stays quiet.
 import { settingsFor, inQuietHours, sendToUser } from './notify.js';
+import { sealerFor, allRows } from './sealer.js';
 
 export const SEND_HOUR = 9;
 const DAY = 86400000;
@@ -90,13 +91,23 @@ export async function sendBillReminders(admin, { dry = false, asOf = null, now =
       if (!s.bills) continue;
       if (localHour(s.tz, now) < SEND_HOUR || inQuietHours(s)) continue;
     }
-    const list = byUser[uid];
+    // Encrypted cards and loans are unlocked here, so their due date is checked here too
+    let list, sealer;
+    try {
+      sealer = await sealerFor(uid);
+      list = (await sealer.openAll('liabilities', byUser[uid]))
+        .filter((r) => r.next_payment_due_date >= addDays(today0, -2) && r.next_payment_due_date <= addDays(today0, 4));
+    } catch (e) { console.error('bill reminders: could not unlock', e.message); continue; }
+    if (!list.length) continue;
     const ids = list.map((r) => r.plaid_account_id).filter(Boolean);
     let payments = [];
     if (ids.length) {
-      const { data } = await admin.from('synced_transactions').select('plaid_account_id, date, amount, category')
-        .eq('user_id', uid).in('plaid_account_id', ids).lt('amount', 0).gte('date', addDays(today, -60));
-      payments = data || [];
+      // An unlock or read that fails stops here: without the payments, a paid bill would look unpaid
+      try {
+        const rows = await allRows(() => admin.from('synced_transactions').select('*')
+          .eq('user_id', uid).in('plaid_account_id', ids).order('id'));
+        payments = (await sealer.openAll('synced_transactions', rows)).filter((t) => Number(t.amount) < 0 && t.date >= addDays(today, -60));
+      } catch (e) { console.error('bill reminders: could not read payments', e.message); continue; }
     }
     const due = [];
     for (const r of list) {

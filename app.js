@@ -262,6 +262,94 @@ async function fetchAllRows(buildQuery) {
 }
 
 // ============================================
+// ENCRYPTED DATA (see seal.js and README, Encrypted data)
+// ============================================
+// Your key comes from the server after sign-in (and the two-step code) and stays in memory only.
+// While encryption is off, or not set up yet, everything here passes rows through unchanged.
+var sealerGot = null;   // { uid, at, sealer }
+var sealerAsk = null;
+var SEALER_FRESH = 10 * 60 * 1000;   // ask again now and then: encryption may have been switched on
+async function askSealer(uid) {
+  // Before the database has room for encrypted rows there is nothing to ask for
+  var probe = await sb.from('synced_transactions').select('sealed').limit(1);
+  if (probe.error && probe.error.code === '42703') return AlenjoSeal.create(uid, null, false);
+  if (probe.error) throw new Error(probe.error.message);
+  var session = (await sb.auth.getSession()).data.session;
+  if (!session || session.user.id !== uid) throw new Error('Signed out');
+  var stop = new AbortController(), timer = setTimeout(function() { stop.abort(); }, 12000);
+  try {
+    var res = await fetch(SUPABASE_URL + '/functions/v1/data-key', {
+      method: 'POST', signal: stop.signal,
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + session.access_token, 'apikey': SUPABASE_ANON_KEY },
+      body: '{}'
+    });
+    if (!res.ok) throw new Error('Key not available (' + res.status + ')');
+    var k = await res.json();
+    return await AlenjoSeal.create(uid, k.key, k.only);
+  } finally { clearTimeout(timer); }
+}
+function getSealer() {
+  var uid = currentUser && currentUser.id;
+  if (!uid) return Promise.reject(new Error('Signed out'));
+  var got = sealerGot && sealerGot.uid === uid ? sealerGot : null;
+  if (got && Date.now() - got.at < SEALER_FRESH) return Promise.resolve(got.sealer);
+  if (!sealerAsk || sealerAsk.uid !== uid) {
+    var ask = sealerAsk = { uid: uid };
+    ask.p = askSealer(uid).then(function(s) {
+      sealerGot = { uid: uid, at: Date.now(), sealer: s };
+      return s;
+    }, function(e) {
+      if (got) return got.sealer;   // the key never changes, so the one we have still works
+      throw e;
+    }).then(function(s) { if (sealerAsk === ask) sealerAsk = null; return s; }, function(e) { if (sealerAsk === ask) sealerAsk = null; throw e; });
+  }
+  return sealerAsk.p;
+}
+// Loaded rows with their private columns filled in. result: { data, error } from a query.
+async function openRows(table, result) {
+  if (demo || result.error || !result.data) return result;
+  try {
+    var needsKey = result.data.some(function(r) { return r.sealed && !AlenjoSeal.readable(table, r); });
+    var s = needsKey ? await getSealer() : await AlenjoSeal.create('', null, false);
+    return { data: await s.openAll(table, result.data), error: null };
+  } catch (e) {
+    console.error('Could not unlock', table, e);
+    return { data: null, error: { message: 'Could not unlock your data', locked: true } };
+  }
+}
+// Saves go out in the order you made them, even though each is encrypted first
+var saveOrder = Promise.resolve();
+function inOrder(prepare, send) {
+  var ready = saveOrder.then(prepare);
+  saveOrder = ready.catch(function() {});
+  return ready.then(send).catch(function(e) { console.error('Save', e); return { data: null, error: { message: String((e && e.message) || e) } }; });
+}
+function saveRows(table, rows, onConflict) {
+  if (demo) return Promise.resolve({ data: null, error: null });
+  return inOrder(async function() { return (await getSealer()).sealAll(table, rows); },
+    function(sealed) { return sb.from(table).upsert(sealed, { onConflict: onConflict }); });
+}
+// Budgets are found by category name, which is a scrambled label once encrypted: delete either form
+function deleteBudget(cat, month, side) {
+  if (demo) return Promise.resolve({ data: null, error: null });
+  return inOrder(async function() { return (await getSealer()).keys(cat); }, function(keys) {
+    var q = sb.from('category_budgets').delete().in('category', keys);
+    if (month) q = q.eq('month', month).eq('direction', side);
+    return q;
+  });
+}
+// Every transaction since a day ('YYYY-MM-DD'), newest first. The day can be encrypted, so the
+// database can't filter or sort by it; it's done here.
+async function fetchTransactions(since) {
+  var r = await openRows('synced_transactions', await fetchAllRows(function() { return sb.from('synced_transactions').select('*').order('id'); }));
+  if (r.data) {
+    r.data = r.data.filter(function(t) { return t.date >= since; });
+    r.data.sort(function(a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : (a.id < b.id ? -1 : 1); });
+  }
+  return r;
+}
+
+// ============================================
 // DOM REFS
 // ============================================
 var $ = function(sel) { return document.querySelector(sel); };
@@ -3814,7 +3902,7 @@ async function backgroundSync() {
     var hasBonus = cachedAccounts && cachedAccounts.some(function(a) { return a.type === 'credit' && a.bonus_target_amount; });
     if (hasBonus) {
       var dataStartStr = ymdLocal(await txWindowStart());
-      var txResult = await fetchAllRows(function() { return sb.from('synced_transactions').select('*').gte('date', dataStartStr).order('date', { ascending: false }).order('id'); });
+      var txResult = await fetchTransactions(dataStartStr);
       if (!txResult.error && txResult.data) {
         txData = txResult.data; txHidden = {}; applyCountFrom();
         renderAccounts(cachedAccounts);
@@ -3917,8 +4005,8 @@ async function deleteCustomLogo(id) {
   var logo = customLogoById(id); if (!logo) return;
   customLogos = customLogos.filter(function(l) { return l.id !== id; });
   // Transactions that used it go back to the automatic logo
-  Object.keys(txActions).forEach(function(k) { if (txActions[k] && txActions[k].logo_override === 'custom:' + id) txActions[k].logo_override = null; });
-  await sb.from('transaction_actions').update({ logo_override: null }).eq('user_id', currentUser.id).eq('logo_override', 'custom:' + id);
+  var using = Object.keys(txActions).filter(function(k) { return txActions[k] && txActions[k].logo_override === 'custom:' + id; });
+  for (var i = 0; i < using.length; i++) await saveMultiAction(using[i], { logo_override: null }, { quiet: true });
   await sb.from('custom_logos').delete().eq('id', id);
   sb.storage.from('logos').remove([logo.storage_path]);
   renderCustomLogosSettings();
@@ -4721,10 +4809,10 @@ function saveMonthBudget(month, side, cat, amount) {
   var B = monthBudgets(month, side);
   if (amount == null) {
     delete B[cat];
-    return sb.from('category_budgets').delete().eq('month', month).eq('direction', side).eq('category', cat);
+    return deleteBudget(cat, month, side);
   }
   B[cat] = { kind: 'limit', amount: amount };
-  return sb.from('category_budgets').upsert({ month: month, category: cat, direction: side, kind: 'limit', amount: amount, updated_at: new Date().toISOString() }, { onConflict: 'user_id,month,direction,category' });
+  return saveRows('category_budgets', [{ month: month, category: cat, direction: side, kind: 'limit', amount: amount, updated_at: new Date().toISOString() }], 'user_id,month,direction,category');
 }
 (function wireBudgetSheet() {
   var sheet = $('#budget-sheet');
@@ -4806,7 +4894,7 @@ function saveMonthBudget(month, side, cat, amount) {
         rows.push({ month: bs.month, category: c, direction: side, kind: 'limit', amount: P[c].amount, updated_at: new Date().toISOString() });
       });
     });
-    if (rows.length) sb.from('category_budgets').upsert(rows, { onConflict: 'user_id,month,direction,category' }).then(function(r) { if (r.error) showToast('Couldn’t copy budgets'); });
+    if (rows.length) saveRows('category_budgets', rows, 'user_id,month,direction,category').then(function(r) { if (r.error) showToast('Couldn’t copy budgets'); });
     var BO = monthBudgets(bs.month, 'out');
     bs.order = Object.keys(BO).sort(function(a, b) { return BO[b].amount - BO[a].amount || a.localeCompare(b); });
     renderBudgetSheet(); showToast('Copied ' + rows.length + ' budget' + (rows.length === 1 ? '' : 's'));
@@ -4982,16 +5070,24 @@ var cachedHoldings = null;
 var cachedLiabilities = null;
 
 async function loadHoldings() {
-  var result = await sb.rpc('get_user_holdings');
-  if (result.error) {
-    console.error('Holdings load error:', result.error);
+  if (demo) { cachedHoldings = (await sb.rpc('get_user_holdings')).data || []; return; }
+  var got = await Promise.all(['investment_holdings', 'investment_securities'].map(async function(t) { return openRows(t, await sb.from(t).select('*')); }));
+  var bad = got[0].error || got[1].error;
+  if (bad) {
+    console.error('Holdings load error:', bad);
     return;
   }
-  cachedHoldings = result.data || [];
+  var secs = {}, shown = {};
+  got[1].data.forEach(function(s) { secs[s.security_id] = s; });
+  (cachedAccounts || []).forEach(function(a) { if (!a.is_hidden) shown[a.id] = true; });
+  cachedHoldings = got[0].data.filter(function(h) { return shown[h.account_id]; }).map(function(h) {
+    var s = secs[h.security_id] || {};
+    return Object.assign({}, h, { security_name: s.name, ticker_symbol: s.ticker_symbol, security_type: s.type, close_price: s.close_price });
+  }).sort(function(a, b) { return (Number(b.institution_value) || 0) - (Number(a.institution_value) || 0); });
 }
 
 async function loadLiabilities() {
-  var result = await sb.rpc('get_user_liabilities');
+  var result = await openRows('liabilities', await sb.rpc('get_user_liabilities'));
   if (result.error) {
     console.error('Liabilities load error:', result.error);
     return;
@@ -5970,6 +6066,7 @@ $('#bonus-edit-clear').addEventListener('click', function() {
 var txData = [];
 var txMonths = [];
 var txActions = {};
+var editsFailed = false;   // your edits didn't load: saving now could replace ones we can't see
 
 // Remember which month and account you were looking at (and how far down you
 // were) so leaving for another app doesn't drop you back on this month.
@@ -6037,9 +6134,13 @@ async function loadTransactions() {
   var dataStartStr = ymdLocal(dataStartDate);
 
   // Fetch transactions within data window
-  var result = await fetchAllRows(function() {
-    return sb.from('synced_transactions').select('*').gte('date', dataStartStr).order('date', { ascending: false }).order('id');
-  });
+  var result = await fetchTransactions(dataStartStr);
+  if (result.error && result.error.locked) {
+    txEmpty.hidden = false;
+    txContent.hidden = true;
+    txEmpty.querySelector('p').textContent = 'Couldn’t unlock your transactions. Check your connection and reopen Alenjo. Nothing was lost.';
+    return;
+  }
 
   if (result.error || !result.data || result.data.length === 0) {
     // No cached data — need to sync first
@@ -6085,13 +6186,14 @@ async function loadTransactions() {
   }
 
   // Load user actions and ignore rules
-  var actionsResult = await fetchAllRows(function() { return sb.from('transaction_actions').select('transaction_id, action_type, split_ways, split_portion, amount_override, amount_fixed, category_override, nickname, note, date_override, logo_override, category_parts').order('transaction_id'); });
+  var actionsResult = await openRows('transaction_actions', await fetchAllRows(function() { return sb.from('transaction_actions').select('*').order('transaction_id'); }));
+  editsFailed = !!actionsResult.error;
   txActions = {};
   if (actionsResult.data) {
     actionsResult.data.forEach(function(a) { txActions[a.transaction_id] = a; });
   }
   await loadCustomLogos();
-  var mapResult = await sb.from('user_category_map').select('source, display');
+  var mapResult = await openRows('user_category_map', await sb.from('user_category_map').select('*'));
   catMap = {};
   if (mapResult.data) mapResult.data.forEach(function(r) { catMap[r.source] = r.display; });
   await loadBudgets();
@@ -6352,7 +6454,7 @@ function monthBudgets(month, side) {
   return budgets[month][side];
 }
 async function loadBudgets() {
-  var r = await sb.from('category_budgets').select('month, category, kind, amount, direction');
+  var r = await openRows('category_budgets', await sb.from('category_budgets').select('*'));
   budgets = {};
   (r.data || []).forEach(function(b) { monthBudgets(b.month, b.direction)[b.category] = { kind: b.kind, amount: parseFloat(b.amount) }; });
 }
@@ -7321,7 +7423,7 @@ $('#add-tx-save').addEventListener('click', async function() {
   showToast('Transaction added');
 
   // Save to DB in background
-  sb.from('synced_transactions').insert(row).then(function(result) {
+  saveRows('synced_transactions', [row], 'id').then(function(result) {
     if (result.error) {
       console.error('Insert manual tx error:', result.error);
       txData = txData.filter(function(t) { return t.id !== txId; });
@@ -8356,7 +8458,7 @@ function allCategories() {
 }
 function saveCatMap(rows) {
   rows.forEach(function(r) { catMap[r.source] = r.display; });
-  return sb.from('user_category_map').upsert(rows.map(function(r) { return { source: r.source, display: r.display, updated_at: new Date().toISOString() }; }), { onConflict: 'user_id,source' })
+  return saveRows('user_category_map', rows.map(function(r) { return { source: r.source, display: r.display, updated_at: new Date().toISOString() }; }), 'user_id,source')
     .then(function(res) { if (res.error) showToast('Couldn’t save that category change'); });
 }
 // Rename: every original name that currently shows as oldName now shows as newName
@@ -8372,8 +8474,11 @@ function renameCategory(oldName, newName) {
       var bm = monthBudgets(m, d), b = bm[oldName];
       if (!b || bm[newName]) return;
       bm[newName] = b; delete bm[oldName];
-      sb.from('category_budgets').upsert({ month: m, category: newName, direction: d, kind: b.kind, amount: b.amount, updated_at: new Date().toISOString() }, { onConflict: 'user_id,month,direction,category' })
-        .then(function() { return sb.from('category_budgets').delete().eq('month', m).eq('direction', d).eq('category', oldName); });
+      saveRows('category_budgets', [{ month: m, category: newName, direction: d, kind: b.kind, amount: b.amount, updated_at: new Date().toISOString() }], 'user_id,month,direction,category')
+        .then(function(r) {
+          if (r.error) { showToast('Couldn’t move that budget to the new name'); return; }   // keep the old one
+          return deleteBudget(oldName, m, d);
+        });
     });
   });
 }
@@ -8389,7 +8494,7 @@ function deleteCategory(name) {
   saveCatMap(sources.map(function(s) { return { source: s, display: null }; }));
   var hadBudget = false;
   Object.keys(budgets).forEach(function(m) { ['out', 'in'].forEach(function(d) { if (budgets[m][d][name]) { hadBudget = true; delete budgets[m][d][name]; } }); });
-  if (hadBudget) sb.from('category_budgets').delete().eq('category', name).then(function() {});
+  if (hadBudget) deleteBudget(name);
 }
 // ---- Category page: the ones you pick most first, then all of them ----
 var catEditMode = false, catShowAll = false;
@@ -8492,6 +8597,7 @@ function addTypedCategory(stay) {
 // Unified save that merges updates with existing action state
 async function saveMultiAction(txId, updates, opts) {
   opts = opts || {};
+  if (editsFailed) { showToast('Your edits haven’t loaded yet. Reopen Alenjo and try again.'); return; }
   var existing = txActions[txId] || {};
   var row = {
     user_id: currentUser.id,
@@ -8524,7 +8630,7 @@ async function saveMultiAction(txId, updates, opts) {
 
   // Save to DB in background
   var previous = txActions.hasOwnProperty(txId) && existing !== row ? existing : null;
-  sb.from('transaction_actions').upsert(row, { onConflict: 'user_id,transaction_id' }).then(function(result) {
+  saveRows('transaction_actions', [row], 'user_id,transaction_id').then(function(result) {
     if (result.error) {
       console.error('Failed to save action:', result.error);
       if (previous && Object.keys(previous).length) txActions[txId] = previous; else delete txActions[txId];
@@ -8548,7 +8654,8 @@ function clearTxAction(txId) {
   renderTransactionMonth();
   if (actionTx && actionTx.id === txId) renderTxSheet();
   // Delete from DB in background
-  sb.from('transaction_actions').delete().eq('user_id', currentUser.id).eq('transaction_id', txId).then(function(result) {
+  var uid = currentUser.id;
+  inOrder(function() {}, function() { return sb.from('transaction_actions').delete().eq('user_id', uid).eq('transaction_id', txId); }).then(function(result) {
     if (result.error) console.error('Clear action error:', result.error);
   });
 }
