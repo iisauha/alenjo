@@ -8155,7 +8155,7 @@ function renderParts() {
   if (moneyKey() !== moneySaved) loadParts();
   // How the split and the lines fit together, so the two pages never seem to disagree
   var a = txAct(), total = formatMoney(txTotal(actionTx)), share = txShare(actionTx), back = a.amount_override != null && a.amount_override !== '';
-  $('#parts-note').textContent = !categoryParts(a).length ? 'Give each part of this ' + total + ' its own category.' :
+  $('#parts-note').textContent = !categoryParts(a).length ? 'Give each part of this ' + total + ' its own category.' + (!partsCanSplit ? '' : actionTx.amount < 0 ? ' You can split a part too.' : ' You can split a part too, if someone owes you for it.') :
     hasPartSplits(a) && partsCanSplit && !partsWhole ? 'Your part of these lines is ' + formatMoney(share) + ' of ' + total + '.' :
     partsWhole ? 'Split ' + partsWhole + ' ways, from Split. Change a line to split it differently.' :
     !partsCanSplit ? (back ? 'What was given back comes off every line.' : 'Your ' + formatMoney(share) + ' from Split covers every line.') :
