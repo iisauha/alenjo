@@ -2018,7 +2018,7 @@ input, select, textarea, .app-input { font-size: max(16px, 1rem); }
 .recat-new .btn-primary { width: auto; padding: 0 18px; min-height: 44px; }
 .recat-new .app-input { min-height: 44px; }
 /* Pending: clearly orange, not red */
-:root { --pending: #BD3C00; --pending-fill: #FFA51F; --on-pending: #1C1B17; }
+:root { --pending: #BD3C00; --pending-fill: #F6BC78; --on-pending: #1C1B17; }
 :root[data-theme="dark"] { --pending: #EE9A45; }
 /* Reimbursed / Ignore: compact pills with the icon beside the label */
 .txs-seg .action-toggle { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 8px; min-height: 44px; max-height: 48px; }

@@ -6359,18 +6359,18 @@ function wholeMoney(v) { return formatMoney(v); }   // keeps the cents
 // Spending categories: bright colors only, no browns or grays. These are for categories you made,
 // picked by name, in shades the built-in ones below don't use.
 var CATEGORY_COLORS = [
-  '#0A84FF', '#00A8E8', '#FF6A00', '#6C5CFF', '#FFB300',
-  '#B14BFF', '#E23BD0', '#5AC43A', '#FF4B3E', '#FF2D6F'
+  '#6CA6F5', '#58BDE4', '#F4A066', '#938BF0', '#EBBF4B',
+  '#B58AEE', '#DE8AD3', '#86C770', '#F08478', '#F07F9F'
 ];
-// Income sources: bright greens and teals (money in; the plain green is the app's own)
-var INCOME_COLORS = ['var(--success)', '#22B573', '#12A594', '#5AC43A', '#0FA3B1', '#8BCF1B'];
+// Income sources: soft greens and teals (money in; the plain green is the app's own)
+var INCOME_COLORS = ['var(--success)', '#5DBB8C', '#4DB5A6', '#86C770', '#53B3BF', '#A9CB5C'];
 // Each category keeps one color in every month, on every chart. A category you made gets one
 // picked from its name, so it stays put too.
 var CATEGORY_COLOR = {
-  'Rent & utilities': '#2F6BFF', 'Food & drink': '#FF8A1F', 'Shopping': '#9B4DFF', 'Transportation': '#F5384E',
-  'Medical': '#12A5ED', 'Entertainment': '#F03DA6', 'Personal care': '#FFC400', 'Travel': '#2DBE5B',
-  'Bank fees': '#FF5C39', 'Services': '#5B7BFF', 'Government & charity': '#C535E0', 'Home': '#8BCF1B',
-  'Income': '#D6249F', 'Other': '#00BFD6', 'Uncategorized': '#8FA3FF'
+  'Rent & utilities': '#6E9AF2', 'Food & drink': '#F59B57', 'Shopping': '#A588EE', 'Transportation': '#EF7680',
+  'Medical': '#4FB6E3', 'Entertainment': '#EE86BD', 'Personal care': '#E9B93A', 'Travel': '#62BD82',
+  'Bank fees': '#F2876B', 'Services': '#7F8CEE', 'Government & charity': '#CB82DF', 'Home': '#98C24C',
+  'Income': '#D873AE', 'Other': '#45BDBD', 'Uncategorized': '#9AA8DC'
 };
 function nameHash(name) {
   var h = 0;
