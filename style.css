@@ -1891,7 +1891,7 @@ input, select, textarea, .app-input { font-size: max(16px, 1rem); }
 .action-sheet > .action-sheet-cancel { position: sticky; bottom: 0; z-index: 1; margin-top: 12px; color: var(--text); }
 
 /* Pending: clearly orange, not red */
-:root { --pending: #BD3C00; --pending-fill: #F6BC78; --on-pending: #1C1B17; }
+:root { --pending: #BD3C00; --pending-fill: #D98A2B; --on-pending: #1C1B17; }
 :root[data-theme="dark"] { --pending: #EE9A45; }
 .action-sheet { overflow-x: hidden; }
 /* Split and adjusted tags */
