@@ -2568,7 +2568,9 @@ html.boot-locked #screen-login { visibility: hidden; }
 .act-bar-col { height: 88px; }
 .act-legend { display: flex; width: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
 .act-legend::-webkit-scrollbar { display: none; }
-.act-leg-page { flex: 0 0 100%; display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: 0 4px; padding: 0 4px; scroll-snap-align: start; }
+.act-leg-page { flex: 0 0 100%; min-width: 0; box-sizing: border-box; padding: 0 4px; scroll-snap-align: start; }
+.act-leg-row { display: flex; flex-wrap: nowrap; justify-content: center; gap: 4px; }
+.act-leg-page.is-measuring { display: flex; flex-wrap: wrap; align-items: flex-start; }
 .act-leg { display: inline-flex; align-items: center; gap: 7px; min-width: 0; min-height: 40px; border: none; border-radius: 20px; background: transparent; color: var(--text); font: 500 0.875rem 'Inter', sans-serif; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: opacity 0.2s, background 0.2s; }
 .act-leg > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .act-leg i { flex: none; width: 9px; height: 9px; border-radius: 50%; }
