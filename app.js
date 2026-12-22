@@ -7744,7 +7744,7 @@ function txChoice(attrs, title, sub, on, dot) {
 }
 
 // Your part: one amount, typed or picked as an even share. "Your part" means the rest is still owed
-// to you (a split, with a Venmo request); "Given back to you" means it's settled (an adjusted amount).
+// to you (a split, with a Venmo request); "Given back to you" means it's settled (an adjusted amount). Both offer the Venmo request.
 var partBack = false;    // which of the two the amount is
 var partWays = 0;        // your part as an even share, kept while you switch between the two
 var partPick = 0;        // the share picked last, to mark it when it's 5 ways or more
@@ -7819,7 +7819,8 @@ function renderPart() {
   if (err) math.textContent = err;
   else if (all) math.textContent = partBack ? 'Nothing given back yet' : 'All of it counts';
   else math.innerHTML = 'of ' + formatMoney(total) + ' · ' + (tx.amount < 0 ? 'the rest is ' : partBack ? 'your part is ' : 'you’re owed ') + '<b>' + formatMoney(other) + '</b>';
-  var ask = err || partBack || all || tx.amount < 0 ? null : typed ? venmoLink(tx, other, false) : venmoAsk(tx);
+  // Either way you can ask for it: the rest of a split, or the amount given back if it hasn't come yet
+  var ask = err || all || tx.amount < 0 ? null : partBack ? (getEffectiveTx(tx).excluded ? null : venmoLink(tx, shown, false)) : typed ? venmoLink(tx, other, false) : venmoAsk(tx);
   $('#txs-owed').innerHTML = venmoRow(ask);
 }
 function savePart(share, ways) {
