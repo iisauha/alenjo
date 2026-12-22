@@ -3154,6 +3154,7 @@ div.card-due { padding: 4px 0 10px; }
   .account-clip::after { display: none; }
   .card-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; padding: 0; overflow: visible; }
   .acct-card-amt { font-size: 1.125rem; }
+  .card-bonus + .more-word { display: none; }
   .card-dots { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
