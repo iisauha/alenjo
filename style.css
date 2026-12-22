@@ -1399,43 +1399,6 @@ input.app-input[type="date"]::-webkit-calendar-picker-indicator {
   filter: invert(0.8);
 }
 
-/* Add Transaction Form */
-.add-tx-form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-}
-
-.add-tx-amount-row {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.add-tx-currency {
-  color: var(--text-muted);
-  font-size: 1rem;
-  font-weight: 500;
-  flex-shrink: 0;
-}
-
-.add-tx-amount-row .app-input {
-  flex: 1;
-}
-
-.add-tx-select {
-  width: 100%;
-  padding: 0.55rem 0.7rem;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--text);
-  font-size: var(--text-base);
-  font-family: inherit;
-  box-sizing: border-box;
-  -webkit-appearance: none;
-  appearance: none;
-}
 
 /* ================================
    RECURRING TAB
@@ -2164,9 +2127,6 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .set-page-title { margin-top: 8px; }
 
 /* Manual transaction: money out or in */
-.add-tx-dir { display: flex; gap: 2px; padding: 3px; margin-bottom: 4px; border-radius: 10px; background: var(--bg-elevated); }
-.add-tx-dir button { flex: 1; min-height: 36px; border: none; border-radius: 8px; background: transparent; color: var(--text-muted); font: 500 0.875rem 'Inter', sans-serif; cursor: pointer; }
-.add-tx-dir button[aria-pressed="true"] { background: var(--accent-subtle); color: var(--accent); font-weight: 600; box-shadow: inset 0 0 0 1px var(--accent); }
 
 /* Two-step sign-in */
 #mfa-code { text-align: center; letter-spacing: 0.3em; font-variant-numeric: tabular-nums; }
@@ -2594,9 +2554,12 @@ html.boot-locked #screen-login { visibility: hidden; }
 .acct-row-amt { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .acct-row-amt small:not([class^="util"]) { color: var(--text-muted); }
 .acct-row-amt small { font-size: 0.75rem; font-weight: 400; }
-.up-day { flex: none; width: 52px; display: flex; flex-direction: column; align-items: center; gap: 1px; }
-.up-day small { font-size: 0.6875rem; font-weight: 500; color: var(--text-muted); }
-.up-day b { font: 500 1.5rem/1 var(--serif); font-variant-numeric: lining-nums tabular-nums; }
+.up-cal { flex: none; margin: 0 4px; }
+.up-cal-top { fill: var(--accent-subtle); }
+.up-cal-line { fill: none; stroke: color-mix(in srgb, var(--text) 45%, transparent); stroke-width: 1.4; stroke-linecap: round; }
+.up-cal text { text-anchor: middle; }
+.up-cal-month { fill: var(--accent); font: 600 9.5px 'Inter', sans-serif; }
+.up-cal-day { fill: var(--text); font: 500 20px var(--serif); font-variant-numeric: lining-nums; }
 .up-when.is-soon { color: var(--warning); font-weight: 500; }
 .up-when.is-urgent { color: var(--danger); font-weight: 500; }
 .up-none { margin: 0; padding: 16px 12px; font-size: 0.9375rem; color: var(--text-muted); }
@@ -2820,7 +2783,6 @@ div.card-due { padding: 4px 0 10px; }
 .card-dots i.on { background: var(--accent); }
 /* Coming up stays short: tighter rows, three at most until you ask for the rest */
 #list-upcoming .acct-row { min-height: 50px; padding: 5px 10px; }
-#list-upcoming .up-day b { font-size: 1.25rem; }
 .up-more { display: block; min-height: 44px; margin: 0 auto; padding: 0 16px; border: none; background: none; color: var(--accent); font: 500 0.875rem 'Inter', sans-serif; cursor: pointer; }
 .up-more[hidden] { display: none; }
 @media (min-width: 900px) {
@@ -2895,6 +2857,7 @@ button.txs-row:active { background: color-mix(in srgb, var(--text) 6%, transpare
 .txs-seg { display: flex; padding: 3px; margin-bottom: 12px; border-radius: 14px; background: color-mix(in srgb, var(--text) 8%, transparent); }
 .txs-seg button { flex: 1; min-height: 44px; border: none; border-radius: 11px; background: none; color: var(--text-muted); font: 600 0.875rem 'Inter', sans-serif; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .txs-seg button[aria-pressed="true"] { background: var(--group-bg); color: var(--text); }
+:root[data-theme="dark"] .txs-seg button[aria-pressed="true"] { background: color-mix(in srgb, var(--text) 16%, var(--sheet-bg)); }
 .txs-new { display: flex; gap: 8px; margin-top: 12px; }
 .txs-new .app-input { flex: 1; min-width: 0; }
 .txs-new .btn-primary { flex: none; width: auto; min-width: 72px; min-height: 48px; padding: 0 18px; }
@@ -2905,3 +2868,20 @@ button.txs-row:active { background: color-mix(in srgb, var(--text) 6%, transpare
 .parts-ways { flex: none; }
 #logo-picker.framing .txs-sec { display: none; }
 #logo-picker .logo-search { background: var(--group-bg); border-color: transparent; }
+
+/* ---- Add a transaction: the transaction sheet's look, filled in on one screen ---- */
+.add-tx-title { margin: 0; font: 600 1.0625rem 'Inter', sans-serif; letter-spacing: 0; text-align: center; }
+.add-tx-help { margin-top: 4px; text-align: center; }
+.add-tx-amt { display: flex; justify-content: center; margin: 14px 0 16px; font: 500 2.75rem/1.2 var(--serif); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; cursor: text; }
+.add-tx-amt.is-in { color: var(--success); }
+.add-tx-amt-box { position: relative; min-width: 1ch; }
+#add-tx-amt-size { visibility: hidden; padding-right: 3px; white-space: pre; }
+#add-tx-amount { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: none; border-radius: 0; outline: none; background: none; color: inherit; font: inherit; letter-spacing: inherit; font-variant-numeric: inherit; caret-color: var(--accent); }
+#add-tx-amount::placeholder, #add-tx-name::placeholder { color: var(--text-muted); opacity: 1; }
+.add-tx-row { position: relative; }
+.add-tx-row:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+#add-tx-name { flex: 1; min-width: 0; min-height: 40px; padding: 0; border: none; outline: none; background: none; color: var(--text); font: 400 max(16px, 1rem) 'Inter', sans-serif; text-align: right; }
+.add-tx-row .picker-wrap { position: absolute; inset: 0; }
+.add-tx-row select, #add-tx-date { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; font-size: 16px; cursor: pointer; }
+.add-tx-row .picker-hit:focus-visible { outline: none; }
+#add-tx-save { width: 100%; min-height: 52px; margin-top: 16px; padding: 0; font-size: 1rem; }

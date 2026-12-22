@@ -5502,6 +5502,15 @@ function billFor(account, liab) {
   bill.late = days < 0;
   return bill;
 }
+// The due date as a small calendar page, as wide a spot as the card pictures below it
+function calendarIcon(ymd) {
+  var month = MONTH_SHORT[+ymd.slice(5, 7) - 1], day = +ymd.slice(8);
+  return '<svg class="up-cal" width="44" height="44" viewBox="0 0 44 44" role="img" aria-label="' + month + ' ' + day + '">' +
+    '<path class="up-cal-top" d="M3 17V11.5A6 6 0 0 1 9 5.5H35A6 6 0 0 1 41 11.5V17Z"/>' +
+    '<rect class="up-cal-line" x="3" y="5.5" width="38" height="36" rx="6"/>' +
+    '<path class="up-cal-line" d="M11 2.5v5M33 2.5v5"/>' +
+    '<text class="up-cal-month" x="22" y="14.6">' + month + '</text><text class="up-cal-day" x="22" y="35.6">' + day + '</text></svg>';
+}
 var upcomingAll = false;
 $('#upcoming-more').addEventListener('click', function() { upcomingAll = !upcomingAll; renderUpcoming(cachedAccounts || []); });
 function renderUpcoming(accounts) {
@@ -5522,7 +5531,7 @@ function renderUpcoming(accounts) {
     var when = b.late ? 'Overdue' : b.days === 0 ? 'Today' : b.days === 1 ? 'Tomorrow' : 'In ' + b.days + ' days';
     var cls = b.late || b.days <= 3 ? 'is-urgent' : b.days <= 7 ? 'is-soon' : '';
     return '<button type="button" class="acct-row" data-id="' + b.account.id + '">' +
-      '<span class="up-day"><small>' + MONTH_SHORT[+b.due.slice(5, 7) - 1] + '</small><b>' + (+b.due.slice(8)) + '</b></span>' +
+      calendarIcon(b.due) +
       '<span class="acct-row-main"><span class="account-name">' + esc(accountLabel(b.account)) + '</span>' +
         '<span class="account-sub"><span class="up-when ' + cls + '">' + when + '</span>' + (b.note ? ' · ' + b.note : '') + '</span></span>' +
       '<span class="acct-row-amt">' + (b.amount == null ? '' : formatMoney(b.amount)) + '<small>' + b.kind + '</small></span></button>';
@@ -7138,24 +7147,80 @@ var addTxDir = 'out';
 function setAddTxDir(dir) {
   addTxDir = dir;
   document.querySelectorAll('.add-tx-dir button').forEach(function(b) { b.setAttribute('aria-pressed', String(b.dataset.dir === dir)); });
-  var cat = $('#add-tx-category');
-  if (dir === 'in' && cat.value === 'OTHER') cat.value = 'INCOME';
-  if (dir === 'out' && cat.value === 'INCOME') cat.value = 'OTHER';
+  $('#add-tx-sign').textContent = dir === 'in' ? '+$' : '−$';
+  $('#add-tx-amt').classList.toggle('is-in', dir === 'in');
+  var was = $('#add-tx-category').value || 'OTHER';
+  if (dir === 'in' && was === 'OTHER') was = 'INCOME';
+  if (dir === 'out' && was === 'INCOME') was = 'OTHER';
+  fillAddTxCategories(was);
+  showAddTxLines();
 }
-document.querySelectorAll('.add-tx-dir button').forEach(function(b) {
-  b.addEventListener('click', function() { setAddTxDir(b.dataset.dir); });
-});
+// Your categories under the names you gave them, most used first. Plaid's own are saved by
+// code, like the ones your bank sends; ones you made are saved by name.
+function fillAddTxCategories(value) {
+  var opts = [], seen = {};
+  Object.keys(CATEGORY_NAMES).forEach(function(code) {
+    var name = normalizeCategory(code), must = code === value || code === 'OTHER' || code === 'INCOME';
+    if (seen[name] || (name === 'Uncategorized' && !must)) return;
+    seen[name] = true;
+    opts.push({ value: code, name: name });
+  });
+  allCategories().forEach(function(c) { if (!seen[c]) { seen[c] = true; opts.push({ value: c, name: c }); } });
+  var order = topCategories({ amount: addTxDir === 'in' ? -1 : 1 }, '', Infinity);
+  var rank = function(o) { var i = order.indexOf(o.name); return i < 0 ? order.length : i; };
+  opts.sort(function(a, b) { return rank(a) - rank(b); });
+  var sel = $('#add-tx-category');
+  sel.innerHTML = opts.map(function(o) { return '<option value="' + esc(o.value) + '">' + esc(o.name) + '</option>'; }).join('');
+  // Two of Plaid's categories can share one name after a rename: pick that name
+  var pick = opts.find(function(o) { return o.value === value; }) || opts.find(function(o) { return o.name === normalizeCategory(value); });
+  if (pick) sel.value = pick.value;
+}
+// The values shown on the lines; the real controls sit invisibly on top of them
+function showAddTxLines() {
+  var cat = $('#add-tx-category'), acct = $('#add-tx-account'), date = $('#add-tx-date').value;
+  var text = function(sel) { return sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].textContent : ''; };
+  $('#add-tx-cat-text').textContent = text(cat);
+  $('#add-tx-cat-dot').style.background = categoryColor(text(cat));
+  $('#add-tx-acct-text').textContent = text(acct);
+  $('#add-tx-date-text').textContent = !date ? 'Choose' : date === ymdLocal(new Date()) ? 'Today' : txDayText(date);
+  syncPickerLabels();
+}
+// Digits and one decimal point. A comma counts as the decimal point only where it can be one ("12,50").
+function cleanMoneyText(v) {
+  v = v.replace(/[^\d.,]/g, '');
+  if (v.indexOf('.') < 0 && /^\d*,\d{0,2}$/.test(v)) v = v.replace(',', '.');
+  v = v.replace(/,/g, '');
+  var dot = v.indexOf('.');
+  if (dot < 0) return v.slice(0, 7);
+  return v.slice(0, dot).slice(0, 7) + '.' + v.slice(dot + 1).replace(/\./g, '').slice(0, 2);
+}
+function showAddTxAmount() {
+  var el = $('#add-tx-amount'), v = cleanMoneyText(el.value);
+  if (v !== el.value) el.value = v;
+  $('#add-tx-amt-size').textContent = v || '0.00';   // keeps the box as wide as the number, so it stays centered
+}
+(function wireAddTx() {
+  document.querySelectorAll('.add-tx-dir button').forEach(function(b) {
+    b.addEventListener('click', function() { setAddTxDir(b.dataset.dir); });
+  });
+  $('#add-tx-amount').addEventListener('input', showAddTxAmount);
+  ['#add-tx-category', '#add-tx-date', '#add-tx-account'].forEach(function(s) { $(s).addEventListener('change', showAddTxLines); });
+  ['#add-tx-amount', '#add-tx-name'].forEach(function(s) {
+    $(s).addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
+  });
+  // Tapping anywhere on the date line opens the date picker (iOS does this by itself)
+  $('#add-tx-date').addEventListener('click', function() { try { this.showPicker(); } catch (x) {} });
+})();
 
 $('#btn-add-tx').addEventListener('click', function() {
   // Reset form
   $('#add-tx-name').value = '';
   $('#add-tx-amount').value = '';
+  showAddTxAmount();
   $('#add-tx-date').value = ymdLocal(new Date());
   // Only dates Activity shows: from the start of your history through today
   $('#add-tx-date').max = ymdLocal(new Date());
   if (txWindowFrom) $('#add-tx-date').min = txWindowFrom;
-  $('#add-tx-category').value = 'OTHER';
-  setAddTxDir('out');
 
   // Populate account dropdown with Cash first, then linked accounts
   var acctSelect = $('#add-tx-account');
@@ -7175,8 +7240,13 @@ $('#btn-add-tx').addEventListener('click', function() {
     });
   }
 
+  $('#add-tx-category').value = 'OTHER';
+  setAddTxDir('out');
+
   addTxSheet.classList.add('visible');
-  setTimeout(function() { $('#add-tx-name').focus(); }, 100);
+  addTxSheet.querySelector('.action-sheet').scrollTop = 0;
+  // With a mouse and keyboard you can type right away; a phone waits for your tap
+  if (window.matchMedia('(hover: hover)').matches) setTimeout(function() { $('#add-tx-amount').focus(); }, 100);
 });
 
 // Cancel
@@ -7195,8 +7265,8 @@ $('#add-tx-save').addEventListener('click', async function() {
   var acctSelect = $('#add-tx-account');
   var category = $('#add-tx-category').value;
 
-  if (!name) { showToast('Enter a name'); return; }
-  if (!amountVal || amountVal <= 0) { showToast('Enter an amount'); return; }
+  if (!amountVal || amountVal <= 0) { showToast('Enter an amount'); $('#add-tx-amount').focus(); return; }
+  if (!name) { showToast('Enter a name'); $('#add-tx-name').focus(); return; }
   if (!date) { showToast('Pick a date'); return; }
   if (date > ymdLocal(new Date())) { showToast("Pick a date that isn't in the future"); return; }
   if (txWindowFrom && date < txWindowFrom) { showToast('Pick a date in the months Activity shows'); return; }

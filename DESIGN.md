@@ -299,6 +299,13 @@ Each component lists its look, its states, and the rules that keep it consistent
   view). Under 390 wide "so far" is dropped so it stays on one line. The row is 36 tall in every view,
   clear of "Updated today" above.
 
+### Add a transaction (`#add-tx-sheet`)
+- The transaction sheet's look on one screen, because everything is filled in at once: the amount on
+  top (Newsreader 500, 44px, typed in place; "−$" for money out, green "+$" for money in), Money out /
+  Money in, then one group of lines: Name (typed on the line), Category, Date and Account, each opening
+  its picker. Add transaction, then Cancel.
+- Categories go by your own names, most used first. It doesn't open the keyboard by itself on a phone.
+
 ### Transaction sheet (`.txs-*`)
 - One way to change anything: a list of identical lines (label, value, arrow), and each line opens
   one page. No pencil, no edit mode, no Save button.
@@ -404,8 +411,9 @@ Each component lists its look, its states, and the rules that keep it consistent
   bottom of Home.
 
 ### Coming up (`#section-upcoming`)
-- Card and loan payments still to pay, soonest first: day in serif, name, how soon and the minimum,
-  amount right. `--warning` within 7 days, `--danger` within 3 or overdue.
+- Card and loan payments still to pay, soonest first: the due date as a small calendar page
+  (`calendarIcon`, 44px SVG: thin outline, month on an `--accent-subtle` band, day in serif), name, how
+  soon and the minimum, amount right. `--warning` within 7 days, `--danger` within 3 or overdue.
 - A payment that covers it takes it off the list; a partial one shows what's left. The rules match
   the payment reminders in `_shared/bills.js`: change both together.
 - Three at most, then "Show 2 more".
