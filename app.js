@@ -5509,6 +5509,7 @@ function calendarIcon(ymd) {
     '<path class="up-cal-line" d="M11 2.5v5M33 2.5v5"/>' +
     '<text class="up-cal-month" x="22" y="14.6">' + month + '</text><text class="up-cal-day" x="22" y="35.6">' + day + '</text></svg>';
 }
+var UPCOMING_DAYS = 5;   // Coming up is a reminder: it's only there when a payment is this close, or overdue
 var upcomingAll = false;
 $('#upcoming-more').addEventListener('click', function() { upcomingAll = !upcomingAll; renderUpcoming(cachedAccounts || []); });
 function renderUpcoming(accounts) {
@@ -5517,23 +5518,22 @@ function renderUpcoming(accounts) {
     var l = (a.type === 'credit' || a.type === 'loan') && liabilityFor(a);
     return l ? billFor(a, l) : null;
   }).filter(Boolean);
-  var bills = all.filter(function(b) { return !b.paid; }).sort(function(a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; });
-  sec.hidden = !all.length;
-  if (!all.length) return;
-  $('#upcoming-count').textContent = bills.length ? bills.length + (bills.length === 1 ? ' payment' : ' payments') : '';
+  var bills = all.filter(function(b) { return !b.paid && b.days <= UPCOMING_DAYS; }).sort(function(a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; });
+  sec.hidden = !bills.length;
+  if (!bills.length) return;
+  $('#upcoming-count').textContent = bills.length + (bills.length === 1 ? ' payment' : ' payments');
   // The three soonest; the rest are one tap away
   var more = $('#upcoming-more');
   more.hidden = bills.length <= 3;
   more.textContent = upcomingAll ? 'Show less' : 'Show ' + (bills.length - 3) + ' more';
-  morphInto($('#list-upcoming'), bills.length ? (upcomingAll ? bills : bills.slice(0, 3)).map(function(b) {
+  morphInto($('#list-upcoming'), (upcomingAll ? bills : bills.slice(0, 3)).map(function(b) {
     var when = b.late ? 'Overdue' : b.days === 0 ? 'Today' : b.days === 1 ? 'Tomorrow' : 'In ' + b.days + ' days';
-    var cls = b.late || b.days <= 3 ? 'is-urgent' : b.days <= 7 ? 'is-soon' : '';
     return '<button type="button" class="acct-row" data-id="' + b.account.id + '">' +
       calendarIcon(b.due) +
       '<span class="acct-row-main"><span class="account-name">' + esc(accountLabel(b.account)) + '</span>' +
-        '<span class="account-sub"><span class="up-when ' + cls + '">' + when + '</span>' + (b.note ? ' · ' + b.note : '') + '</span></span>' +
+        '<span class="account-sub"><span class="up-when' + (b.days <= 3 ? ' is-urgent' : '') + '">' + when + '</span>' + (b.note ? ' · ' + b.note : '') + '</span></span>' +
       '<span class="acct-row-amt">' + (b.amount == null ? '' : formatMoney(b.amount)) + '<small>' + b.kind + '</small></span></button>';
-  }).join('') : '<p class="up-none">Nothing left to pay right now.</p>');
+  }).join(''));
 }
 
 // What the account sheet shows besides its settings: both balances for a bank account, and when it

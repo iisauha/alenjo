@@ -180,7 +180,7 @@ titles, names and big amounts, and **Inter** (400 to 700) for everything else. F
   `env(safe-area-inset-*)` on the header, tab bar, sheets and full-screen pages.
 - **Laptop, 900px and wider:** the tab bar becomes a 220px sidebar on the left with the Alenjo
   name on top, and content is centered at up to 1080px wide with 40px sides. The hero number grows
-  to 54.4px. Home puts Coming up in a second column beside the totals and accounts, Activity keeps
+  to 54.4px. Home puts Coming up in a second column beside the totals and accounts when a payment is due soon, Activity keeps
   its summary beside the list, and Settings stops at 720px wide. This is the only breakpoint (`max-width: 899px` is its phone side).
 - **Sheets** slide up from the bottom, full width on a phone (up to 500px on wider screens),
   never taller than the screen minus the status bar, with a sticky Cancel above the home
@@ -413,9 +413,12 @@ Each component lists its look, its states, and the rules that keep it consistent
   bottom of Home.
 
 ### Coming up (`#section-upcoming`)
+- A reminder, not a list to browse: it's only on Home when a payment is due within 5 days or overdue
+  (`UPCOMING_DAYS`). Otherwise the whole section is gone, with no empty message.
 - Card and loan payments still to pay, soonest first: the due date as a small calendar page
   (`calendarIcon`, 44px SVG: thin outline, month on an `--accent-subtle` band, day in serif), name, how
-  soon and the minimum, amount right. `--warning` within 7 days, `--danger` within 3 or overdue.
+  soon and the minimum, amount right. How soon is in `--warning`,
+  `--danger` within 3 days or overdue.
 - A payment that covers it takes it off the list; a partial one shows what's left. The rules match
   the payment reminders in `_shared/bills.js`: change both together.
 - Three at most, then "Show 2 more".
