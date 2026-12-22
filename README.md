@@ -68,9 +68,9 @@ One file, split by `// ====` section headers, in this order:
 | Profile, Card designs, Balance toggle | Name and photo, card art (crop and clean up), long-press to hide amounts. |
 | Settings → Accounts, Appearance, Notifications | Account order and totals, Light / Dark / Adaptive, Web Push setup and switches. |
 | Plaid Link, Load accounts, Bank connection health | Connecting and reconnecting banks, loading accounts, banks that need you to sign in again. |
-| Logo.dev, Balance helpers, Render accounts | Logos, which balance to show, and the Home cards. |
+| Logo.dev, Balance helpers, Render accounts | Logos, which balance to show, the Home account rows and Coming up (what's due, same rules as `_shared/bills.js`). |
 | Home chart, Investment holdings | Available over time under the totals (drag to see a day, 1W to ALL), Assets and Liabilities, budgets, holdings and loans. |
-| Transactions | Activity: month view, chart, category pills, list, search, export. |
+| Transactions | Activity: list, categories and by-day views, search across every month, export. |
 | Add manual transaction, Transaction action sheet | Adding one by hand, and the popup where you edit a single transaction. |
 | Utils | Dates, money formatting and small helpers. |
 
@@ -134,7 +134,7 @@ that is billed per call or would add a product (`/accounts/balance/get`, `/trans
 `/investments/refresh`, `/investments/transactions/get`, Auth, Identity, Enrich and so on), so the
 app only ever uses Transactions, Liabilities and Investments Holdings plus Plaid's free calls.
 Reconnecting (update mode) and Manage are free; removing a bank and adding it again bills twice that
-month. Settings → Billing explains this in the app.
+month. Settings → Plaid fees explains this in the app.
 
 ## Notifications
 
