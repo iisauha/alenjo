@@ -313,7 +313,8 @@ Each component lists its look, its states, and the rules that keep it consistent
   (Pending, "Not counted" or "Your part of $66.35", In store or Online, the account).
 - Two groups of lines: Category, Your part, Date; then Name and logo, Note, Counts in spending
   (Counts in income for money in). "Undo all my changes" shows under them once something changed,
-  Delete transaction only for ones added by hand. Close sticks to the bottom.
+  Delete transaction only for ones added by hand. Close sticks to the bottom, with a gap
+  of the sheet's color above it that a long list fades into.
 - A page (`#txs-page`): back arrow, title, choices with a small explanation and a check on the
   current one, Done. It's at least as tall as the list, so the sheet doesn't jump. The only step
   further in is framing a logo you upload.
@@ -336,9 +337,11 @@ Each component lists its look, its states, and the rules that keep it consistent
   counts). A purchase split evenly opens with every part split that way; a custom split or adjusted
   amount keeps one share for all parts, so the chips are hidden. Picking a category under One puts
   all of it back in one place.
-- Your part: All of it, Half, A third, A quarter, More people (5 and up), Another amount. For money
-  out, the other part is either "Someone owes me" (a split, with Request on Venmo under it) or
-  "Just leave it out" (an adjusted amount).
+- Your part: All of it, Half, A third, A quarter, More people (5 and up). Under them, another
+  amount, for money out as "Your part" or "Given back to you", with the sum under the box as you type
+  ("$14.68 − $5.00", "Your part $9.68"). Given back saves as an adjusted amount, since nobody owes you
+  anymore. For your part, the rest is either "Someone owes me" (a split, with Request on Venmo under
+  it) or "Just leave it out" (an adjusted amount).
 - Date: the day you paid, the day it posted, or any other day. Counts in spending: Yes, No
   reimbursed, No ignored; transfers and purchases from before you added the account say why they
   don't count. No merchant website or map (Plaid's location is too often wrong).
@@ -394,7 +397,8 @@ Each component lists its look, its states, and the rules that keep it consistent
   row is as tall as the card in view, so Home stays short. No outlines, no lines. On a laptop the
   cards sit side by side in a grid.
 - Top: the card design, bank card or logo on the left, name (15/500) over bank and last digits
-  (13, muted), the balance (20/600) on the right. Cards add a 6px bar with "7% used".
+  (13, muted), the balance (20/600) on the right over when it last synced
+  ("Synced 3h ago", 12, muted; only the day once it's older than 24 hours). Cards add a 6px bar with "7% used".
   A running sign-up bonus shares that bar: the balance on top, spending toward the bonus behind it in
   a lighter green, and a tick at the target. Its text is the caption's second line, right
   under "$0.00 of $11,000": "Bonus $0 of $4,000" in green and "by Mar 17" on the right. It doesn't
@@ -409,8 +413,7 @@ Each component lists its look, its states, and the rules that keep it consistent
 - The sign-up bonus is set on the back of the card and has its own page: what's left in the big serif,
   progress, days left, what that is a day, then the fields, saved with Done.
 - Without a card (savings, loans, investments) the sheet is just the settings. Bank accounts show both
-  balances. When each bank was last checked is there too, with the oldest time in one line at the
-  bottom of Home.
+  balances.
 
 ### Coming up (`#section-upcoming`)
 - A reminder, not a list to browse: it's only on Home when a payment is due within 5 days or overdue
