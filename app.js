@@ -666,7 +666,7 @@ async function checkForUpdate() {
       // Full screen, no way around it: the app needs the new version to keep working right
       var bar = $('#update-bar');
       if (bar && bar.hidden) {
-        try { saveTxNote(); } catch (e) {}
+        try { commitTxPage(); } catch (e) {}
         bar.hidden = false;
         document.body.classList.add('update-required');
         var b = $('#btn-update-now'); if (b) b.focus();
@@ -2656,7 +2656,7 @@ function setHideMoney(v) {
   syncMoneyEye();
   if (cachedAccounts) { renderAccounts(cachedAccounts); renderHomeInsights(); }
   if (txData && txData.length) renderTransactionMonth();
-  if (actionTx && actionSheet && actionSheet.classList.contains('visible')) renderTxSheet(actionTx);
+  if (actionTx && actionSheet && actionSheet.classList.contains('visible')) renderTxSheet();
   if (navigator.vibrate) navigator.vibrate(10);
 }
 function syncMoneyEye() {
@@ -6394,7 +6394,7 @@ function refreshAccountNames() {
     Array.prototype.forEach.call(el.options, function(o) { if (byPlaid[o.value]) o.textContent = byPlaid[o.value]; });
   });
   if (txData && txData.length) renderTransactionMonth();
-  if (typeof actionTx !== 'undefined' && actionTx && actionSheet && actionSheet.classList.contains('visible')) renderTxSheet(actionTx);
+  if (typeof actionTx !== 'undefined' && actionTx && actionSheet && actionSheet.classList.contains('visible')) renderTxSheet();
   syncPickerLabels();
 }
 function buildAccountMap() {
@@ -7273,26 +7273,20 @@ function baseCategory(cat) {
 // Split a purchase, then ask for the rest on Venmo: opens Venmo (app on iPhone) with a request
 // for the amount and the store as the note; you pick who in Venmo. Even split: each person's
 // share. Custom split: what you didn't keep.
-function renderVenmoRequest(tx, eff, action, income) {
-  var a = $('#txs-venmo');
-  if (!a) return;
-  var total = Math.abs(+tx.amount || 0), ask = 0, each = false;
-  if (!income && !eff.excluded && total > 0) {
-    if (action.split_ways > 1) {
-      var mine = Math.ceil(total * 100 / action.split_ways) / 100;
-      ask = Math.round((total - mine) / (action.split_ways - 1) * 100) / 100;
-      each = action.split_ways > 2;
-    } else if (action.split_portion > 0) {
-      ask = Math.round((total - +action.split_portion) * 100) / 100;
-    } else if (eff.partSplit) {
-      ask = Math.round(eff.reimbursement * 100) / 100;
-    }
+function venmoAsk(tx) {
+  var action = txActions[tx.id] || {}, eff = getEffectiveTx(tx), total = Math.abs(+tx.amount || 0), ask = 0, each = false;
+  if (tx.amount < 0 || eff.excluded || eff.isAdjusted) return null;
+  if (action.split_portion > 0) {
+    ask = Math.round((total - +action.split_portion) * 100) / 100;
+  } else if (action.split_ways > 1) {
+    ask = Math.round((total - evenShare(total, action.split_ways)) / (action.split_ways - 1) * 100) / 100;
+    each = action.split_ways > 2;
+  } else if (eff.partSplit) {
+    ask = Math.round(eff.reimbursement * 100) / 100;
   }
-  if (!(ask >= 0.01)) { a.hidden = true; return; }
+  if (!(ask >= 0.01)) return null;
   var note = String(action.nickname || tx.merchant_name || tx.name || 'Split').slice(0, 80);
-  a.href = 'https://venmo.com/?txn=charge&amount=' + ask.toFixed(2) + '&note=' + encodeURIComponent(note);
-  $('#txs-venmo-text').textContent = 'Request ' + formatMoney(ask) + (each ? ' each' : '') + ' on Venmo';
-  a.hidden = false;
+  return { url: 'https://venmo.com/?txn=charge&amount=' + ask.toFixed(2) + '&note=' + encodeURIComponent(note), text: 'Request ' + formatMoney(ask) + (each ? ' each' : '') + ' on Venmo' };
 }
 function isTransferCategory(name) {
   return name === 'Transfers in' || name === 'Transfers out' || name === 'Loan & card payments';
@@ -7402,329 +7396,345 @@ document.addEventListener('click', function(e) {
   }, true);
 })();
 
+// The transaction popup. One list of lines (label, value, arrow); each opens one page.
+// Tapping a choice saves it right away, with Undo. What you type saves when you leave the page.
+var txPage = null;   // null: the list. Otherwise 'cat', 'parts', 'part', 'date', 'name', 'note' or 'counts'
+var TX_TITLES = { cat: 'Category', parts: 'Category', part: 'Your part', date: 'Date', name: 'Name and logo', note: 'Note', counts: 'Counts in spending' };
+var TX_GO = '<svg class="txs-go" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+var TX_CHECK = '<svg class="txs-check" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
+
 function openActionSheet(tx) {
   actionTxId = tx.id;
   actionTx = tx;
-  txEditing = false; txDraft = {}; txDraftLogo = undefined; quickPick = null;
-  var action = txActions[tx.id] || {};
-  renderMonthMove(tx);
-  var noteEl = $('#tx-note');
-  noteEl.value = action.note || '';
-  noteEl._orig = noteEl.value;
-  autoGrowNote();
-
-  renderTxSheet(tx);
-
-  // Reset sub-pickers
-  $('#split-picker').hidden = true;
-  $('#parts-picker').hidden = true;
-  $('#recat-picker').hidden = true;
-  $('#edit-picker').hidden = true;
-  $('#logo-picker').hidden = true;
-  $('#tx-action-options').hidden = false;
-
+  txPage = null;
+  renderTxSheet();
+  actionSheet.querySelector('.action-sheet').scrollTop = 0;
   actionSheet.classList.add('visible');
 }
-
-// Fill the transaction sheet (called on open and after every change).
-// In edit mode it shows your unsaved edits on top of what's saved.
-function renderTxSheet(tx) {
-  withTxPreview(function() { renderTxSheetInner(tx); });
-  applyTxEditUi();
+function txAct() { return txActions[actionTxId] || {}; }
+function txBankName(tx) { return tx.enriched_merchant_name || tx.merchant_name || tx.name || 'Unknown'; }
+function txBankCategory(tx) { return normalizeCategory(tx.enriched_category_primary || tx.category); }
+function txDayText(d) {
+  var p = d.split('-'), day = new Date(+p[0], +p[1] - 1, +p[2]);
+  return day.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: day.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined });
 }
-function renderTxSheetInner(tx) {
-  var action = txActions[tx.id] || {}, eff = getEffectiveTx(tx);
-  var bankName = tx.enriched_merchant_name || tx.merchant_name || tx.name || 'Unknown';
-  var name = eff.nickname || bankName;
-  $('#tx-action-merchant').textContent = name;
-  $('#txs-name-adj').hidden = !eff.nickname;
-  $('#txs-name-adj').textContent = 'Renamed';
-  $('#txs-name-btn').hidden = false; $('#txs-name-edit').hidden = true;
-  var logo = pic(txLogoUrl(tx, eff));
+// Your share of the full amount, whether or not the transaction counts right now
+function txShare(tx) {
+  var a = txActions[tx.id] || {}, total = Math.abs(tx.amount);
+  if (a.amount_override != null && a.amount_override !== '') return parseFloat(a.amount_override);
+  if (a.split_portion > 0) return parseFloat(a.split_portion);
+  if (a.split_ways > 1) return evenShare(total, a.split_ways);
+  if (hasPartSplits(a)) return Math.round((total - getEffectiveTx(tx).reimbursement) * 100) / 100;
+  return total;
+}
+function evenShare(total, ways) { return Math.ceil(total * 100 / ways) / 100; }
+
+// Fill the popup (on open and after every change)
+function renderTxSheet() {
+  var tx = actionTx;
+  if (!tx) return;
+  var a = txAct(), eff = getEffectiveTx(tx), income = tx.amount < 0, total = Math.abs(tx.amount), share = txShare(tx);
+  var name = eff.nickname || txBankName(tx), logo = pic(txLogoUrl(tx, eff)), part = share < total - 0.004;
   $('#txs-avatar').setAttribute('data-i', name.charAt(0).toUpperCase());
   $('#txs-avatar').innerHTML = logo ? '<img src="' + esc(logo) + '" alt="" data-hide-broken>' : '';
+  $('#txs-name').textContent = name;
+  var amt = $('#txs-amt');
+  amt.textContent = (income ? '+' : '−') + formatMoney(eff.excluded ? total : share);
+  amt.className = 'txs-amt' + (tx.pending ? ' is-pending' : income ? ' is-in' : '');
+  var ch = tx.enriched_payment_channel, acct = tx.plaid_account_id ? buildAccountMap()[tx.plaid_account_id] : 'Added by you';
+  $('#txs-line').textContent = [
+    tx.pending ? 'Pending' : '',
+    eff.excluded ? 'Not counted' : part ? 'Your part of ' + formatMoney(total) : '',
+    ch === 'in store' ? 'In store' : ch === 'online' ? 'Online' : '',
+    acct
+  ].filter(Boolean).join(' · ');
 
-  var parts = [];
-  var acctNm = tx.plaid_account_id ? buildAccountMap()[tx.plaid_account_id] : 'Cash';
-  if (acctNm) parts.push(acctNm);
-  if (tx.enriched_location_city || tx.enriched_location_region) parts.push([tx.enriched_location_city, tx.enriched_location_region].filter(Boolean).join(', '));
-  if (tx.enriched_payment_channel === 'online') parts.push('Online');
-  else if (tx.enriched_payment_channel === 'in store') parts.push('In store');
-  $('#tx-action-detail').textContent = parts.join(' · ');
-  renderTxFacts(tx);
-
-  var income = tx.amount < 0, total = Math.abs(tx.amount);
-  var counted = (eff.isSplit || eff.isAdjusted) && !eff.excluded ? Math.abs(eff.amount) : total;
-  var amtEl = $('#tx-action-amount');
-  amtEl.textContent = (income ? '+' : '−') + formatMoney(counted);
-  amtEl.className = 'txs-amt ' + (tx.pending ? 'is-pending' : income ? 'is-in' : 'is-out');
-  $('#txs-amt-btn').hidden = false; $('#txs-amt-edit').hidden = true;
-  var amtTag = $('#txs-amt-adj');
-  amtTag.hidden = eff.excluded || !(eff.isSplit || eff.isAdjusted);
-  amtTag.textContent = eff.isAdjusted ? 'Adjusted' : eff.splitWays ? 'Split ' + eff.splitWays + ' ways' : 'Split';
-  amtTag.className = 'txs-adj ' + (eff.isAdjusted ? 'is-adjusted' : 'is-split');
-  $('#txs-amt-sub').textContent = eff.beforeTracking ? 'Before you added this account · not counted' : eff.excluded ? (eff.actionType === 'reimbursed' ? 'Reimbursed · not counted in spending' : 'Ignored · not counted in spending')
-    : tx.pending ? 'Pending' : '';
-
-  $('#txs-cat-dot').style.background = eff.parts ? 'none' : categoryColor(normalizeCategory(eff.category));
-  $('#txs-cat-dot').hidden = !!eff.parts;
-  $('#txs-cat-val').textContent = eff.parts ? normalizeCategory(eff.parts[0].category) + ' +' + (eff.parts.length - 1) : normalizeCategory(eff.category);
-  renderTxParts(eff, income);
-  $('#txs-split-val').textContent = eff.partSplit ? 'By category' : action.split_ways > 1 ? action.split_ways + ' ways' : action.split_portion > 0 ? 'Custom' : 'Just me';
-  renderVenmoRequest(tx, eff, action, income);
-  document.querySelectorAll('#tx-action-options .action-toggle[data-toggle]').forEach(function(btn) {
-    btn.classList.toggle('active', action.action_type === btn.dataset.toggle);
-    btn.setAttribute('aria-pressed', action.action_type === btn.dataset.toggle);
-  });
-  var changed = !!(action.action_type || action.split_ways || action.split_portion || action.amount_override != null || action.category_override || action.nickname || action.date_override || action.note || categoryParts(action).length);
-  document.querySelector('.action-option-clear').hidden = !changed;
-  $('#btn-delete-tx').hidden = !(tx.id && tx.id.indexOf('manual_') === 0);
-  var delBtn = $('#btn-delete-tx');
-  var st = $('#tx-action-status');
-  st.hidden = true; st.innerHTML = ''; st.className = '';
-  renderMonthMove(tx);
-}
-
-// ---- Edit mode: one pencil (top right) makes everything editable at once; Save applies it all ----
-var txEditing = false, txDraft = {}, txDraftLogo;
-function txBankName(tx) { return tx.enriched_merchant_name || tx.merchant_name || tx.name || ''; }
-// Saved changes for this transaction with your unsaved edits on top
-function txDraftAction() {
-  var a = Object.assign({}, txActions[actionTxId] || {});
-  Object.keys(txDraft).forEach(function(k) { if (k.charAt(0) !== '_') a[k] = txDraft[k]; });
-  if (txDraftLogo !== undefined) a.logo_override = txDraftLogo === 'auto' ? null : txDraftLogo;
-  return a;
-}
-// Run fn as if the edits were saved (only touches this transaction, then puts it back)
-function withTxPreview(fn) {
-  if (!txEditing || !actionTx) return fn();
-  var id = actionTx.id, hadA = txActions.hasOwnProperty(id), oldA = txActions[id];
-  txActions[id] = txDraftAction();
-  try { return fn(); } finally {
-    if (hadA) txActions[id] = oldA; else delete txActions[id];
-  }
-}
-// From a picker: in edit mode, hold the change until Save; otherwise save now, with Undo
-function stageOrSave(updates) {
-  if (!actionTxId) return;
-  if (!txEditing) {
-    quickTxSave(updates, updates.hasOwnProperty('category_override') ? 'Moved to ' + normalizeCategory(updates.category_override || actionTx.enriched_category_primary || actionTx.category) : 'Saved');
-    return;
-  }
-  Object.assign(txDraft, updates);
-  if (updates.hasOwnProperty('split_ways') || updates.hasOwnProperty('split_portion') || updates.hasOwnProperty('amount_override')) delete txDraft._amt;
-  showMainOptions();
-  renderTxSheet(actionTx);
-}
-// Saves a change made without the pencil. Undo puts back only what this change touched.
-function quickTxSave(updates, msg) {
-  var id = actionTxId, saved = txActions[id] || {}, before = {};
-  // Changing something you'd ignored counts it again, same as Save does
-  if ((updates.split_ways || updates.category_override) && (saved.action_type === 'ignored' || saved.action_type === 'reimbursed')) updates.action_type = null;
-  Object.keys(updates).forEach(function(k) { before[k] = saved[k] != null ? saved[k] : null; });
-  saveMultiAction(id, updates, { quiet: true });
-  if (actionTxId === id) { showMainOptions(); renderTxSheet(actionTx); }
-  showToast(msg, { label: 'Undo', run: function() { saveMultiAction(id, before, { quiet: true }); } });
-}
-// The six categories you use most, for money going the same way as this transaction
-function topCategories(tx, current) {
-  var n = {}, income = tx.amount < 0;
-  txData.forEach(function(t) {
-    if ((t.amount < 0) !== income) return;
-    var c = normalizeCategory(getEffectiveTx(t).category);
-    if (c && c !== 'Uncategorized' && !isTransferCategory(c)) n[c] = (n[c] || 0) + 1;
-  });
-  var top = Object.keys(n).sort(function(a, b) { return n[b] - n[a] || a.localeCompare(b); });
-  allCategories().forEach(function(c) { if (top.indexOf(c) < 0 && !isTransferCategory(c)) top.push(c); });
-  return [current].concat(top.filter(function(c) { return c !== current; })).slice(0, 6);
-}
-var quickPick = null;   // 'cat', 'split' or null: which choices are open under the facts
-function renderQuickPick() {
-  var box = $('#txs-pick');
-  if (!actionTx || txEditing) quickPick = null;
-  $('#txs-cat').setAttribute('aria-expanded', quickPick === 'cat');
-  $('#txs-split').setAttribute('aria-expanded', quickPick === 'split');
-  box.hidden = !quickPick;
-  if (!quickPick) { box.innerHTML = ''; return; }
-  var pill = function(attr, label, on, dot) {
-    return '<button type="button" class="txs-pick-btn' + (on ? ' on' : '') + '" ' + attr + ' aria-pressed="' + on + '">' + (dot ? '<i style="background:' + dot + '"></i>' : '') + esc(label) + '</button>';
+  var line = function(go, label, val, dot) {
+    return '<button type="button" class="txs-row" data-go="' + go + '"><span class="txs-label">' + label + '</span><span class="txs-val">' +
+      (dot ? '<i class="txs-dot" style="background:' + dot + '"></i>' : '') + '<span>' + esc(val) + '</span></span>' + TX_GO + '</button>';
   };
-  if (quickPick === 'cat') {
-    var now = normalizeCategory(getEffectiveTx(actionTx).category);
-    box.innerHTML = topCategories(actionTx, now).map(function(c) { return pill('data-pick-cat="' + esc(c) + '"', c, c === now, categoryColor(c)); }).join('') +
-      '<button type="button" class="txs-pick-btn more" data-pick-more>All categories</button>';
-  } else {
-    var a = txActions[actionTx.id] || {}, custom = a.split_portion > 0 || hasPartSplits(a) || a.split_ways > 4;
-    box.innerHTML = [1, 2, 3, 4].map(function(w) { return pill('data-pick-ways="' + w + '"', w === 1 ? 'Just me' : w + ' ways', !custom && (a.split_ways > 1 ? +a.split_ways : 1) === w); }).join('') +
-      '<button type="button" class="txs-pick-btn more" data-pick-more>Other amount</button>';
-  }
+  var cat = normalizeCategory(eff.category), cp = categoryParts(a);
+  var used = cp.reduce(function(s, p) { return s + p.amount; }, 0), names = (used < total - 0.004 || !cp.length ? [cat] : []).concat(cp.map(function(p) { return normalizeCategory(p.category); }));
+  $('#txs-lines').innerHTML =
+    line(cp.length ? 'parts' : 'cat', 'Category', names[0] + (names.length > 1 ? ' +' + (names.length - 1) : ''), names.length > 1 ? '' : categoryColor(names[0])) +
+    line('part', 'Your part', !part ? 'All of it' : formatMoney(share) + (a.amount_override != null ? '' : a.split_portion > 0 ? '' : a.split_ways > 1 ? ', split ' + a.split_ways + ' ways' : ', by category')) +
+    line('date', 'Date', txDayText(eff.date));
+  $('#txs-lines-2').innerHTML =
+    line('name', 'Name and logo', name) +
+    line('note', 'Note', a.note ? a.note.replace(/\s+/g, ' ') : 'Add') +
+    line('counts', income ? 'Counts in income' : 'Counts in spending', txCountsText(tx, eff));
+  var changed = ['action_type', 'split_ways', 'split_portion', 'amount_override', 'category_override', 'nickname', 'date_override', 'note', 'logo_override'].some(function(k) { return a[k] != null && a[k] !== ''; }) || cp.length > 0;
+  $('#txs-undo-all').hidden = !changed;
+  $('#btn-delete-tx').hidden = tx.id.indexOf('manual_') !== 0;
+
+  $('#txs-main').hidden = !!txPage;
+  $('#txs-page').hidden = !txPage;
+  $('#action-sheet-cancel').textContent = txPage ? 'Done' : 'Close';
+  if (txPage) refreshTxPage();
 }
-function openSplitEditor() { showSubPicker('#split-picker'); openSplitPicker(); }
-function txCountedAmount(tx) {
-  var eff = getEffectiveTx(tx);
-  return (eff.isSplit || eff.isAdjusted) && !eff.excluded ? Math.abs(eff.amount) : Math.abs(tx.amount);
+// Transfers and card payments never count, and neither does anything from before you added the account
+function txIsTransfer(tx) { var eff = getEffectiveTx(tx); return !eff.excluded && effSlices(eff).every(function(sl) { return isTransferCategory(baseCategory(sl.category)); }); }
+function txCountsText(tx, eff) {
+  return eff.beforeTracking ? 'No, too early' : eff.actionType === 'reimbursed' ? 'No, reimbursed' : eff.actionType === 'ignored' ? 'No, ignored' : txIsTransfer(tx) ? 'No, a transfer' : 'Yes';
 }
-function sameVal(a, b) {
-  if (a == null || a === '') a = null; if (b == null || b === '') b = null;
+
+// ---- Saving ----
+function sameTxVal(k, a, b) {
+  if (k === 'category_parts') return partsKey({ category_parts: a }) === partsKey({ category_parts: b });
+  if (a == null || a === '') a = null;
+  if (b == null || b === '') b = null;
   if (a === null || b === null) return a === b;
-  if (!isNaN(parseFloat(a)) && !isNaN(parseFloat(b)) && typeof a !== 'boolean') return Math.abs(parseFloat(a) - parseFloat(b)) < 0.005 && String(a).replace(/[\d.\-]/g, '') === String(b).replace(/[\d.\-]/g, '');
+  if (k === 'split_ways' || k === 'split_portion' || k === 'amount_override') return Math.abs(parseFloat(a) - parseFloat(b)) < 0.005;
   return String(a) === String(b);
 }
-// What Save would change. With validate, a bad amount comes back as an error message.
-function txPendingEdits(validate) {
-  var tx = actionTx, out = { updates: {}, logo: undefined, error: null };
-  if (!tx || !txEditing) return out;
-  var upd = {};
-  Object.keys(txDraft).forEach(function(k) { if (k.charAt(0) !== '_') upd[k] = txDraft[k]; });
-  if (txDraft.hasOwnProperty('_name')) {
-    var v = String(txDraft._name).trim(), bank = txBankName(tx);
-    upd.nickname = (!v || v === bank) ? null : v.slice(0, 80);
-  }
-  if (txDraft.hasOwnProperty('_amt')) {
-    var total = Math.abs(tx.amount), n = parseFloat(txDraft._amt);
-    var shown = withTxPreview(function() { return txCountedAmount(tx); });
-    if (isNaN(n) || n < 0) { if (validate) out.error = 'Enter an amount'; }
-    else if (n > total + 0.004) { if (validate) out.error = 'Can’t be more than ' + formatMoney(total); }
-    else if (Math.abs(n - shown) >= 0.005) {
-      upd.amount_override = Math.abs(n - total) < 0.005 ? null : Math.round(n * 100) / 100;
-      upd.split_portion = null; upd.split_ways = null;
-    }
-  }
-  if (txDraftLogo !== undefined) upd.logo_override = txDraftLogo === 'auto' ? null : txDraftLogo;
-  var saved = txActions[tx.id] || {};
-  Object.keys(upd).forEach(function(k) {
-    if (k === 'category_parts') { if (partsKey({ category_parts: upd[k] }) !== partsKey(saved)) out.updates[k] = upd[k]; return; }
-    if (!sameVal(upd[k], saved[k])) out.updates[k] = upd[k];
+// Save now and show Undo, which puts back only what this change touched. stay: keep the page open.
+function saveTx(updates, msg, stay) {
+  var id = actionTxId, saved = txAct(), before = {}, now = {};
+  Object.keys(updates).forEach(function(k) {
+    if (sameTxVal(k, updates[k], saved[k])) return;
+    now[k] = updates[k];
+    before[k] = saved[k] != null ? saved[k] : null;
   });
-  // Splitting or adjusting something you'd ignored counts it again (same as before)
-  if ((out.updates.split_ways || out.updates.split_portion || out.updates.category_override || (out.updates.category_parts && out.updates.category_parts.length)) && (saved.action_type === 'ignored' || saved.action_type === 'reimbursed')) out.updates.action_type = null;
-  return out;
+  if (!stay) closeTxPage();
+  if (!Object.keys(now).length) { renderTxSheet(); return; }
+  saveMultiAction(id, now, { quiet: true });
+  showToast(msg, { label: 'Undo', run: function() { saveMultiAction(id, before, { quiet: true }); } });
 }
-function txHasEdits() { var r = txPendingEdits(false); return Object.keys(r.updates).length > 0 || r.logo !== undefined; }
-function setTxEditing(on) {
-  txEditing = on; txDraft = {}; txDraftLogo = undefined;
-  showMainOptions();
-  if (actionTx) renderTxSheet(actionTx);
+
+// ---- Pages ----
+function openTxPage(page) {
+  var sheet = actionSheet.querySelector('.action-sheet');
+  // Pages are at least as tall as the list, so the popup doesn't jump as you go in and out
+  if (!txPage) sheet.style.minHeight = sheet.offsetHeight + 'px';
+  txPage = page;
+  catShowAll = false; catEditMode = false; dateDraft = null;
+  var income = actionTx.amount < 0;
+  $('#txs-page-title').textContent = page === 'counts' && income ? 'Counts in income' : TX_TITLES[page];
+  $('#logo-picker').hidden = page !== 'name';
+  if (page === 'parts') openParts();
+  if (page === 'part') partOwed = txAct().amount_override == null;
+  if (page === 'name') {
+    $('#txs-body').innerHTML = '<input type="text" class="app-input txs-text" id="txs-name-input" maxlength="80" aria-label="Name" enterkeyhint="done" autocomplete="off" placeholder="' + esc(txBankName(actionTx)) + '" value="' + esc(txAct().nickname || txBankName(actionTx)) + '">' +
+      '<p class="txs-hint" id="txs-bank-name"></p>';
+    openLogoPicker();
+  }
+  if (page === 'note') $('#txs-body').innerHTML = '<textarea class="app-input txs-text" id="tx-note" rows="5" maxlength="500" aria-label="Note" placeholder="What was this for?">' + esc(txAct().note || '') + '</textarea>';
+  renderTxSheet();
+  sheet.scrollTop = 0;
+  if (page === 'note') { var n = $('#tx-note'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }
+  else $('#txs-back').focus({ preventScroll: true });
 }
-// Save everything at once. Returns false if something needs fixing first.
-function saveTxEdits() {
-  var r = txPendingEdits(true);
-  if (splitError) r.error = splitError;
-  if (partsError) r.error = partsError;
-  if (r.error) { showToast(r.error); return false; }
-  var tx = actionTx, any = Object.keys(r.updates).length > 0 || r.logo !== undefined;
-  txEditing = false; txDraft = {}; txDraftLogo = undefined;
-  if (Object.keys(r.updates).length) saveMultiAction(tx.id, r.updates, { quiet: true });
-  showMainOptions();
-  renderTxSheet(tx);
-  if (any) showToast('Saved');
+// Back to the list, without saving anything
+function closeTxPage() {
+  var from = txPage;
+  txPage = null;
+  actionSheet.querySelector('.action-sheet').style.minHeight = '';
+  if (!from) return;
+  $('#txs-main').hidden = false; $('#txs-page').hidden = true;
+  // Keyboard users land back on the line they came from (once the list is drawn again)
+  setTimeout(function() {
+    var row = document.querySelector(from === 'cat' || from === 'parts' ? '#txs-lines .txs-row' : '#txs-main [data-go="' + from + '"]');
+    if (row && !txPage && actionTx) row.focus({ preventScroll: true });
+  }, 0);
+}
+// After a save or an Undo while a page is open. Text you're typing is left alone.
+function refreshTxPage() {
+  $('#txs-page-edit').hidden = txPage !== 'cat';
+  if (txPage === 'cat') renderCatPage();
+  else if (txPage === 'part') renderPartPage();
+  else if (txPage === 'date') renderDatePage();
+  else if (txPage === 'counts') renderCountsPage();
+  else if (txPage === 'name') {
+    var bank = txBankName(actionTx);
+    $('#txs-bank-name').textContent = txAct().nickname ? 'Your bank calls it ' + bank + '. Clear the name to go back to that.' : 'Only this transaction changes.';
+    refreshLogoPicker();
+  }
+}
+// Save what was typed on the open page. False if it needs fixing first.
+function commitTxPage() {
+  if (!txPage || !actionTx) return true;
+  if (txPage === 'name') {
+    var bank = txBankName(actionTx), v = $('#txs-name-input').value.trim().slice(0, 80);
+    if (v === bank) v = '';
+    saveTx({ nickname: v || null }, v ? 'Renamed' : 'Back to your bank’s name', true);
+  } else if (txPage === 'note') {
+    var note = $('#tx-note').value.trim();
+    saveTx({ note: note || null }, note ? 'Note saved' : 'Note removed', true);
+  } else if (txPage === 'date') {
+    if (dateDraft) saveTxDate(dateDraft, true);
+  } else if (txPage === 'part') return commitPart();
+  else if (txPage === 'parts') return commitParts();
+  else if (txPage === 'cat') addTypedCategory(true);
   return true;
 }
-// Inputs and buttons only act in edit mode
-function applyTxEditUi() {
-  var sheet = actionSheet.querySelector('.action-sheet');
-  sheet.classList.toggle('is-editing', txEditing);
-  var tog = $('#txs-edit-btn');
-  tog.classList.toggle('is-on', txEditing);
-  tog.setAttribute('aria-label', txEditing ? 'Cancel editing' : 'Edit');
-  var done = $('#action-sheet-cancel');
-  done.textContent = txEditing ? 'Save' : 'Done';
-  done.classList.toggle('is-save', txEditing);
-  $('#tx-date-input').disabled = !txEditing;
-  renderQuickPick();
-  if (!txEditing || !actionTx) return;
-  var tx = actionTx;
-  var name = $('#txs-name-input');
-  $('#txs-name-btn').hidden = true; $('#txs-name-edit').hidden = false;
-  if (document.activeElement !== name) name.value = txDraft.hasOwnProperty('_name') ? txDraft._name : (withTxPreview(function() { return getEffectiveTx(tx).nickname; }) || txBankName(tx));
-  var amt = $('#txs-amt-input');
-  $('#txs-amt-btn').hidden = true; $('#txs-amt-edit').hidden = false;
-  if (document.activeElement !== amt) amt.value = txDraft.hasOwnProperty('_amt') ? txDraft._amt : withTxPreview(function() { return txCountedAmount(tx); }).toFixed(2);
-  fitInput(name); fitInput(amt);
+function leaveTxPage() {
+  if (!commitTxPage()) return;
+  closeTxPage();
+  renderTxSheet();
 }
-// Size a text box to what's typed in it, so the pencil sits right after the text.
-// Measured with a hidden copy in the same font settings: a canvas ignores tabular figures, so
-// on iPhone "$7.18" came out narrower than it draws and the last digit was cut off.
-var fitMirror;
-function fitInput(el) {
-  if (!el || !el.offsetParent) return;
-  if (!fitMirror) {
-    fitMirror = document.createElement('span');
-    fitMirror.setAttribute('aria-hidden', 'true');
-    fitMirror.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:pre;pointer-events:none';
-    document.body.appendChild(fitMirror);
+function closeActionSheet(force) {
+  if (force !== true && !commitTxPage()) return;
+  closeTxPage();
+  if (document.activeElement && actionSheet.contains(document.activeElement)) document.activeElement.blur();
+  actionSheet.classList.remove('visible');
+  actionTxId = null;
+  actionTx = null;
+}
+// One line to choose from: title, a small explanation, a check on the current one
+function txChoice(attrs, title, sub, on, dot) {
+  return '<button type="button" class="txs-row txs-choice" ' + attrs + ' aria-pressed="' + !!on + '">' + (dot ? '<i class="txs-dot" style="background:' + dot + '"></i>' : '') +
+    '<span class="txs-choice-text">' + esc(title) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' + (on ? TX_CHECK : '') + '</button>';
+}
+
+// Your part: all of it, an even share or any amount. If someone else covers the rest, are they
+// paying you back (a split) or does it just not count (an adjusted amount)?
+var partOwed = true;
+function partTyped() {
+  var el = $('#txs-part-amt');
+  if (!el || el.value === el.defaultValue || el.value === '') return null;
+  return Math.round(parseFloat(el.value) * 100) / 100;
+}
+function partError(v) {
+  var total = Math.abs(actionTx.amount);
+  return v == null ? null : isNaN(v) || v < 0 ? 'Enter an amount of $0 or more' : v > total + 0.004 ? 'Can’t be more than ' + formatMoney(total) : null;
+}
+function renderPartPage() {
+  var a = txAct(), total = Math.abs(actionTx.amount), share = txShare(actionTx), all = share >= total - 0.004, byPart = hasPartSplits(a) && !all;
+  var ways = a.split_ways > 1 ? +a.split_ways : all || byPart ? 0 : [2, 3, 4].filter(function(w) { return Math.abs(evenShare(total, w) - share) < 0.005; })[0] || 0;
+  var more = [];
+  for (var n = 5; n <= 20; n++) more.push(n);
+  if (ways > 20) more.push(ways);
+  $('#txs-body').innerHTML = '<div class="txs-group">' +
+    [[1, 'All of it'], [2, 'Half'], [3, 'A third'], [4, 'A quarter']].map(function(o) {
+      return txChoice('data-ways="' + o[0] + '"', o[1], formatMoney(evenShare(total, o[0])), o[0] === 1 ? all : ways === o[0]);
+    }).join('') +
+    '<label class="txs-row txs-field"><span class="txs-choice-text">More people</span><span class="txs-more' + (ways > 4 ? ' is-on' : '') + '"><span>' + (ways > 4 ? 'Split ' + ways + ' ways' : 'Choose') + '</span>' + WAYS_SVG +
+      '<select id="txs-more" aria-label="Split between more people"><option value="" disabled' + (ways > 4 ? '' : ' selected') + '>Choose</option>' + more.map(function(n) { return '<option value="' + n + '"' + (n === ways ? ' selected' : '') + '>Split ' + n + ' ways</option>'; }).join('') + '</select></span></label>' +
+    '<label class="txs-row txs-field"><span class="txs-choice-text">Another amount</span><span class="parts-amt">$<input type="number" id="txs-part-amt" inputmode="decimal" enterkeyhint="done" min="0" step="0.01" placeholder="0.00" aria-label="Another amount" value="' + (all || ways || byPart ? '' : share.toFixed(2)) + '"></span></label>' +
+    '</div><div id="txs-owed"></div>';
+  renderOwed();
+}
+function renderOwed() {
+  var tx = actionTx, a = txAct(), total = Math.abs(tx.amount), typed = partTyped(), err = partError(typed), share = typed != null && !err ? typed : txShare(tx), box = $('#txs-owed');
+  if (err) { box.innerHTML = '<p class="txs-hint is-error">' + esc(err) + '</p>'; return; }
+  if (share >= total - 0.004) { box.innerHTML = ''; return; }
+  if (typed == null && hasPartSplits(a)) box.innerHTML = '<p class="txs-hint">Split by category: you count ' + formatMoney(share) + ' of ' + formatMoney(total) + '. A choice here replaces that.</p>';
+  else if (tx.amount < 0 || !(share > 0)) { box.innerHTML = ''; return; }
+  else box.innerHTML = '<p class="txs-sec">The other ' + formatMoney(total - share) + '</p><div class="txs-group">' +
+    txChoice('data-owed="1"', 'Someone owes me', 'A split', partOwed) +
+    txChoice('data-owed=""', 'Just leave it out', 'The amount was wrong, or the rest isn’t mine', !partOwed) + '</div>';
+  var ask = typed == null ? venmoAsk(tx) : null;
+  if (ask) box.innerHTML += '<a class="txs-venmo" target="_blank" rel="noopener" href="' + esc(ask.url) + '"><span class="txs-venmo-mark" aria-hidden="true">V</span><span>' + esc(ask.text) + '</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg></a>';
+}
+function savePart(share, ways, stay) {
+  var a = txAct(), total = Math.abs(actionTx.amount), all = share >= total - 0.004;
+  var upd = { split_ways: null, split_portion: null, amount_override: null };
+  if (!all) {
+    var split = actionTx.amount < 0 ? ways : partOwed && share > 0;
+    if (!split) upd.amount_override = share;
+    else if (ways) upd.split_ways = ways;
+    else upd.split_portion = share;
   }
-  var cs = getComputedStyle(el);
-  ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'fontStretch', 'letterSpacing', 'wordSpacing', 'fontVariantNumeric', 'fontFeatureSettings', 'fontKerning', 'textTransform'].forEach(function(k) { fitMirror.style[k] = cs[k]; });
-  fitMirror.textContent = el.value || el.placeholder || ' ';
-  var pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) + (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0);
-  // A few pixels extra for the caret, so the text never scrolls inside the box
-  el.style.width = Math.ceil(fitMirror.getBoundingClientRect().width + pad + 4) + 'px';
+  // One answer for the whole purchase replaces splits on each part of a breakdown
+  if (hasPartSplits(a)) upd.category_parts = partsWithoutSplits(a);
+  saveTx(upd, all ? 'All of it counts' : upd.split_ways ? 'Split ' + ways + ' ways' : 'Your part is ' + formatMoney(share), stay);
 }
-// Inter may finish loading after the sheet opened: measure again once it has
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(function() { ['#txs-name-input', '#txs-amt-input'].forEach(function(sel) { fitInput($(sel)); }); });
-(function wireTxEditing() {
-  var tog = $('#txs-edit-btn');
-  if (!tog) return;
-  tog.addEventListener('click', function() { if (actionTx) setTxEditing(!txEditing); });   // Cancel throws the edits away
-  $('#txs-name-input').addEventListener('input', function() { if (txEditing) txDraft._name = this.value; fitInput(this); });
-  $('#txs-amt-input').addEventListener('input', function() { if (txEditing) txDraft._amt = this.value; fitInput(this); });
-  // The pencil next to the amount or name puts you in that box
-  actionSheet.addEventListener('click', function(e) {
-    var pen = e.target.closest('[data-focus]');
-    if (!pen || !txEditing) return;
-    var el = $('#' + pen.getAttribute('data-focus'));
-    if (el) { el.focus(); try { var n = el.value.length; el.setSelectionRange(n, n); } catch (err) {} }
+function commitPart() {
+  var v = partTyped(), err = partError(v);
+  if (err) { showToast(err); return false; }
+  if (v != null) savePart(v, null, true);
+  return true;
+}
+
+// Date: the day it counts on, so rent paid on the 31st can count in the month it belongs to
+var dateDraft = null;   // picked in the calendar, saved when you leave the page
+function renderDatePage() {
+  var tx = actionTx, base = swipeDate(tx), now = dateDraft || getEffectiveTx(tx).date, rows = [], time = '';
+  if (tx.authorized_datetime && /T\d/.test(tx.authorized_datetime)) {
+    var t = new Date(tx.authorized_datetime);
+    if (!isNaN(t)) time = ', ' + t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  }
+  if (!tx.plaid_account_id) rows.push([base, 'The day you entered']);
+  else if (!tx.authorized_date) rows.push([base, tx.pending ? 'Pending. Your bank didn’t share the day you paid' : 'The day it posted. Your bank didn’t share the day you paid']);
+  else {
+    rows.push([base, 'The day you paid' + time + (tx.pending ? '. Not posted yet' : tx.date === base ? '. Posted the same day' : '')]);
+    if (!tx.pending && tx.date !== base) rows.push([tx.date, 'The day it posted']);
+  }
+  var html = rows.map(function(r) { return txChoice('data-day="' + r[0] + '"', txDayText(r[0]), r[1], r[0] === now); }).join('');
+  if ($('#txs-days')) { $('#txs-days').innerHTML = html; if (!dateDraft) $('#tx-date-input').value = now; return; }
+  $('#txs-body').innerHTML = '<div class="txs-group" id="txs-days">' + html + '</div><p class="txs-sec">Another day</p><input type="date" class="app-input txs-text" id="tx-date-input" aria-label="Another day" value="' + now + '">';
+}
+function saveTxDate(day, stay) {
+  dateDraft = null;
+  saveTx({ date_override: day === swipeDate(actionTx) ? null : day }, 'Counts on ' + txDayText(day), stay);
+}
+
+function renderCountsPage() {
+  var tx = actionTx, eff = getEffectiveTx(tx), income = tx.amount < 0, type = eff.actionType || '';
+  if (eff.beforeTracking) { $('#txs-body').innerHTML = '<p class="txs-hint">This is from before you added the account to Alenjo, so it shows in the list but doesn’t count in your totals.</p>'; return; }
+  var transfer = effSlices(eff).every(function(sl) { return isTransferCategory(baseCategory(sl.category)); });
+  $('#txs-body').innerHTML = '<div class="txs-group">' +
+    txChoice('data-counts=""', transfer ? 'No, a transfer' : 'Yes', transfer ? 'Alenjo leaves these out on its own' : 'In your totals and chart', !type) +
+    txChoice('data-counts="reimbursed"', 'No, reimbursed', income ? 'This is someone paying you back' : 'Someone paid you back for all of it', type === 'reimbursed') +
+    txChoice('data-counts="ignored"', 'No, ignored', 'Stays in the list, out of every total', type === 'ignored') + '</div>' +
+    (transfer ? '<p class="txs-hint">Transfers and card payments never count, so the same money isn’t counted twice. To count this one, change its category.</p>' : '');
+}
+
+(function wireTxSheet() {
+  var sheet = actionSheet, body = $('#txs-body');
+  sheet.addEventListener('click', function(e) {
+    if (e.target === sheet) { closeActionSheet(); return; }
+    var go = e.target.closest('#txs-main [data-go]');
+    if (go && actionTx) openTxPage(go.dataset.go);
   });
-  ['#txs-name-input', '#txs-amt-input'].forEach(function(sel) {
-    $(sel).addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); } });
+  $('#txs-back').addEventListener('click', function() {
+    // Framing a logo is one step further in: back goes to the logos
+    if ($('#logo-picker').classList.contains('framing')) { $('#logo-new-cancel').click(); return; }
+    leaveTxPage();
   });
-  // Category and Split open right away. With the pencil on, they open their full pickers and wait for Save.
-  $('#txs-cat').addEventListener('click', function() {
-    if (!actionTx) return;
-    if (txEditing) { showRecatPicker(); return; }
-    if (getEffectiveTx(actionTx).parts) { openPartsPicker(); return; }
-    quickPick = quickPick === 'cat' ? null : 'cat';
-    renderQuickPick();
+  $('#action-sheet-cancel').addEventListener('click', function() { if (txPage) leaveTxPage(); else closeActionSheet(); });
+  document.addEventListener('keydown', function(e) {
+    if (e.key !== 'Escape' || e.defaultPrevented || !sheet.classList.contains('visible') || $('#confirm-sheet').classList.contains('visible') || e.target.closest('[data-own-esc]')) return;
+    if (txPage) $('#txs-back').click(); else closeActionSheet();
   });
-  $('#txs-split').addEventListener('click', function() {
-    if (!actionTx) return;
-    if (txEditing) { openSplitEditor(); return; }
-    quickPick = quickPick === 'split' ? null : 'split';
-    renderQuickPick();
+  $('#txs-undo-all').addEventListener('click', function() {
+    var id = actionTxId, before = Object.assign({}, txAct());
+    clearTxAction(id);
+    showToast('Back to your bank’s version', { label: 'Undo', run: function() { saveMultiAction(id, before, { quiet: true }); } });
   });
-  $('#txs-pick').addEventListener('click', function(e) {
+  body.addEventListener('click', function(e) {
     var b = e.target.closest('button');
     if (!b || !actionTx) return;
-    var was = quickPick;
-    quickPick = null;
-    if (b.hasAttribute('data-pick-more')) {
-      if (was === 'cat') { renderQuickPick(); showRecatPicker(); }
-      else { setTxEditing(true); openSplitEditor(); }
-      return;
+    var d = b.dataset;
+    if ('ways' in d) savePart(evenShare(Math.abs(actionTx.amount), +d.ways), +d.ways > 1 ? +d.ways : null, +d.ways > 1);
+    else if ('owed' in d) {
+      var typed = partTyped(), a = txAct();
+      partOwed = !!d.owed;
+      if (typed != null) { savePart(typed, null, true); return; }
+      var total = Math.abs(actionTx.amount), share = txShare(actionTx);
+      savePart(share, a.split_ways > 1 ? +a.split_ways : [2, 3, 4].filter(function(w) { return Math.abs(evenShare(total, w) - share) < 0.005; })[0] || null, true);
     }
-    if (b.classList.contains('on')) { renderQuickPick(); return; }
-    if (was === 'cat') {
-      var c = b.dataset.pickCat;
-      stageOrSave({ category_override: c === normalizeCategory(actionTx.enriched_category_primary || actionTx.category) ? null : c });
-      return;
-    }
-    // An even split replaces a custom amount, and any splits on parts of a breakdown
-    var ways = +b.dataset.pickWays, a = txActions[actionTx.id] || {};
-    var upd = { split_ways: ways > 1 ? ways : null, split_portion: null };
-    if (ways > 1) upd.amount_override = null;
-    if (hasPartSplits(a)) upd.category_parts = partsWithoutSplits(a);
-    quickTxSave(upd, ways > 1 ? 'Split ' + ways + ' ways' : 'Split removed');
+    else if ('day' in d) saveTxDate(d.day);
+    else if ('counts' in d) saveTx({ action_type: d.counts || null }, d.counts === 'reimbursed' ? 'Marked as reimbursed' : d.counts ? 'Ignored' : 'Counts again');
+  });
+  body.addEventListener('input', function(e) { if (e.target.id === 'txs-part-amt') renderOwed(); });
+  body.addEventListener('change', function(e) {
+    if (e.target.id === 'txs-more') savePart(evenShare(Math.abs(actionTx.amount), +e.target.value), +e.target.value, true);
+    if (e.target.id === 'tx-date-input' && e.target.value) { dateDraft = e.target.value; renderDatePage(); }
+  });
+  // Return is the same as Done
+  body.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && (e.target.id === 'txs-name-input' || e.target.id === 'txs-part-amt')) { e.preventDefault(); leaveTxPage(); }
   });
 })();
 
-// Logo picker: tap the logo in the sheet, type, pick. Applies to this transaction only.
+// Logo picker, on the Name and logo page: type, pick. Applies to this transaction only.
+var openLogoPicker, refreshLogoPicker;
 (function wireLogoPicker() {
-  var btn = $('#txs-avatar-btn'), q = $('#logo-q'), out = $('#logo-results');
-  if (!btn) return;
+  var q = $('#logo-q'), out = $('#logo-results');
   var timer = null, seq = 0, lastResults = [];
   function tiles(results) {
-    var current = withTxPreview(function() { return txLogoPick(actionTx); });
+    var current = txLogoPick(actionTx);
     var eff = getEffectiveTx(actionTx);
     var letter = ((eff.nickname || actionTx.merchant_name || actionTx.name || '?').replace(/^(to|from)\s+/i, '').trim().charAt(0) || '?').toUpperCase();
     var none = '<button type="button" class="logo-tile' + (current === 'none' ? ' on' : '') + '" data-domain="none">' +
@@ -7765,20 +7775,19 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(function()
     } catch (e) { if (my === seq) tiles(direct); }
     finally { if (my === seq) out.classList.remove('loading'); }
   }
-  btn.addEventListener('click', function() {
-    if (!actionTx || !txEditing) return;
-    showSubPicker('#logo-picker');
+  openLogoPicker = function() {
     closeForm();
-    var eff = withTxPreview(function() { return getEffectiveTx(actionTx); });
-    q.value = (txDraft._name || '').trim() || eff.nickname || actionTx.merchant_name || (actionTx.name || '').replace(/^(to|from)\s+/i, '');
-    $('#logo-reset').hidden = !withTxPreview(function() { return txLogoPick(actionTx); });
+    q.value = getEffectiveTx(actionTx).nickname || actionTx.merchant_name || (actionTx.name || '').replace(/^(to|from)\s+/i, '');
+    tiles([]);
     search(q.value);
-    setTimeout(function() { q.focus(); q.select(); }, 50);
-  });
+  };
+  refreshLogoPicker = function() {
+    tiles(lastResults);
+    $('#logo-reset').hidden = !form.hidden || !txLogoPick(actionTx);
+  };
   q.addEventListener('input', function() { clearTimeout(timer); timer = setTimeout(function() { search(q.value); }, 250); });
   q.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); search(q.value); } });
-  $('#logo-back').addEventListener('click', showMainOptions);
-  function after() { if (!txEditing) renderTransactionMonth(); showMainOptions(); renderTxSheet(actionTx); }
+  function pick(logo) { saveTx({ logo_override: logo }, logo ? 'Logo changed' : 'Back to the automatic logo', true); }
   var file = $('#logo-file'), form = $('#logo-new'), nameIn = $('#logo-new-name'), prev = $('#logo-new-img'), pending = null;
   var frame = $('#logo-frame'), zoomIn = $('#logo-zoom');
   // Framing: the circle is exactly what shows next to transactions. Zoom 1 = whole image fits.
@@ -7838,7 +7847,7 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(function()
       c.toBlob(function(b) { if (!b) return reject(new Error('convert')); b.__framed = true; resolve(b); }, 'image/png');
     });
   }
-  function closeForm() { form.hidden = true; out.hidden = false; q.closest('.logo-search').hidden = false; $('#logo-picker').classList.remove('framing'); pending = null; pts = {}; if (prev.src) { URL.revokeObjectURL(prev.src); prev.removeAttribute('src'); } }
+  function closeForm() { form.hidden = true; out.hidden = false; q.closest('.logo-search').hidden = false; $('#logo-picker').classList.remove('framing'); $('#txs-body').hidden = false; pending = null; pts = {}; if (prev.src) { URL.revokeObjectURL(prev.src); prev.removeAttribute('src'); } }
   file.addEventListener('change', function() {
     var f = file.files && file.files[0]; file.value = '';
     if (!f) return;
@@ -7849,7 +7858,7 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(function()
     prev.src = URL.createObjectURL(f);
     var eff = getEffectiveTx(actionTx);
     nameIn.value = eff.nickname || actionTx.merchant_name || q.value.trim() || (actionTx.name || '').replace(/^(to|from)\s+/i, '');
-    out.hidden = true; q.closest('.logo-search').hidden = true; $('#logo-reset').hidden = true; $('#logo-picker').classList.add('framing'); form.hidden = false;
+    out.hidden = true; q.closest('.logo-search').hidden = true; $('#logo-reset').hidden = true; $('#logo-picker').classList.add('framing'); $('#txs-body').hidden = true; form.hidden = false;
     setTimeout(function() { nameIn.focus(); nameIn.select(); }, 50);
   });
   $('#logo-new-cancel').addEventListener('click', closeForm);
@@ -7860,8 +7869,7 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(function()
     var btn = this; btn.disabled = true; btn.textContent = 'Saving…';
     try {
       var logo = await uploadCustomLogo(await exportFramed(), name);
-      txDraftLogo = 'custom:' + logo.id;   // applied to this transaction when you tap Save
-      closeForm(); after();
+      closeForm(); pick('custom:' + logo.id);
     } catch (err) {
       console.error('logo upload', err); showToast('Couldn’t upload that image');
     } finally { btn.disabled = false; btn.textContent = 'Save'; }
@@ -7872,235 +7880,19 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(function()
     if (del) {
       var logoId = del.dataset.delLogo;
       confirmSheet({ title: 'Delete this logo?', text: 'Purchases using it go back to the automatic logo.', confirm: 'Delete logo',
-        onConfirm: function() { deleteCustomLogo(logoId).then(function() { showToast('Logo deleted'); tiles(lastResults); if (actionTx) renderTxSheet(actionTx); }); } });
+        onConfirm: function() { deleteCustomLogo(logoId).then(function() { showToast('Logo deleted'); tiles(lastResults); if (actionTx) renderTxSheet(); }); } });
       return;
     }
     var t = e.target.closest('.logo-tile');
     if (!t || !actionTx) return;
-    txDraftLogo = t.dataset.domain;   // applied to this transaction when you tap Save
-    after();
+    pick(t.dataset.domain);
   });
   $('#logo-reset').addEventListener('click', function() {
-    if (!actionTx) return;
-    txDraftLogo = 'auto';
-    after();
+    if (actionTx) pick(null);
   });
 })();
 
-// Count a transaction in another month (e.g. rent paid on the 31st that posts on the 1st)
 var MONTH_LONG = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-function renderMonthMove(tx) {
-  var eff = getEffectiveTx(tx), base = swipeDate(tx), moved = eff.date !== base;
-  var p = eff.date.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]);
-  $('#tx-date-value').textContent = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined });
-  $('#tx-date-input').value = eff.date;
-  $('#tx-date-reset').hidden = !moved;
-  var sub = moved ? 'Changed by you · bank says ' + friendlyDay(base)
-    : !tx.authorized_date ? (tx.pending ? 'Pending' : 'Posted ' + friendlyDay(tx.date)) + ' · bank didn\'t share the swipe date'
-    : tx.pending ? 'Swiped · not posted yet'
-    : base !== tx.date ? 'Swiped · posted ' + friendlyDay(tx.date)
-    : 'Swiped and posted the same day';
-  $('#tx-date-sub').textContent = sub;
-  // The big date line: the day it counts on, plus the swipe time when the bank shares it
-  var when = d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' }).replace(/,/g, '');
-  if (!moved && tx.authorized_datetime && /T\d/.test(tx.authorized_datetime)) {
-    var t = new Date(tx.authorized_datetime);
-    if (!isNaN(t)) when += ', ' + t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  }
-  $('#txs-when-text').textContent = when;
-}
-
-// Transaction details: status, how it was paid, the card it was on, where, and the store's site
-function renderTxFacts(tx) {
-  $('#txs-status').textContent = tx.pending ? 'Pending' : 'Completed';
-  var ch = tx.enriched_payment_channel;
-  $('#txs-paid').textContent = ch === 'in store' ? 'In store' : ch === 'online' ? 'Online' : !tx.plaid_account_id ? 'Added by you' : 'Other';
-  // The card or account it was on, with your card art
-  var acct = (cachedAccounts || []).filter(function(a) { return a.plaid_account_id && a.plaid_account_id === tx.plaid_account_id; })[0];
-  var card = $('#txs-card');
-  card.hidden = !acct;
-  if (acct) {
-    var design = acct.card_design_id && accountHasCard(acct) ? getCardDesignById(acct.card_design_id) : null;
-    var logo = !design && typeof getLogoUrl === 'function' ? getLogoUrl(acct) : null;
-    var art = $('#txs-card-art');
-    var bankCol = !design && logo && accountHasCard(acct) ? bankColor(acct) : null;
-    art.className = 'txs-card-art' + (design ? ' is-art' : bankCol ? ' is-bank' : logo ? ' is-logo' : '');
-    var artUrl = design ? pic(design.url) : logo && !bankCol ? pic(logo) : null;
-    art.style.backgroundImage = artUrl ? 'url("' + artUrl + '")' : '';
-    art.style.backgroundColor = bankCol || '';
-    art.innerHTML = bankCol ? '<span class="acct-bank-logo" style="background-image:url(' + esc(pic(logo)) + ')"></span>' : '';
-    if (!design && !logo) art.textContent = (acct.institution || acct.name || '?').charAt(0).toUpperCase();
-    $('#txs-card-name').textContent = acct.nickname || acct.name || 'Account';
-    $('#txs-card-mask').textContent = [acct.institution, acct.mask ? shownMask(acct.mask) : ''].filter(Boolean).join(' · ');
-    card.dataset.id = acct.id;
-  }
-}
-(function() {
-  var input = $('#tx-date-input');
-  if (!input) return;
-  // Open the calendar from anywhere on the date button
-  input.parentNode.addEventListener('click', function(e) {
-    if (!txEditing) { e.preventDefault(); return; }
-    if (e.target !== input && input.showPicker) { e.preventDefault(); try { input.showPicker(); } catch (err) { input.focus(); } }
-  });
-  input.addEventListener('change', function() {
-    if (!actionTx || !input.value || !txEditing) return;
-    var base = swipeDate(actionTx), v = input.value;
-    stageOrSave({ date_override: v === base ? null : v });
-  });
-  $('#tx-date-reset').addEventListener('click', function() {
-    if (!actionTx || !txEditing) return;
-    stageOrSave({ date_override: null });
-  });
-})();
-function saveTxNote() {
-  var el = $('#tx-note');
-  if (!el || !actionTxId) return;
-  var v = el.value.trim();
-  if (v === (el._orig || '').trim()) return;
-  el._orig = v;
-  saveMultiAction(actionTxId, { note: v || null }, { silent: true });
-}
-function autoGrowNote() {
-  var el = $('#tx-note');
-  if (!el) return;
-  el.style.height = 'auto';
-  el.style.height = Math.min(140, el.scrollHeight) + 'px';
-}
-(function() {
-  var el = $('#tx-note');
-  if (!el) return;
-  el.addEventListener('input', autoGrowNote);
-  el.addEventListener('blur', saveTxNote);
-})();
-// force: close now (edits already saved or thrown away)
-function closeActionSheet(force) {
-  if (force !== true && txEditing) {
-    // Closing with unsaved edits: Save, Don't save, or keep editing
-    if (txHasEdits()) {
-      confirmSheet({
-        title: 'Save your changes?',
-        text: 'You edited this transaction but haven’t saved yet.',
-        confirm: 'Save', safe: true, cancel: 'Keep editing',
-        onConfirm: function() { if (saveTxEdits()) closeActionSheet(true); },
-        alt: { label: 'Don’t save', fn: function() { txEditing = false; txDraft = {}; txDraftLogo = undefined; closeActionSheet(true); } }
-      });
-      return;
-    }
-    setTxEditing(false);
-  }
-  txEditing = false; txDraft = {}; txDraftLogo = undefined;
-  saveTxNote();
-  actionSheet.classList.remove('visible');
-  actionTxId = null;
-  actionTx = null;
-}
-
-// Bottom button: Save in edit mode, Done otherwise
-$('#action-sheet-cancel').addEventListener('click', function() { if (txEditing) saveTxEdits(); else closeActionSheet(); });
-actionSheet.addEventListener('click', function(e) {
-  if (e.target === actionSheet) closeActionSheet();
-});
-
-// Back to main options from any sub-picker
-function showMainOptions() {
-  $('#tx-action-sheet').classList.remove('is-sub');
-  splitBase = null; splitError = null; partsBase = null; partsError = null;
-  $('#tx-action-options').hidden = false;
-  $('#split-picker').hidden = true;
-  $('#parts-picker').hidden = true;
-  $('#edit-picker').hidden = true;
-  $('#recat-picker').hidden = true;
-  if ($('#logo-picker')) $('#logo-picker').hidden = true;
-  // Restore detail/status rows
-  var detail = $('#tx-action-detail');
-  var status = $('#tx-action-status');
-  if (detail.dataset.wasVisible === '1') detail.hidden = false;
-  if (status.dataset.wasVisible === '1') status.hidden = false;
-}
-
-function showSubPicker(pickerId) {
-  // Inside a picker the sheet only needs the amount and name; the date and status lines wait
-  $('#tx-action-sheet').classList.add('is-sub');
-  // Hide main options and detail/status
-  $('#tx-action-options').hidden = true;
-  $('#split-picker').hidden = true;
-  $('#parts-picker').hidden = true;
-  $('#edit-picker').hidden = true;
-  $('#recat-picker').hidden = true;
-  if ($('#logo-picker')) $('#logo-picker').hidden = true;
-  var detail = $('#tx-action-detail');
-  var status = $('#tx-action-status');
-  detail.dataset.wasVisible = detail.hidden ? '0' : '1';
-  status.dataset.wasVisible = status.hidden ? '0' : '1';
-  detail.hidden = true;
-  status.hidden = true;
-  $(pickerId).hidden = false;
-}
-$('#split-back').addEventListener('click', showMainOptions);
-$('#edit-back').addEventListener('click', showMainOptions);
-$('#recat-back').addEventListener('click', showMainOptions);
-
-// Toggle click handlers
-document.querySelectorAll('.action-toggle[data-toggle]').forEach(function(btn) {
-  btn.addEventListener('click', function() {
-    if (!actionTxId) return;
-    var toggle = btn.dataset.toggle;
-    var existing = txActions[actionTxId] || {};
-
-    if (toggle === 'ignored' || toggle === 'reimbursed') {
-      var isAlreadySet = existing.action_type === toggle;
-      saveMultiAction(actionTxId, {
-        action_type: isAlreadySet ? null : toggle
-      });
-      return;
-    }
-
-    if (toggle === 'split') {
-      // If already split, toggle it off
-      if (existing.split_ways > 1 || existing.split_portion > 0 || hasPartSplits(existing)) {
-        saveMultiAction(actionTxId, hasPartSplits(existing) ? { split_ways: null, split_portion: null, category_parts: partsWithoutSplits(existing) } : { split_ways: null, split_portion: null });
-        return;
-      }
-      // Show split picker
-      showSubPicker('#split-picker');
-      openSplitPicker();
-      return;
-    }
-
-    if (toggle === 'recategorized') {
-      if (existing.category_override) {
-        // Toggle off
-        saveMultiAction(actionTxId, { category_override: null });
-        return;
-      }
-      showRecatPicker();
-      return;
-    }
-
-    if (toggle === 'edit') {
-      showEditPicker();
-      return;
-    }
-  });
-});
-
-// Clear all
-// Only in edit mode, and only after "Are you sure?"
-document.querySelector('.action-option-clear').addEventListener('click', function() {
-  if (!actionTxId || !txEditing) return;
-  var id = actionTxId;
-  confirmSheet({
-    title: 'Go back to what your bank sent?',
-    text: 'Your name, amount, date, category, split, breakdown and note for this purchase are removed, and Reimbursed and Ignore are turned off.',
-    confirm: 'Remove my edits',
-    onConfirm: function() {
-      if (actionTxId === id) setTxEditing(false);   // drop any unsaved edits too
-      clearTxAction(id);
-      showToast('Back to your bank’s details');
-    }
-  });
-});
 
 // Delete manual transaction
 $('#btn-delete-tx').addEventListener('click', function() {
@@ -8122,7 +7914,7 @@ function deleteManualTx(delTx) {
   delete txActions[deleteId];
   showToast('Transaction deleted');
   renderTransactionMonth();
-  closeActionSheet();
+  closeActionSheet(true);
   // Delete from DB in background
   sb.from('synced_transactions').delete().eq('id', deleteId).eq('user_id', currentUser.id).then(function(result) {
     if (result.error) {
@@ -8135,132 +7927,33 @@ function deleteManualTx(delTx) {
   });
 }
 
-// Split: type what you owe OR what you got back; the other fills in. Evenly buttons fill both.
-// Every change goes straight into your unsaved edits, so the sheet's one Save button covers it.
-var splitWaysPicked = null, splitBase = null, splitError = null;
-function holdSplit() {
-  if (!actionTx || !txEditing || !splitBase) return;
-  var total = splitTotal(), mine = parseFloat($('#split-mine').value), theirs = parseFloat($('#split-theirs').value);
-  txDraft = Object.assign({}, splitBase);
-  splitError = isNaN(mine) ? 'Enter what you owe or what you got back'
-    : mine > total + 0.004 || theirs > total + 0.004 ? 'Can’t be more than ' + formatMoney(total)
-    : mine < 0 || theirs < 0 ? 'Enter an amount of $0 or more' : null;
-  if (!splitError) {
-    delete txDraft._amt;
-    Object.assign(txDraft, Math.abs(mine - total) < 0.005 ? { split_ways: null, split_portion: null }
-      : splitWaysPicked ? { split_ways: splitWaysPicked, split_portion: null, amount_override: null }
-      : { split_ways: null, split_portion: Math.round(mine * 100) / 100, amount_override: null });
-    // One split for the whole purchase replaces splits on each part of a breakdown
-    var was = Object.assign({}, txActions[actionTxId] || {}, splitBase);
-    if (hasPartSplits(was)) txDraft.category_parts = partsWithoutSplits(was);
-  }
-  renderTxSheet(actionTx);
-}
-function splitTotal() { return actionTx ? Math.abs(actionTx.amount) : 0; }
-function setSplitFields(mine, ways) {
-  var total = splitTotal();
-  mine = Math.max(0, Math.min(total, mine));
-  $('#split-mine').value = mine.toFixed(2);
-  $('#split-theirs').value = (total - mine).toFixed(2);
-  splitWaysPicked = ways || null;
-  document.querySelectorAll('.split-even button').forEach(function(b) { b.classList.toggle('on', +b.dataset.ways === splitWaysPicked); });
-  updateSplitPreview();
-}
-function updateSplitPreview() {
-  var mine = parseFloat($('#split-mine').value), theirs = parseFloat($('#split-theirs').value);
-  $('#split-preview').textContent = isNaN(mine) ? '' : 'Counts ' + formatMoney(mine) + ' toward your spending' + (theirs > 0 ? ' · ' + formatMoney(theirs) + ' comes back to you' : '');
-}
-function openSplitPicker() {
-  splitBase = Object.assign({}, txDraft); splitError = null;
-  var a = txDraftAction(), total = splitTotal();
-  $('#split-total').textContent = 'of ' + formatMoney(total);
-  $('#split-custom-ways').value = '';
-  if (a.split_ways > 1) setSplitFields(Math.ceil(total * 100 / a.split_ways) / 100, a.split_ways);
-  else if (a.split_portion > 0) setSplitFields(parseFloat(a.split_portion), null);
-  else if (hasPartSplits(a)) setSplitFields(withTxPreview(function() { return txCountedAmount(actionTx); }), null);
-  else { $('#split-mine').value = ''; $('#split-theirs').value = ''; splitWaysPicked = null; updateSplitPreview(); document.querySelectorAll('.split-even button').forEach(function(b) { b.classList.remove('on'); }); }
-  $('#split-remove').hidden = !(a.split_ways > 1 || a.split_portion > 0 || hasPartSplits(a));
-  $('#split-to-adjusted').hidden = !(a.split_portion > 0 && !(a.split_ways > 1));
-}
-(function wireSplit() {
-  var even = $('.split-even');
-  if (!even) return;
-  // Older edits were saved as splits; this turns one into an adjusted amount
-  $('#split-to-adjusted').addEventListener('click', function() {
-    var a = txDraftAction();
-    if (!(a.split_portion > 0)) return;
-    stageOrSave({ amount_override: parseFloat(a.split_portion), split_portion: null, split_ways: null });
-  });
-  even.addEventListener('click', function(e) {
-    var b = e.target.closest('button[data-ways]');
-    if (!b) return;
-    var ways = +b.dataset.ways;
-    $('#split-custom-ways').value = '';
-    setSplitFields(Math.ceil(splitTotal() * 100 / ways) / 100, ways);
-    holdSplit();
-  });
-  $('#split-custom-ways').addEventListener('input', function() {
-    var ways = parseInt(this.value, 10);
-    if (ways >= 2 && ways <= 50) { setSplitFields(Math.ceil(splitTotal() * 100 / ways) / 100, ways); holdSplit(); }
-  });
-  $('#split-mine').addEventListener('input', function() {
-    var v = parseFloat(this.value), total = splitTotal();
-    splitWaysPicked = null; document.querySelectorAll('.split-even button').forEach(function(b) { b.classList.remove('on'); });
-    $('#split-theirs').value = isNaN(v) ? '' : Math.max(0, total - v).toFixed(2);
-    updateSplitPreview();
-    holdSplit();
-  });
-  $('#split-theirs').addEventListener('input', function() {
-    var v = parseFloat(this.value), total = splitTotal();
-    splitWaysPicked = null; document.querySelectorAll('.split-even button').forEach(function(b) { b.classList.remove('on'); });
-    $('#split-mine').value = isNaN(v) ? '' : Math.max(0, total - v).toFixed(2);
-    updateSplitPreview();
-    holdSplit();
-  });
-})();
-
-// ---- Break up by category: one purchase, several categories ($70 at Amazon: $10 Gifts, $20 Home,
+// ---- Category page, Several: one purchase across categories ($70 at Amazon: $10 Gifts, $20 Home,
 // the rest Shopping). Each part counts toward its own category; whatever you don't assign stays in
-// the main category. Like the split, every change goes into your unsaved edits until Save.
-var PEN_SVG = '<svg class="txs-pen" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg>';
-function renderTxParts(eff) {
-  var box = $('#txs-parts'), btn = $('#txs-breakdown');
-  if (!box) return;
-  // Breakdown sits between Reimbursed and Ignore; it shows as on when the purchase is broken up
-  btn.classList.toggle('active', !!eff.parts);
-  btn.setAttribute('aria-pressed', !!eff.parts);
-  if (!eff.parts) { box.hidden = true; box.innerHTML = ''; return; }
-  box.hidden = false;
-  var rest = eff.parts.filter(function(sl) { return sl.rest; });
-  box.innerHTML = eff.parts.filter(function(sl) { return !sl.rest; }).concat(rest).map(function(sl) {
-    return '<button type="button" class="txs-row txs-part" data-parts-open>' +
-      // Split or adjusted: the receipt amount next to what counts ("of $10.00")
-      '<span class="txs-part-cat">' + esc(normalizeCategory(sl.category)) + (sl.ways > 1 ? ' <small>split ' + sl.ways + ' ways</small>' : sl.rest ? ' <small>the rest</small>' : eff.partSplit ? '' : eff.partsShare < 0.9995 && sl.receipt ? ' <small>of ' + formatMoney(sl.receipt) + '</small>' : '') + '</span>' +
-      '<span class="txs-part-amt">' + formatMoney(Math.abs(sl.amount)) + PEN_SVG + '</span></button>';
-  }).join('');
-}
-var partsBase = null, partsError = null, partsRows = [], partsMain = '', partsTotalAmt = 0, partsRestWays = 1, partsCanSplit = true;
-function partsBankCat() { return normalizeCategory(actionTx.enriched_category_primary || actionTx.category); }
-function openPartsPicker() {
-  if (!actionTx) return;
-  if (!txEditing) setTxEditing(true);
-  partsBase = Object.assign({}, txDraft); partsError = null;
-  var a = txDraftAction();
+// the first one, so it always adds up. Saved when you leave the page.
+var partsError = null, partsUpd = {}, partsRows = [], partsMain = '', partsTotalAmt = 0, partsRestWays = 1, partsCanSplit = true;
+var CAT_SEG = function(several) {
+  return '<div class="txs-seg" role="group" aria-label="One category or several"><button type="button" data-seg="cat" aria-pressed="' + !several + '">One</button><button type="button" data-seg="parts" aria-pressed="' + several + '">Several</button></div>';
+};
+function openParts() {
+  var a = txAct();
+  partsError = null; partsUpd = {};
   // Parts are out of the full receipt; a split then shrinks each one by the same share
   partsTotalAmt = Math.abs(actionTx.amount);
   partsMain = normalizeCategory(a.category_override || actionTx.enriched_category_primary || actionTx.category);
-  // Only the parts you've made: a new breakdown starts with just the main category and "Add a category"
   // Each part can be split on its own. A purchase split evenly starts with every part split that way;
   // a custom split or adjusted amount keeps one share for all of it, so parts can't be split then.
   partsCanSplit = !(a.amount_override != null && a.amount_override !== '') && !(a.split_portion > 0);
   var whole = a.split_ways > 1 ? Math.floor(a.split_ways) : 1;
   partsRows = categoryParts(a).map(function(p) { return { category: normalizeCategory(p.category), amount: p.amount.toFixed(2), ways: p.ways || whole }; });
+  if (!partsRows.length) partsRows.push({ category: '', amount: '', ways: 1 });
   partsRestWays = hasPartSplits(a) ? restWays(a) : whole;
-  $('#parts-total').textContent = formatMoney(partsTotalAmt);
-  $('#parts-remove').hidden = !categoryParts(a).length;
-  showSubPicker('#parts-picker');
+  $('#txs-body').innerHTML = CAT_SEG(true) + '<div class="txs-group" id="parts-list"></div>' +
+    '<button type="button" class="txs-link" id="parts-add">Add a category</button><p id="parts-preview" class="txs-hint" aria-live="polite"></p>';
   renderPartsList();
+  partsStart = partsNow();
 }
+var partsStart = '';
+function partsNow() { return JSON.stringify([partsRows.filter(function(r) { return parseFloat(r.amount); }), partsMain, partsRestWays]); }
 function partsCatSelect(value, i) {
   var cats = allCategories().filter(function(c) { return !isTransferCategory(c); });
   if (value && cats.indexOf(value) < 0) cats.unshift(value);
@@ -8280,32 +7973,32 @@ function partsWaysSelect(ways, i) {
     '<select data-ways-i="' + i + '" aria-label="Split this part">' + opts + '</select></label>';
 }
 function renderPartsList() {
-  var html = partsRows.map(function(r, i) {
+  // The main category first: it holds the rest, and its amount follows as you fill in the others
+  var html = '<div class="parts-row is-rest"><div class="parts-line">' + partsCatSelect(partsMain, 'main') +
+    '<span class="parts-rest-label">The rest</span><b class="parts-rest" id="parts-rest-amt"></b></div>' +
+    '<div class="parts-sub">' + partsWaysSelect(partsRestWays, 'rest') + '<span class="parts-mine" data-mine-i="rest"></span></div></div>';
+  html += partsRows.map(function(r, i) {
     return '<div class="parts-row"><div class="parts-line">' + partsCatSelect(r.category, i) +
       '<span class="parts-amt">$<input type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" data-amt-i="' + i + '" value="' + esc(r.amount) + '" aria-label="Amount for ' + esc(r.category || 'this part') + '"></span>' +
       '<button type="button" class="parts-del" data-del-i="' + i + '" aria-label="Remove this part"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
       (partsCanSplit ? '<div class="parts-sub">' + partsWaysSelect(r.ways || 1, i) + '<span class="parts-mine" data-mine-i="' + i + '"></span></div>' : '') + '</div>';
   }).join('');
-  // The rest stays in the main category (pick a different one here too)
-  html += '<div class="parts-row is-rest"><div class="parts-line">' + partsCatSelect(partsMain, 'main') +
-    (partsRows.length ? '<span class="parts-rest-label">The rest</span>' : '') + '<b class="parts-rest" id="parts-rest-amt"></b></div>' +
-    '<div class="parts-sub">' + partsWaysSelect(partsRestWays, 'rest') + '<span class="parts-mine" data-mine-i="rest"></span></div></div>';
   $('#parts-list').innerHTML = html;
   holdParts();
 }
+// Work out what would be saved, and say if something needs fixing
 function holdParts() {
-  if (!actionTx || !txEditing || !partsBase) return;
-  var cents = Math.round(partsTotalAmt * 100), used = 0, list = [], anyWays = false;
+  if (!actionTx || !$('#parts-list')) return;
+  var cents = Math.round(partsTotalAmt * 100), used = 0, list = [], anyWays = false, list_ = $('#parts-list');
   partsError = null;
-  var list_ = $('#parts-list');
   var showMine = function(i, c, w) {
-    var el = list_ && list_.querySelector('[data-mine-i="' + i + '"]');
+    var el = list_.querySelector('[data-mine-i="' + i + '"]');
     if (el) el.textContent = w > 1 && c > 0 ? 'Your share ' + formatMoney(Math.ceil(c / w) / 100) : '';
   };
   partsRows.forEach(function(r, i) {
     var v = parseFloat(r.amount);
     showMine(i, 0, 1);
-    if (r.amount === '' || isNaN(v)) { if (r.category && r.amount !== '' && !partsError) partsError = 'Enter an amount for ' + r.category; return; }
+    if (r.amount === '' || isNaN(v)) return;
     if (v < 0) { partsError = partsError || 'Enter an amount of $0 or more'; return; }
     if (!r.category) { if (v > 0) partsError = partsError || 'Pick a category for ' + formatMoney(v); return; }
     var c = Math.round(v * 100);
@@ -8317,110 +8010,78 @@ function holdParts() {
     }
   });
   var left = cents - used;
-  if (left < 0) partsError = partsError || 'That’s ' + formatMoney(-left / 100) + ' more than ' + formatMoney(partsTotalAmt);
+  if (left < 0) partsError = partsError || 'That’s ' + formatMoney(-left / 100) + ' too much';
   showMine('rest', Math.max(0, left), partsCanSplit ? partsRestWays : 1);
   // Nothing left over: the rest has nothing to split, so its line stays out of the way
-  var restSub = list_ && list_.querySelector('.is-rest .parts-sub');
-  if (restSub) restSub.hidden = partsRows.length > 0 && left <= 0;
+  list_.querySelector('.is-rest .parts-sub').hidden = left <= 0;
   var restEl = $('#parts-rest-amt');
-  if (restEl) { restEl.textContent = formatMoney(Math.max(0, left) / 100); restEl.classList.toggle('is-over', left < 0); }
-  txDraft = Object.assign({}, partsBase);
-  var bank = partsBankCat();
-  txDraft.category_override = partsMain === bank ? null : partsMain;
-  if (!partsError) {
-    if (partsCanSplit) {
-      var restSplit = partsRestWays > 1 && left > 0;
-      if (list.length && (anyWays || restSplit)) {
-        // Splits live on the parts now, not on the whole purchase
-        txDraft.split_ways = null; txDraft.split_portion = null;
-        txDraft.category_parts = restSplit ? list.concat([{ rest: true, ways: partsRestWays }]) : list;
-      } else {
-        // No parts, or nothing split: one split for the whole purchase (or none)
-        txDraft.split_ways = !list.length && partsRestWays > 1 ? partsRestWays : null;
-        txDraft.split_portion = null;
-        txDraft.category_parts = list.length ? list : null;
-      }
-    } else txDraft.category_parts = list.length ? list : null;
+  restEl.textContent = formatMoney(Math.max(0, left) / 100);
+  partsUpd = { category_override: partsMain === txBankCategory(actionTx) ? null : partsMain, category_parts: list.length ? list : null };
+  if (partsCanSplit) {
+    var restSplit = partsRestWays > 1 && left > 0;
+    partsUpd.split_portion = null;
+    // Splits live on the parts once there are any; with no parts, one split for the whole purchase (or none)
+    partsUpd.split_ways = !list.length && partsRestWays > 1 ? partsRestWays : null;
+    if (list.length && restSplit) partsUpd.category_parts = list.concat([{ rest: true, ways: partsRestWays }]);
   }
-  // One quiet line: what you count, only when that isn't the whole receipt
-  var counted = withTxPreview(function() { return txCountedAmount(actionTx); });
-  var prev = $('#parts-preview');
+  var counted = partsError ? 0 : withTxChange(partsUpd, function() { return txShare(actionTx); }), prev = $('#parts-preview');
   prev.classList.toggle('is-error', !!partsError);
-  prev.textContent = partsError || (!list.length ? 'Add a category and how much of the receipt was for it.'
-    : counted < partsTotalAmt - 0.004 ? 'You count ' + formatMoney(counted) + ' of ' + formatMoney(partsTotalAmt) : '');
-  renderTxSheet(actionTx);
+  prev.textContent = partsError || (!list.length ? 'Pick a category and how much of the ' + formatMoney(partsTotalAmt) + ' was for it.'
+    : counted < partsTotalAmt - 0.004 ? 'You count ' + formatMoney(counted) + ' of ' + formatMoney(partsTotalAmt) : 'Adds up to ' + formatMoney(partsTotalAmt));
+}
+// Run fn as if these changes were saved (only touches this transaction, then puts it back)
+function withTxChange(updates, fn) {
+  var id = actionTx.id, had = txActions.hasOwnProperty(id), old = txActions[id];
+  txActions[id] = Object.assign({}, old || {}, updates);
+  try { return fn(); } finally { if (had) txActions[id] = old; else delete txActions[id]; }
+}
+function commitParts() {
+  // Parts with nothing over $0 in them were never counted
+  if (partsNow() === partsStart) return true;
+  partsRows = partsRows.filter(function(r) { return parseFloat(r.amount); });
+  holdParts();
+  if (partsError) { renderPartsList(); showToast(partsError); return false; }
+  var n = (partsUpd.category_parts || []).filter(function(p) { return !p.rest; }).length;
+  saveTx(partsUpd, n ? 'Split across categories' : 'Saved', true);
+  return true;
 }
 (function wireParts() {
-  var list = $('#parts-list');
-  if (!list) return;
-  $('#txs-breakdown').addEventListener('click', openPartsPicker);
-  $('#txs-parts').addEventListener('click', function(e) { if (e.target.closest('[data-parts-open]')) openPartsPicker(); });
-  // Back keeps what you entered; if something doesn't add up, say so and stay here
-  $('#parts-back').addEventListener('click', function() {
-    // Parts with nothing over $0 in them are dropped as you leave (they were never counted)
-    partsRows = partsRows.filter(function(r) { return parseFloat(r.amount) > 0; });
-    holdParts();
-    if (partsError) { renderPartsList(); showToast(partsError); return; }
-    showMainOptions();
-  });
-  $('#recat-break').addEventListener('click', openPartsPicker);
-  list.addEventListener('change', function(e) {
-    var ws = e.target.closest('select[data-ways-i]');
+  var body = $('#txs-body');
+  body.addEventListener('change', function(e) {
+    var ws = e.target.closest('select[data-ways-i]'), sel = e.target.closest('select[data-cat-i]');
     if (ws) {
       var wi = ws.getAttribute('data-ways-i'), w = Math.max(1, parseInt(ws.value, 10) || 1);
       if (wi === 'rest') partsRestWays = w; else partsRows[+wi].ways = w;
       renderPartsList();
-      return;
+    } else if (sel) {
+      var i = sel.getAttribute('data-cat-i');
+      if (i === 'main') partsMain = sel.value; else partsRows[+i].category = sel.value;
+      // Picked a category: straight to its amount if it doesn't have one yet
+      var focusAmt = i !== 'main' && !partsRows[+i].amount;
+      renderPartsList();
+      if (focusAmt) { var inp = body.querySelector('[data-amt-i="' + i + '"]'); if (inp) inp.focus(); }
     }
-    var sel = e.target.closest('select[data-cat-i]');
-    if (!sel) return;
-    var i = sel.getAttribute('data-cat-i');
-    if (i === 'main') partsMain = sel.value; else partsRows[+i].category = sel.value;
-    // Picked a category: straight to its amount if it doesn't have one yet
-    var focusAmt = i !== 'main' && !partsRows[+i].amount;
-    renderPartsList();
-    if (focusAmt) { var inp = list.querySelector('[data-amt-i="' + i + '"]'); if (inp) inp.focus(); }
   });
-  list.addEventListener('input', function(e) {
+  body.addEventListener('input', function(e) {
     var inp = e.target.closest('input[data-amt-i]');
     if (!inp) return;
     partsRows[+inp.getAttribute('data-amt-i')].amount = inp.value;
     holdParts();
   });
-  list.addEventListener('keydown', function(e) { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); e.target.blur(); } });
-  list.addEventListener('click', function(e) {
-    var del = e.target.closest('[data-del-i]');
-    if (!del) return;
-    partsRows.splice(+del.getAttribute('data-del-i'), 1);
-    renderPartsList();
-  });
-  $('#parts-add').addEventListener('click', function() {
+  body.addEventListener('keydown', function(e) { if (e.key === 'Enter' && e.target.matches('input[data-amt-i]')) { e.preventDefault(); e.target.blur(); } });
+  body.addEventListener('click', function(e) {
+    var seg = e.target.closest('[data-seg]'), del = e.target.closest('[data-del-i]');
+    if (seg) { if (seg.dataset.seg !== txPage) openTxPage(seg.dataset.seg); return; }
+    if (del) { partsRows.splice(+del.getAttribute('data-del-i'), 1); renderPartsList(); return; }
+    if (!e.target.closest('#parts-add')) return;
     // One empty row at a time: if there's already one, go to it
     var open = partsRows.findIndex(function(r) { return !r.category && !(parseFloat(r.amount) > 0); });
     if (open < 0) { partsRows.push({ category: '', amount: '', ways: 1 }); open = partsRows.length - 1; renderPartsList(); }
-    var sel = list.querySelector('select[data-cat-i="' + open + '"]');
-    if (sel) { sel.focus(); try { sel.showPicker(); } catch (e) {} }
-  });
-  $('#parts-remove').addEventListener('click', function() {
-    partsRows = [{ category: '', amount: '', ways: 1 }];
-    // Parts split on their own: the whole purchase goes back to the rest's split (or none)
-    var a = txDraftAction();
-    stageOrSave(hasPartSplits(a) ? { category_parts: null, split_ways: restWays(a) > 1 ? restWays(a) : null, split_portion: null } : { category_parts: null });
+    var sel = body.querySelector('select[data-cat-i="' + open + '"]');
+    if (sel) { sel.focus(); try { sel.showPicker(); } catch (err) {} }
   });
 })();
 
-// Recurring picker
-
-// Re-categorize picker
-(function() {
-  var rm = $('#split-remove');
-  if (rm) rm.addEventListener('click', function() {
-    var a = txDraftAction();
-    stageOrSave(hasPartSplits(a) ? { split_ways: null, split_portion: null, category_parts: partsWithoutSplits(a) } : { split_ways: null, split_portion: null });
-  });
-  var nc = $('#recat-custom-input');
-  if (nc) nc.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); $('#recat-custom-apply').click(); } });
-})();
 // Every category you can pick: Plaid's, ones in your data, ones you made; renamed/deleted applied
 function allCategories() {
   var src = {};
@@ -8469,101 +8130,94 @@ function deleteCategory(name) {
   Object.keys(budgets).forEach(function(m) { ['out', 'in'].forEach(function(d) { if (budgets[m][d][name]) { hadBudget = true; delete budgets[m][d][name]; } }); });
   if (hadBudget) sb.from('category_budgets').delete().eq('category', name).then(function() {});
 }
-var catEditMode = false, catPendingDelete = null;
-function showRecatPicker() {
-  showSubPicker('#recat-picker');
-  catEditMode = false; catPendingDelete = null;
-  $('#recat-custom-input').value = '';
-  renderRecatList();
+// ---- Category page, One: the ones you use most first, then all of them ----
+var catEditMode = false, catShowAll = false;
+// The categories you use most, for money going the same way as this transaction
+function topCategories(tx, current, max) {
+  var n = {}, income = tx.amount < 0;
+  txData.forEach(function(t) {
+    if ((t.amount < 0) !== income) return;
+    var c = normalizeCategory(getEffectiveTx(t).category);
+    if (c && c !== 'Uncategorized' && !isTransferCategory(c)) n[c] = (n[c] || 0) + 1;
+  });
+  var top = Object.keys(n).sort(function(a, b) { return n[b] - n[a] || a.localeCompare(b); });
+  allCategories().forEach(function(c) { if (top.indexOf(c) < 0 && !isTransferCategory(c)) top.push(c); });
+  allCategories().forEach(function(c) { if (top.indexOf(c) < 0) top.push(c); });
+  return [current].concat(top.filter(function(c) { return c !== current; })).slice(0, max);
 }
-function renderRecatList() { withTxPreview(renderRecatListInner); }
-function renderRecatListInner() {
-  var list = $('#recat-list');
-  var current = normalizeCategory(getEffectiveTx(actionTx).category);
-  var bankCat = normalizeCategory(actionTx.enriched_category_primary || actionTx.category);
-  var override = (txActions[actionTxId] || {}).category_override;
-  $('#recat-edit').textContent = catEditMode ? 'Done' : 'Edit';
-  $('#recat-picker').classList.toggle('editing', catEditMode);
-  var cats = allCategories();
-  var pills = cats.map(function(c) {
-    if (catEditMode) {
-      return '<span class="cat-pill edit" data-cat="' + esc(c) + '">' +
-        '<button type="button" class="cat-pill-name" data-rename="' + esc(c) + '" aria-label="Rename ' + esc(c) + '">' + esc(c) + '</button>' +
-        '<button type="button" class="cat-pill-del' + (catPendingDelete === c ? ' confirm' : '') + '" data-del="' + esc(c) + '" aria-label="Delete ' + esc(c) + '">' + (catPendingDelete === c ? 'Delete?' : '×') + '</button></span>';
-    }
-    return '<button type="button" class="cat-pill' + (c === current ? ' on' : '') + '" data-cat="' + esc(c) + '" aria-pressed="' + (c === current) + '">' + esc(c) + '</button>';
-  }).join('');
-  list.innerHTML = (!catEditMode && override && bankCat !== current ? '<button type="button" class="cat-reset" data-reset="1">Use bank’s category · ' + esc(bankCat) + '</button>' : '') +
-    '<div class="cat-pills">' + pills + '</div>' +
-    (catEditMode ? '<p class="cat-help">Tap a name to rename it. Deleting a category moves its transactions to Uncategorized.</p>' : '');
+function renderCatPage() {
+  var typed = $('#txs-new-cat') ? $('#txs-new-cat').value : '';
+  var a = txAct(), bank = txBankCategory(actionTx), several = categoryParts(a).length > 0, now = normalizeCategory(a.category_override || bank);
+  var cats = catEditMode ? allCategories() : topCategories(actionTx, now, catShowAll ? Infinity : 7);
+  if (!catEditMode && cats.indexOf(bank) < 0) cats.push(bank);
+  $('#txs-page-edit').textContent = catEditMode ? 'Done' : 'Edit';
+  $('#txs-body').innerHTML = (catEditMode ? '<p class="txs-hint">Tap a name to rename it everywhere. Deleting a category moves its transactions to Uncategorized.</p>' : CAT_SEG(false)) +
+    '<div class="txs-group">' + cats.map(function(c) {
+      if (catEditMode) return '<div class="txs-row txs-cat-edit"><i class="txs-dot" style="background:' + categoryColor(c) + '"></i><button type="button" class="txs-choice-text" data-rename="' + esc(c) + '" aria-label="Rename ' + esc(c) + '">' + esc(c) + '</button>' +
+        '<button type="button" class="parts-del" data-del="' + esc(c) + '" aria-label="Delete ' + esc(c) + '"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>';
+      return txChoice('data-cat="' + esc(c) + '"', c, a.category_override && c === bank && c !== now ? 'What your bank sent' : '', !several && c === now, categoryColor(c));
+    }).join('') +
+    (catEditMode || catShowAll ? '' : '<button type="button" class="txs-row txs-choice" data-all-cats><span class="txs-choice-text is-link">All categories</span></button>') + '</div>' +
+    '<div class="txs-new"><input type="text" class="app-input" id="txs-new-cat" maxlength="40" placeholder="New category" aria-label="New category" enterkeyhint="done" autocomplete="off" value="' + esc(typed) + '"><button type="button" class="btn-primary" id="txs-new-cat-add">Add</button></div>' +
+    (several ? '<p class="txs-hint">This one is split across categories. Pick one to put all of it there.</p>' : '');
 }
-(function wireRecat() {
-  var list = $('#recat-list');
-  if (!list) return;
-  $('#recat-edit').addEventListener('click', function() { catEditMode = !catEditMode; catPendingDelete = null; renderRecatList(); });
-  list.addEventListener('click', function(e) {
-    if (!actionTxId) return;
-    var t = e.target;
-    if (t.closest('[data-reset]')) { stageOrSave({ category_override: null }); return; }
-    var del = t.closest('[data-del]');
-    if (del) {
-      var name = del.dataset.del;
+function setTxCategory(cat, stay) {
+  var a = txAct(), upd = { category_override: cat === txBankCategory(actionTx) ? null : cat };
+  if (categoryParts(a).length) {
+    upd.category_parts = null;
+    // Parts split on their own: the whole purchase goes back to the rest's split (or none)
+    if (hasPartSplits(a)) upd.split_ways = restWays(a) > 1 ? restWays(a) : null;
+  }
+  saveTx(upd, 'Moved to ' + cat, stay);
+}
+// The new category box: Add, Return or leaving the page with something typed
+function addTypedCategory(stay) {
+  var el = $('#txs-new-cat'), name = el ? el.value.trim().slice(0, 40) : '';
+  if (!name) return;
+  var existing = allCategories().find(function(c) { return c.toLowerCase() === name.toLowerCase(); });
+  var cat = existing || name.charAt(0).toUpperCase() + name.slice(1);
+  if (!existing) saveCatMap([{ source: cat, display: cat }]);   // remember it even before it's used
+  el.value = '';
+  if (catEditMode) { renderCatPage(); showToast('Added ' + cat); return; }
+  setTxCategory(cat, stay);
+}
+(function wireCatPage() {
+  var body = $('#txs-body');
+  $('#txs-page-edit').addEventListener('click', function() { catEditMode = !catEditMode; renderCatPage(); });
+  body.addEventListener('keydown', function(e) { if (e.key === 'Enter' && e.target.id === 'txs-new-cat') { e.preventDefault(); addTypedCategory(); } });
+  body.addEventListener('click', function(e) {
+    if (!actionTx || txPage !== 'cat') return;
+    var t = e.target.closest('button');
+    if (!t) return;
+    if (t.id === 'txs-new-cat-add') { if ($('#txs-new-cat').value.trim()) addTypedCategory(); else $('#txs-new-cat').focus(); return; }
+    if (t.hasAttribute('data-all-cats')) { catShowAll = true; renderCatPage(); return; }
+    if (t.dataset.cat) { $('#txs-new-cat').value = ''; setTxCategory(t.dataset.cat); return; }
+    if (t.dataset.del) {
+      var name = t.dataset.del;
       confirmSheet({
         title: 'Delete ' + name + '?',
         text: 'Its purchases move to Uncategorized, and any budget for it is removed.',
         confirm: 'Delete category',
-        onConfirm: function() { deleteCategory(name); showToast('Deleted ' + name); renderRecatList(); renderTransactionMonth(); if (actionTx) renderTxSheet(actionTx); }
+        onConfirm: function() { deleteCategory(name); showToast('Deleted ' + name); renderTransactionMonth(); renderTxSheet(); }
       });
       return;
     }
-    var ren = t.closest('[data-rename]');
-    if (ren) {
-      var old = ren.dataset.rename, pill = ren.parentNode;
-      pill.innerHTML = '<input class="cat-pill-input" maxlength="40" value="' + esc(old) + '" aria-label="New name for ' + esc(old) + '">';
-      var inp = pill.querySelector('input');
-      inp.focus(); inp.select();
-      var done = false;
-      var commit = function() {
-        if (done) return; done = true;
-        var v = inp.value.trim();
-        if (v && v !== old) { renameCategory(old, v); showToast('Renamed to ' + v); renderTransactionMonth(); renderTxSheet(actionTx); }
-        renderRecatList();
-      };
-      inp.addEventListener('blur', commit);
-      inp.addEventListener('keydown', function(ev) { if (ev.key === 'Enter') { ev.preventDefault(); inp.blur(); } if (ev.key === 'Escape') { done = true; renderRecatList(); } });
-      return;
-    }
-    var pick = t.closest('.cat-pill[data-cat]:not(.edit)');
-    if (pick) {
-      var bankCat = normalizeCategory(actionTx.enriched_category_primary || actionTx.category);
-      stageOrSave({ category_override: pick.dataset.cat === bankCat ? null : pick.dataset.cat });
-    }
+    if (!t.dataset.rename) return;
+    var old = t.dataset.rename, inp = document.createElement('input'), done = false;
+    inp.className = 'txs-cat-input'; inp.maxLength = 40; inp.value = old;
+    inp.setAttribute('aria-label', 'New name for ' + old); inp.setAttribute('data-own-esc', '');
+    t.replaceWith(inp);
+    inp.focus(); inp.select();
+    var commit = function() {
+      if (done) return; done = true;
+      var v = inp.value.trim();
+      if (v && v !== old) { renameCategory(old, v); showToast('Renamed to ' + v); renderTransactionMonth(); }
+      if (txPage === 'cat') renderTxSheet();
+    };
+    inp.addEventListener('blur', commit);
+    inp.addEventListener('keydown', function(ev) { if (ev.key === 'Enter') { ev.preventDefault(); inp.blur(); } if (ev.key === 'Escape') { done = true; renderCatPage(); } });
   });
 })();
-
-$('#recat-custom-apply').addEventListener('click', function() {
-  var name = $('#recat-custom-input').value.trim().slice(0, 40);
-  if (!name || !actionTxId) return;
-  var existingCat = allCategories().find(function(c) { return c.toLowerCase() === name.toLowerCase(); });
-  var cat = existingCat || name.charAt(0).toUpperCase() + name.slice(1);
-  if (!existingCat) saveCatMap([{ source: cat, display: cat }]);   // remember it even before it's used
-  $('#recat-custom-input').value = '';
-  if (catEditMode) { renderRecatList(); showToast('Added ' + cat); return; }
-  stageOrSave({ category_override: cat });
-});
-
-// Edit picker
-function showEditPicker() {
-  showSubPicker('#edit-picker');
-  var action = txActions[actionTxId];
-  $('#edit-nickname').value = (action && action.nickname) || '';
-}
-
-$('#edit-save').addEventListener('click', async function() {
-  if (!actionTxId) return;
-  var nickname = $('#edit-nickname').value.trim() || null;
-  saveMultiAction(actionTxId, { nickname: nickname });
-});
 
 // Unified save that merges updates with existing action state
 async function saveMultiAction(txId, updates, opts) {
@@ -8587,15 +8241,15 @@ async function saveMultiAction(txId, updates, opts) {
   // Nothing left to remember: remove the record instead of saving an empty one
   var hasAny = ['action_type','split_ways','split_portion','amount_override','category_override','nickname','note','date_override','logo_override','category_parts'].some(function(k) { return row[k] != null && row[k] !== ''; });
   if (!hasAny) {
-    if (!opts.quiet) showToast(opts.silent ? 'Note saved' : 'Saved');
+    if (!opts.quiet) showToast('Saved');
     clearTxAction(txId);
     return;
   }
   // Update local state and render immediately
   txActions[txId] = row;
-  if (!opts.quiet) showToast(opts.silent ? 'Note saved' : 'Saved');
+  if (!opts.quiet) showToast('Saved');
   renderTransactionMonth();
-  if (actionTx && actionTx.id === txId && actionSheet.classList.contains('visible')) { showMainOptions(); renderTxSheet(actionTx); }
+  if (actionTx && actionTx.id === txId && actionSheet.classList.contains('visible')) renderTxSheet();
 
   // Save to DB in background
   var previous = txActions.hasOwnProperty(txId) && existing !== row ? existing : null;
@@ -8604,7 +8258,7 @@ async function saveMultiAction(txId, updates, opts) {
       console.error('Failed to save action:', result.error);
       if (previous && Object.keys(previous).length) txActions[txId] = previous; else delete txActions[txId];
       renderTransactionMonth();
-      if (actionTx && actionTx.id === txId && !txEditing) renderTxSheet(actionTx);
+      if (actionTx && actionTx.id === txId) renderTxSheet();
       showToast("Couldn't save. Check your connection and try again.");
     }
   });
@@ -8621,7 +8275,7 @@ async function saveMultiAction(txId, updates, opts) {
 function clearTxAction(txId) {
   delete txActions[txId];
   renderTransactionMonth();
-  if (actionTx && actionTx.id === txId) { $('#tx-note').value = ''; $('#tx-note')._orig = ''; showMainOptions(); renderTxSheet(actionTx); }
+  if (actionTx && actionTx.id === txId) renderTxSheet();
   // Delete from DB in background
   sb.from('transaction_actions').delete().eq('user_id', currentUser.id).eq('transaction_id', txId).then(function(result) {
     if (result.error) console.error('Clear action error:', result.error);

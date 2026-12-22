@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MwIhONDr9terlVgaDowJvFn9JMHPot58/xw+YcuJny8=' 'sha256-yvYH4vQhXKQUx2BdS0jID8RcuhoiygWYzIP5J2PP21c=' 'sha256-WvEh6WACgVlM9/shvfoweZtZMMCLE57IhrsPAEDmgU8=' 'sha256-rA45rG9CDQ8rQoZqrqDjdPubntAKza+a//lCumuq364=' 'sha256-wyxfoJWXHZkdi4Yx9mkcS18RXTiJ9LIZToVt4VqU8k0=' 'sha256-/V+OC+/fp3WYmF8W/dhv8jP1P6ME5WetM8tkoma7esc=' 'sha256-A+/zbYPBdij3C7AdfbaNCjVSxWFATh/M4hTXb+6YPDs=' https://cdn.plaid.com https://cdn.jsdelivr.net; worker-src 'self'; connect-src 'self' https://itkufrockebnlzcroigc.supabase.co wss://itkufrockebnlzcroigc.supabase.co https://*.plaid.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; frame-src https://cdn.plaid.com https://*.plaid.com; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MwIhONDr9terlVgaDowJvFn9JMHPot58/xw+YcuJny8=' 'sha256-yvYH4vQhXKQUx2BdS0jID8RcuhoiygWYzIP5J2PP21c=' 'sha256-WvEh6WACgVlM9/shvfoweZtZMMCLE57IhrsPAEDmgU8=' 'sha256-iG7S98ldL0ZjbHzYBfMDmfLzwFEWOKJhuFVX+fWEPok=' 'sha256-wyxfoJWXHZkdi4Yx9mkcS18RXTiJ9LIZToVt4VqU8k0=' 'sha256-/V+OC+/fp3WYmF8W/dhv8jP1P6ME5WetM8tkoma7esc=' 'sha256-A+/zbYPBdij3C7AdfbaNCjVSxWFATh/M4hTXb+6YPDs=' https://cdn.plaid.com https://cdn.jsdelivr.net; worker-src 'self'; connect-src 'self' https://itkufrockebnlzcroigc.supabase.co wss://itkufrockebnlzcroigc.supabase.co https://*.plaid.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; frame-src https://cdn.plaid.com https://*.plaid.com; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -88,7 +88,7 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <!-- Version is stamped by ./release.sh; installed apps compare it with /version.json and update themselves -->
-  <script>var _v = '20261222004108';</script>
+  <script>var _v = '20261222004949';</script>
   <style>
     /* Paint the background and hide every screen until style.css arrives,
        so the raw page never flashes on load */
@@ -96,7 +96,7 @@
     html[data-theme="dark"], html[data-theme="dark"] body { background: #1C1B17; }
     .screen { display: none; }
   </style>
-  <link rel="stylesheet" href="style.css?v=20261222004108">
+  <link rel="stylesheet" href="style.css?v=20261222004949">
 </head>
 <body>
 
@@ -1019,92 +1019,28 @@
   </div>
 
   <div id="tx-action-sheet" class="action-sheet-overlay">
-    <div class="action-sheet">
-      <button type="button" class="txs-edit-toggle" id="txs-edit-btn" aria-label="Edit"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg><span>Cancel</span></button>
-      <div class="txs-amount">
-        <button type="button" class="txs-edit" id="txs-amt-btn" aria-label="Change the amount that counts"><span id="tx-action-amount" class="txs-amt"></span><svg class="txs-pen" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg></button>
-        <span class="txs-amt-edit" id="txs-amt-edit" hidden><span>$</span><input type="number" id="txs-amt-input" class="txs-input" inputmode="decimal" step="0.01" min="0" aria-label="Amount that counts"><svg class="txs-pen" data-focus="txs-amt-input" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg></span>
-        <span class="txs-adj" id="txs-amt-adj" hidden>Adjusted</span>
-        <span id="txs-amt-sub" class="txs-sub"></span>
+    <div class="action-sheet" role="dialog" aria-modal="true" aria-label="Transaction">
+      <div id="txs-main">
+        <div class="txs-hero">
+          <span class="act-avatar txs-avatar" id="txs-avatar"></span>
+          <h2 class="txs-name" id="txs-name"></h2>
+          <div class="txs-amt" id="txs-amt"></div>
+          <p class="txs-line" id="txs-line"></p>
+        </div>
+        <div class="txs-group" id="txs-lines"></div>
+        <div class="txs-group" id="txs-lines-2"></div>
+        <button type="button" class="txs-link" id="txs-undo-all" hidden>Undo all my changes</button>
+        <button type="button" class="txs-link is-danger" id="btn-delete-tx" hidden>Delete transaction</button>
       </div>
-      <div class="txs-head">
-        <button type="button" class="txs-avatar-btn" id="txs-avatar-btn" aria-label="Change logo"><span class="act-avatar txs-avatar" id="txs-avatar"></span><span class="txs-avatar-badge" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></span></button>
-        <div class="txs-title">
-          <button type="button" class="txs-edit" id="txs-name-btn" aria-label="Rename"><span id="tx-action-merchant" class="txs-name"></span><svg class="txs-pen" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg></button>
-          <span class="txs-name-edit" id="txs-name-edit" hidden><input type="text" id="txs-name-input" class="txs-input" maxlength="80" aria-label="Name"><svg class="txs-pen" data-focus="txs-name-input" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg></span>
-          <span class="txs-adj" id="txs-name-adj" hidden>Renamed</span>
+      <div id="txs-page" hidden>
+        <div class="txs-page-head">
+          <button type="button" id="txs-back" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <h2 id="txs-page-title"></h2>
+          <button type="button" id="txs-page-edit" hidden>Edit</button>
         </div>
-      </div>
-      <div class="txs-when-row">
-        <label class="txs-when">
-          <span id="txs-when-text"></span><svg class="txs-pen" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg>
-          <input type="date" id="tx-date-input" aria-label="Change the date this transaction counts on">
-        </label>
-        <button type="button" id="tx-date-reset" class="signin-link" hidden>Reset</button>
-      </div>
-      <span id="tx-date-sub" class="txs-when-sub"></span>
-      <span id="tx-date-value" hidden></span>
-      <span id="tx-action-detail" hidden></span>
-      <div id="tx-action-status" hidden></div>
-      <div id="tx-action-options" class="action-sheet-options">
-        <div class="txs-facts">
-          <div class="txs-fact"><span class="txs-fact-label">Status</span><span class="txs-fact-val" id="txs-status"></span></div>
-          <div class="txs-fact" id="txs-paid-fact"><span class="txs-fact-label">Paid</span><span class="txs-fact-val" id="txs-paid"></span></div>
-          <button type="button" class="txs-fact" id="txs-cat"><span class="txs-fact-label">Category</span><span class="txs-fact-val"><i id="txs-cat-dot"></i><span id="txs-cat-val"></span><svg class="txs-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><svg class="txs-pen" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg></span></button>
-          <button type="button" class="txs-fact" id="txs-split"><span class="txs-fact-label">Split</span><span class="txs-fact-val"><span id="txs-split-val"></span><svg class="txs-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><svg class="txs-pen" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg></span></button>
-        </div>
-        <div class="txs-pick" id="txs-pick" hidden></div>
-        <div class="txs-group txs-parts" id="txs-parts" hidden></div>
-        <div class="txs-card" id="txs-card" hidden>
-          <span class="txs-card-art" id="txs-card-art"></span>
-          <span class="txs-card-text"><span id="txs-card-name"></span><span class="txs-card-mask" id="txs-card-mask"></span></span>
-        </div>
-        <a class="txs-venmo" id="txs-venmo" target="_blank" rel="noopener" hidden><span class="txs-venmo-mark" aria-hidden="true">V</span><span id="txs-venmo-text">Request on Venmo</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg></a>
-        <div class="txs-group">
-          <label class="txs-row txs-note">
-            <span class="visually-hidden">Note</span>
-            <textarea id="tx-note" rows="1" maxlength="500" placeholder="Add a note"></textarea>
-          </label>
-        </div>
-        <div class="txs-seg" role="group" aria-label="Reimbursed, break down by category, or ignore">
-          <button type="button" class="action-toggle" data-toggle="reimbursed">Reimbursed</button>
-          <button type="button" class="action-toggle txs-breakdown" id="txs-breakdown" aria-pressed="false">Breakdown</button>
-          <button type="button" class="action-toggle" data-toggle="ignored">Ignore</button>
-        </div>
-        <div class="txs-links">
-          <button type="button" class="signin-link action-option-clear" data-action="clear" hidden>Undo all my changes…</button>
-          <button type="button" class="signin-link txs-danger" id="btn-delete-tx" hidden>Delete transaction</button>
-        </div>
-      </div>
-      <div id="split-picker" class="action-sheet-sub" hidden>
-        <button class="sub-picker-back" id="split-back">Back</button>
-        <p class="action-sub-title">Split <span class="split-total" id="split-total"></span></p>
-        <div class="split-even" role="group" aria-label="Split evenly">
-          <span>Evenly</span>
-          <button type="button" data-ways="2">2</button>
-          <button type="button" data-ways="3">3</button>
-          <button type="button" data-ways="4">4</button>
-          <input type="number" id="split-custom-ways" inputmode="numeric" min="2" max="20" placeholder="#" aria-label="Number of people">
-        </div>
-        <div class="split-amounts">
-          <label class="split-field"><span>You owe</span><span class="split-money">$<input type="number" id="split-mine" inputmode="decimal" min="0" step="0.01" placeholder="0.00"></span></label>
-          <label class="split-field"><span>Paid back to you</span><span class="split-money">$<input type="number" id="split-theirs" inputmode="decimal" min="0" step="0.01" placeholder="0.00"></span></label>
-        </div>
-        <p id="split-preview" class="split-preview"></p>
-        <button type="button" id="split-to-adjusted" class="signin-link" hidden>This wasn’t a split, it’s an adjusted amount</button>
-        <button type="button" id="split-remove" class="signin-link txs-danger" hidden>Remove split</button>
-      </div>
-      <div id="parts-picker" class="action-sheet-sub" hidden>
-        <button class="sub-picker-back" id="parts-back">Back</button>
-        <p class="action-sub-title">Break up <span class="split-total" id="parts-total"></span></p>
-        <div class="txs-group parts-list" id="parts-list"></div>
-        <button type="button" class="parts-add" id="parts-add"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add a category</button>
-        <p id="parts-preview" class="split-preview" aria-live="polite"></p>
-        <button type="button" id="parts-remove" class="signin-link txs-danger" hidden>Remove breakdown</button>
-      </div>
-      <div id="logo-picker" class="action-sheet-sub" hidden>
-        <button class="sub-picker-back" id="logo-back">Back</button>
-        <p class="action-sub-title">Logo</p>
+        <div id="txs-body"></div>
+        <div id="logo-picker" hidden>
+          <p class="txs-sec">Logo</p>
         <label class="logo-search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input type="search" id="logo-q" placeholder="Search a store or brand" aria-label="Search logos" enterkeyhint="search" autocomplete="off"></label>
         <div id="logo-results" class="logo-results" aria-live="polite"></div>
         <div id="logo-new" class="logo-new" hidden>
@@ -1127,26 +1063,8 @@
         <input type="file" id="logo-file" accept="image/*" hidden>
         <button type="button" id="logo-reset" class="signin-link" hidden>Use the automatic logo</button>
       </div>
-      <div id="edit-picker" class="action-sheet-sub" hidden>
-        <button class="sub-picker-back" id="edit-back">Back</button>
-        <p class="action-sub-title">Rename</p>
-        <div class="edit-field">
-          <label for="edit-nickname">Name</label>
-          <input type="text" id="edit-nickname" class="app-input" placeholder="Custom name...">
-        </div>
-        <button id="edit-save" class="btn-primary" style="width:100%;margin-top:0.5rem">Save</button>
       </div>
-      <div id="recat-picker" class="action-sheet-sub" hidden>
-        <button class="sub-picker-back" id="recat-back">Back</button>
-        <div class="recat-head"><p class="action-sub-title">Category</p><button type="button" id="recat-edit" class="signin-link">Edit</button></div>
-        <div class="recat-new">
-          <input type="text" id="recat-custom-input" class="app-input" maxlength="40" placeholder="New category" enterkeyhint="done">
-          <button class="btn-primary" id="recat-custom-apply" type="button">Add</button>
-        </div>
-        <button type="button" class="recat-break" id="recat-break">Break up across categories</button>
-        <div id="recat-list" class="recat-list"></div>
-      </div>
-      <button class="action-sheet-cancel" id="action-sheet-cancel">Done</button>
+      <div class="txs-foot"><button type="button" class="action-sheet-cancel" id="action-sheet-cancel">Close</button></div>
     </div>
   </div>
 
