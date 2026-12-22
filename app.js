@@ -1415,8 +1415,6 @@ function refreshSettingsSummary() {
   }
   // Built only from this phone's settings (no server check), so it reads the same every time
   put('set-sum-lock', (hasPasskeyHere() ? 'Face ID on' : 'Face ID off') + ' · locks after ' + Math.round(getLockMs() / 60000) + ' min');
-  var look = document.querySelector('[data-theme-choice][aria-pressed="true"] .theme-name');
-  if (look) put('set-sum-theme', look.textContent);
   if (changed) try { localStorage.setItem(SET_SUMS_KEY, JSON.stringify(saved)); } catch (e) {}
 }
 (function wireSettingsPages() {
@@ -1436,7 +1434,6 @@ function refreshSettingsSummary() {
   if ((el = $('#faceid-status'))) watch.observe(el, { childList: true, characterData: true, subtree: true });
   if ((el = $('#notif-options'))) watch.observe(el, { attributes: true, attributeFilter: ['hidden'] });
   tab.addEventListener('change', function() { setTimeout(refreshSettingsSummary, 0); });
-  document.querySelectorAll('[data-theme-choice]').forEach(function(b) { b.addEventListener('click', function() { setTimeout(refreshSettingsSummary, 0); }); });
   refreshSettingsSummary();
 })();
 

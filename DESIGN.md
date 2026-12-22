@@ -259,7 +259,8 @@ Each component lists its look, its states, and the rules that keep it consistent
 ### Settings link with icon (`.set-nav`)
 - 54 tall, 30px icon tile, label, an optional muted value (`.set-nav-end`: "$2.58/mo", "Light"),
   chevron on the right. Opens a page of its own.
-- Settings has three groups: Money, App and About.
+- Light, Dark and Adaptive sit right under the profile card, not on a page of their own. Below them
+  are three groups: Money, App and About.
 
 ### Switch (`.set-switch`)
 - 46 by 28, fully round. Off: `--switch-off`. On: `--accent`. White 24px knob with a small shadow,
