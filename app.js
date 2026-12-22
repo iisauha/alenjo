@@ -5036,8 +5036,8 @@ function morphEl(o, n) {
   morphChildren(o, n);
 }
 
-// One row per account: its card or logo, the name, one line that matters, and the balance.
-// Tapping a row opens the account sheet, which holds the rest (see accountInfo).
+// Accounts sit side by side in a swipe row, one card at a time, with page dots under it.
+// A card's Details open on the card itself; a tap anywhere else opens the account sheet.
 function renderSection(listEl, items, type) {
   // Your own order first (Settings → Accounts), then largest balance first
   var sorted = items.slice().sort(function(a, b) {
@@ -5045,8 +5045,255 @@ function renderSection(listEl, items, type) {
     if (oa !== ob) return oa - ob;
     return Math.abs(getDisplayBalance(b, type).amount) - Math.abs(getDisplayBalance(a, type).amount);
   });
-  morphInto(listEl, sorted.map(function(a) { return accountRow(a, type); }).join(''));
+  morphInto(listEl, sorted.map(function(a) { return accountCard(a, type); }).join(''));
+  syncCardDots(listEl);
+  if (!listEl._dotsWired) {
+    listEl._dotsWired = true;
+    var ticking = false;
+    listEl.addEventListener('scroll', function() {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(function() { syncCardDots(listEl); ticking = false; });
+    }, { passive: true });
+  }
+  wireCarouselHeight(listEl);
 }
+// Page dots under a row of cards, on the card you're looking at
+function syncCardDots(listEl) {
+  var n = listEl.children.length, clip = listEl.parentElement, dots = clip.nextElementSibling;
+  if (!dots) {
+    dots = document.createElement('div');
+    dots.className = 'card-dots'; dots.setAttribute('aria-hidden', 'true');
+    clip.after(dots);
+  }
+  dots.hidden = n < 2;
+  if (dots.children.length !== n) dots.innerHTML = new Array(n + 1).join('<i></i>');
+  var at = Math.round(listEl.scrollLeft / (listEl.clientWidth || 1));
+  for (var i = 0; i < n; i++) dots.children[i].classList.toggle('on', i === at);
+}
+
+// From Coming up to the card it's about: the page glides to that section while its row swipes
+// to the card, then the card lights up for a moment. Touching the screen stops it.
+function goToCard(id, fromKeys) {
+  var card = document.querySelector('#tab-snapshot .acct-card[data-id="' + CSS.escape(id) + '"]');
+  if (!card) return;
+  var tab = card.closest('.tab-content'), list = card.closest('.card-row'), section = card.closest('.account-section');
+  var scroller = tab.scrollHeight > tab.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(tab).overflowY) ? tab : document.scrollingElement;
+  var viewTop = scroller === tab ? tab.getBoundingClientRect().top : 0;
+  var fromY = scroller.scrollTop, fromX = list.scrollLeft;
+  var toX = carouselWide.matches ? fromX : Array.prototype.indexOf.call(list.children, card) * list.clientWidth;
+  // On a laptop the cards are all on screen side by side, so aim for the card itself
+  var aim = carouselWide.matches ? card : section;
+  var toY = Math.max(0, Math.min(scroller.scrollHeight - scroller.clientHeight, fromY + aim.getBoundingClientRect().top - viewTop - 72));
+  var show = function() {
+    card.classList.remove('is-found'); void card.offsetWidth; card.classList.add('is-found');
+    var btn = card.querySelector('.acct-card-top'); if (btn && fromKeys) btn.focus({ preventScroll: true });
+  };
+  if (goToCard.stop) goToCard.stop();
+  if (reduceMotion.matches) { scroller.scrollTop = toY; list.scrollLeft = toX; show(); return; }
+  var ms = Math.min(1300, 750 + Math.abs(toY - fromY) * 0.5), start = null, frame = 0, events = ['touchstart', 'wheel', 'keydown'];
+  // Snapping fights a scroll that moves a little at a time, so it's off until the card lands
+  list.style.scrollSnapType = 'none';
+  var end = goToCard.stop = function() {
+    cancelAnimationFrame(frame);
+    events.forEach(function(n) { window.removeEventListener(n, end); });
+    list.style.scrollSnapType = '';
+    goToCard.stop = null;
+  };
+  events.forEach(function(n) { window.addEventListener(n, end, { passive: true }); });
+  frame = requestAnimationFrame(function step(now) {
+    if (start === null) start = now;
+    var t = Math.min(1, (now - start) / ms), ease = function(p) { return p < 0.5 ? 4 * p * p * p : 1 - Math.pow(2 - 2 * p, 3) / 2; };
+    scroller.scrollTop = fromY + (toY - fromY) * ease(t);
+    // The swipe starts once the section is coming into view
+    list.scrollLeft = fromX + (toX - fromX) * ease(Math.max(0, Math.min(1, (t - 0.4) / 0.6)));
+    if (t < 1) { frame = requestAnimationFrame(step); return; }
+    end(); show();
+  });
+}
+
+// The swipe row is as tall as the card you're on, not the tallest card in it.
+// The row itself (.card-row) is never resized: changing a scroll-snap container's size
+// mid-swipe makes iOS drop the snap and leave you stuck between two cards. Instead the row
+// sits in a clip (.account-clip) whose height we set, so only what's under it moves.
+// While you swipe, the clip blends between the two cards in view (eased, so it starts and
+// lands softly) and a short fade hides the edge of a taller card that's still coming in.
+var carouselWide = window.matchMedia('(min-width: 900px)');
+var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+var CARD_EASE = 'cubic-bezier(0.33, 0, 0.2, 1)', CARD_MS = 520;
+function carouselClip(listEl) {
+  var c = listEl.parentElement;
+  return c && c.classList.contains('account-clip') ? c : null;
+}
+function resetCarouselClip(clip) {
+  clip.classList.remove('h-anim');
+  clip.style.height = '';
+  clip.style.removeProperty('--clip-fade');
+  clip._fitted = false;
+}
+function fitCarouselHeight(listEl, ease) {
+  var clip = carouselClip(listEl);
+  if (!clip) return;
+  var cards = listEl.children, w = listEl.clientWidth;
+  if (carouselWide.matches || cards.length < 2 || !w) { resetCarouselClip(clip); return; }
+  var pos = Math.max(0, Math.min(cards.length - 1, listEl.scrollLeft / w));
+  var i = Math.floor(pos), f = pos - i;
+  if (f < 0.004) f = 0; else if (f > 0.996) { i++; f = 0; }
+  i = Math.min(i, cards.length - 1);
+  var a = cards[i].offsetHeight, b = cards[Math.min(i + 1, cards.length - 1)].offsetHeight || a;
+  // Hidden tab: nothing to measure yet; the observer runs again once it shows
+  if (!a) { resetCarouselClip(clip); return; }
+  if (listEl._padY == null) { var cs = getComputedStyle(listEl); listEl._padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom); }
+  var e = f * f * (3 - 2 * f);
+  var inner = a + (b - a) * e;
+  var h = Math.round(inner + listEl._padY);
+  // Fade only what's being cut off, and never far enough up to touch the shorter card
+  var fade = f ? Math.max(0, Math.min(22, Math.max(a, b) - inner, inner - Math.min(a, b))) : 0;
+  var doEase = !!ease && clip._fitted && !reduceMotion.matches;
+  clip.classList.toggle('h-anim', doEase);
+  if (!doEase) holdTabBottom(clip, h);
+  if (clip.style.height !== h + 'px') clip.style.height = h + 'px';
+  clip.style.setProperty('--clip-fade', fade.toFixed(1) + 'px');
+  clip._fitted = true;
+}
+
+// Shrinking a row near the bottom of Home would make the page jump (it can't stay scrolled past
+// its new end). While you swipe, a spacer at the bottom takes up the difference; once the row
+// settles the spacer eases away, so the page glides down instead of jumping.
+function holdTabBottom(clip, newH) {
+  var tab = clip.closest('.tab-content');
+  if (!tab) return;
+  var sp = tab._spacer, spH = sp ? sp.offsetHeight : 0;
+  var over = tab.scrollTop + tab.clientHeight - (tab.scrollHeight + newH - clip.offsetHeight);
+  if (over <= 0.5) return;
+  if (!sp) {
+    sp = tab._spacer = document.createElement('div');
+    sp.className = 'tab-spacer';
+    sp.setAttribute('aria-hidden', 'true');
+    tab.appendChild(sp);
+  }
+  sp.classList.remove('h-anim');
+  sp.style.height = (spH + Math.ceil(over)) + 'px';
+}
+function releaseTabBottom(listEl) {
+  var tab = listEl.closest('.tab-content'), sp = tab && tab._spacer;
+  if (!sp || !sp.offsetHeight) return;
+  if (reduceMotion.matches) { sp.style.height = '0px'; return; }
+  sp.classList.add('h-anim');
+  sp.style.height = '0px';
+}
+
+function wireCarouselHeight(listEl) {
+  if (!carouselClip(listEl)) return;
+  if (!listEl._heightWired) {
+    listEl._heightWired = true;
+    var ticking = false, settleTimer = null;
+    var settle = function() {
+      clearTimeout(settleTimer); settleTimer = null;
+      listEl._scrolling = false;
+      fitCarouselHeight(listEl, false);
+      releaseTabBottom(listEl);
+    };
+    listEl.addEventListener('scroll', function() {
+      listEl._scrolling = true;
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(settle, 160);
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(function() { ticking = false; fitCarouselHeight(listEl, false); });
+    }, { passive: true });
+    listEl.addEventListener('scrollend', settle, { passive: true });
+    if (window.ResizeObserver) {
+      listEl._heightObs = new ResizeObserver(function(entries) {
+        var widthChanged = listEl.clientWidth !== listEl._lastW;
+        if (widthChanged) { listEl._lastW = listEl.clientWidth; listEl._padY = null; }
+        var cardChanged = entries.some(function(en) { return en.target !== listEl; });
+        if (!widthChanged && !cardChanged) return;
+        // A card's Details animating, or a swipe, already moves smoothly: follow it exactly.
+        // Anything else (new data, a font loading) eases to the new height.
+        fitCarouselHeight(listEl, cardChanged && !widthChanged && !listEl._scrolling && !listEl._animating);
+      });
+    }
+    if (carouselWide.addEventListener) carouselWide.addEventListener('change', function() { fitCarouselHeight(listEl, false); });
+  }
+  // Watch the row (rotation, resize) and each card (Details, a sync changing a card)
+  if (listEl._heightObs) {
+    listEl._heightObs.disconnect();
+    listEl._heightObs.observe(listEl);
+    Array.prototype.forEach.call(listEl.children, function(c) { listEl._heightObs.observe(c); });
+  }
+  fitCarouselHeight(listEl, false);
+}
+
+// Details on a card opens and closes with the same soft curve, and the row grows with it
+function cardMoreSave(key, open) {
+  if (!!openCardSections[key] === open) return;
+  if (open) openCardSections[key] = true; else delete openCardSections[key];
+  try { localStorage.setItem(CARD_OPEN_KEY, JSON.stringify(openCardSections)); } catch (x) {}
+}
+function toggleCardMore(d, open) {
+  cardMoreSave(d.dataset.key, open);
+  var list = d.closest('.card-row');
+  if (reduceMotion.matches || !d.animate) {
+    if (d._anim) finishCardMore(d, true);
+    d.open = open;
+    return;
+  }
+  var from = d.getBoundingClientRect().height;
+  var body = d.querySelector('.card-more-body');
+  // A tap mid-animation turns it around from wherever it is
+  var startOp = d._fade && body ? parseFloat(getComputedStyle(body).opacity) : (open ? 0 : 1);
+  var wasAnimating = !!d._anim;
+  if (d._anim) { d._anim.onfinish = null; d._anim.cancel(); }
+  if (d._fade) { d._fade.cancel(); d._fade = null; }
+  // Measure where it ends: the open height, or the closed one (summary only)
+  d.open = open;
+  var to = d.getBoundingClientRect().height;
+  if (!open) d.open = true; // stays open while it closes, so the content is there to fold away
+  if (Math.abs(to - from) < 1) { d._opening = open; finishCardMore(d, false); return; }
+  d._opening = open;
+  d.classList.toggle('closing', !open);
+  d.classList.add('animating');
+  if (!wasAnimating && list) list._animating = (list._animating || 0) + 1;
+  d._list = list;
+  var dist = Math.abs(to - from);
+  var ms = Math.round(Math.min(CARD_MS + 60, Math.max(320, CARD_MS * Math.sqrt(dist / 160))));
+  d._anim = d.animate([{ height: from + 'px' }, { height: to + 'px' }], { duration: ms, easing: CARD_EASE });
+  if (body) d._fade = body.animate(open ? [{ opacity: startOp, transform: wasAnimating ? 'none' : 'translateY(-4px)' }, { opacity: 1, transform: 'none' }] : [{ opacity: startOp }, { opacity: 0 }],
+    { duration: open ? ms * 0.8 : ms * 0.55, delay: open && !wasAnimating ? ms * 0.12 : 0, easing: open ? 'ease-out' : 'ease-in', fill: 'both' });
+  d._anim.onfinish = function() { finishCardMore(d, false); };
+}
+function finishCardMore(d, quiet) {
+  if (d._anim) { d._anim.onfinish = null; d._anim.cancel(); d._anim = null; if (d._list) d._list._animating = Math.max(0, (d._list._animating || 1) - 1); }
+  if (d._fade) { d._fade.cancel(); d._fade = null; }
+  if (!d._opening) d.open = false;
+  d.classList.remove('closing', 'animating');
+  var list = d._list || d.closest('.card-row');
+  d._list = null;
+  if (list && !quiet) { fitCarouselHeight(list, false); releaseTabBottom(list); }
+}
+document.addEventListener('click', function(e) {
+  var sum = e.target.closest && e.target.closest('summary');
+  var d = sum && sum.parentElement;
+  if (!d || !d.classList.contains('card-more')) return;
+  e.preventDefault();
+  toggleCardMore(d, d._anim ? !d._opening : !d.open);
+});
+
+// Collapsible "more info" block on account cards; open state survives re-renders
+// Remembered on this phone, so a card you left open is still open next time
+var CARD_OPEN_KEY = 'alenjo_card_open';
+var openCardSections = (function() { try { return JSON.parse(localStorage.getItem(CARD_OPEN_KEY) || '{}') || {}; } catch (e) { return {}; } })();
+function moreSection(key, summary, body) {
+  return '<details class="card-more" data-key="' + esc(key) + '"' + (openCardSections[key] ? ' open' : '') + '>' +
+    '<summary><span class="card-more-sum">' + summary + '</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>' +
+    '<div class="card-more-body">' + body + '</div></details>';
+}
+document.addEventListener('toggle', function(e) {
+  var d = e.target;
+  if (!(d.classList && d.classList.contains('card-more')) || d._anim) return;
+  cardMoreSave(d.dataset.key, d.open);
+}, true);
 
 function liabilityFor(account) {
   return (cachedLiabilities || []).find(function(l) { return l.account_id === account.id; }) || null;
@@ -5099,33 +5346,102 @@ function bonusState(account) {
   return b;
 }
 
-function accountRow(account, type) {
+// One account's card: badge, name and balance on top, then what matters for its kind, with the
+// rest behind Details (payment details, sign-up bonus, holdings)
+function accountCard(account, type) {
   var amount = account.type === 'investment' ? getInvestmentValue(account) : getDisplayBalance(account, type).amount;
   var sub = esc([account.institution, account.mask ? shownMask(account.mask) : ''].filter(Boolean).join(' · '));
-  var extra = '', under = '', below = '';
+  var below = '';
   if (type === 'credit') {
     var limit = parseFloat(account.balance_limit) || 0;
     if (limit > 0) {
-      var used = Math.max(0, amount / limit * 100);
-      under = '<small class="' + (used > 75 ? 'util-high' : used > 30 ? 'util-mid' : '') + '">' + used.toFixed(0) + '% used</small>';
+      var used = Math.min(100, Math.max(0, amount / limit * 100));
+      below += '<div class="card-meter' + (used > 75 ? ' is-high' : used > 30 ? ' is-mid' : '') + '"><i style="width:' + used.toFixed(1) + '%"></i></div>' +
+        '<div class="card-line"><span>' + formatSigned(amount) + ' of ' + wholeDollars(limit) + '</span><span>' + (amount < 0 ? 'credit' : used.toFixed(0) + '% used') + '</span></div>';
     }
-    var bonus = bonusState(account);
-    if (bonus) below = '<span class="acct-row-below"><span class="acct-bonus' + (bonus.reached ? ' is-done' : bonus.expired ? ' is-over' : '') + '">' + esc(bonus.text) + '</span>' +
-      (bonus.reached || bonus.expired ? '' : '<span class="acct-bonus-bar"><i style="width:' + bonus.pct.toFixed(1) + '%"></i></span>') + '</span>';
-  } else if (type === 'loan') {
-    var liab = liabilityFor(account), status = loanPaused(liab);
-    if (status) extra = '<span class="account-sub">' + esc(status) + '</span>';
-  } else if (account.type === 'investment') {
-    var gain = holdingsGain(holdingsOf(account));
-    if (gain !== null) extra = '<span class="account-sub">' + gainHtml(gain) + ' all time</span>';
+    below += bonusSection(account);
   }
-  if (account.apy) extra = '<span class="account-apy">' + formatApy(account) + '</span>';
-  return '<button type="button" class="acct-row" data-id="' + account.id + '">' +
-    '<span class="acct-row-badge">' + accountBadge(account) + '</span>' +
+  if (type === 'credit' || type === 'loan') below += paymentSection(account, type);
+  else if (account.type === 'investment') below += holdingsSection(account);
+  return '<div class="acct-card" data-id="' + account.id + '">' +
+    '<button type="button" class="acct-card-top"><span class="acct-row-badge">' + accountBadge(account) + '</span>' +
     '<span class="acct-row-main"><span class="account-name">' + esc(accountLabel(account)) + '</span>' +
-      '<span class="account-sub">' + sub + '</span>' + extra +
+      '<span class="account-sub">' + sub + '</span>' + (account.apy ? '<span class="account-apy">' + formatApy(account) + '</span>' : '') +
       (account.exclude_from_totals ? '<span class="account-flag">Not in totals</span>' : '') + '</span>' +
-    '<span class="acct-row-amt">' + formatSigned(amount) + under + '</span>' + below + '</button>';
+    '<span class="acct-card-amt">' + formatSigned(amount) + '</span></button>' + below + '</div>';
+}
+function detailTile(label, value, cls) {
+  return '<div class="liab-tile' + (cls ? ' ' + cls : '') + '"><span>' + label + '</span><b>' + value + '</b></div>';
+}
+// "Bonus $1,623 of $4,000", opening to how much is left and for how long
+function bonusSection(account) {
+  var b = bonusState(account);
+  if (!b) return '';
+  var tiles = '', left = b.target - b.earned;
+  if (!b.reached) {
+    tiles = detailTile(b.expired ? 'Short by' : 'Left to spend', formatMoney(left)) +
+      (b.expired ? detailTile('Ended', formatLiabDate(b.endDate)) : detailTile('Days left', b.daysLeft) + detailTile('Ends', formatLiabDate(b.endDate)) + detailTile('To spend a day', formatMoney(left / Math.max(1, b.daysLeft))));
+  } else tiles = detailTile('Spent', formatMoney(b.earned)) + detailTile('Target', wholeDollars(b.target));
+  return moreSection(account.id + ':b', '<span class="card-bonus' + (b.expired ? ' is-over' : '') + '">' + esc(b.reached || b.expired ? b.text : 'Bonus ' + wholeDollars(b.earned) + ' of ' + wholeDollars(b.target)) + '</span>' + (b.reached || b.expired ? '' : '<span class="more-word">by ' + formatLiabDate(b.endDate) + '</span>'),
+    '<div class="card-meter' + (b.expired ? ' is-off' : '') + '"><i style="width:' + b.pct.toFixed(1) + '%"></i></div><div class="liab-tiles">' + tiles + '</div>');
+}
+// "Due Dec 30 · in 9 days", opening to what the bank sends about the card or loan
+function paymentSection(account, type) {
+  var liab = liabilityFor(account), num = function(v) { return v == null || v === '' ? null : parseFloat(v); };
+  if (!liab) return '';
+  var isLoan = type === 'loan', tiles = [], tile = function(l, v, c) { tiles.push(detailTile(l, v, c)); };
+  var money = function(l, v) { if (num(v)) tile(l, formatMoney(num(v))); };
+  var withYear = function(d) { return formatLiabDate(d) + ', ' + d.slice(0, 4); };
+  var min = num(liab.minimum_payment_amount), owes = isLoan || min > 0;
+  if (isLoan) {
+    var pay = min !== null ? min : num(liab.next_monthly_payment);
+    if (pay !== null) tile('Next payment', formatMoney(pay));
+    if (num(liab.interest_rate) !== null) tile('Interest rate', num(liab.interest_rate).toFixed(2) + '%');
+    money('Unpaid interest', liab.outstanding_interest);
+    money('Interest paid this year', liab.ytd_interest_paid);
+    money('Principal paid this year', liab.ytd_principal_paid);
+    if (liab.origination_principal) tile('Original amount', formatMoney(num(liab.origination_principal)) + (liab.origination_date ? '<small>' + withYear(liab.origination_date) + '</small>' : ''));
+    if (liab.expected_payoff_date || liab.maturity_date) tile('Paid off by', withYear(liab.expected_payoff_date || liab.maturity_date));
+  } else {
+    if (min !== null) tile('Minimum', formatMoney(min));
+    money('Statement', liab.last_statement_balance);
+    if (liab.apr_purchase) tile('Purchase APR', num(liab.apr_purchase).toFixed(2) + '%');
+  }
+  if (liab.last_payment_amount) tile('Last paid', formatMoney(num(liab.last_payment_amount)) + (liab.last_payment_date ? '<small>' + formatLiabDate(liab.last_payment_date) + '</small>' : ''));
+  if (isLoan) {
+    if (liab.repayment_plan) tile('Plan', esc(liab.repayment_plan));
+    if (liab.loan_status && liab.loan_status !== 'repayment') tile('Status', esc(liab.loan_status.replace(/_/g, ' ').replace(/^./, function(c) { return c.toUpperCase(); })));
+    money('Escrow', liab.escrow_balance);
+  }
+  if (liab.is_overdue && owes) tile('Status', 'Overdue', 'liab-urgent');
+  var paused = isLoan ? loanPaused(liab) : '', due = liab.next_payment_due_date, text = '';
+  if (paused) text = esc(paused) + ' · no payment due';
+  else if (due) {
+    var n = daysUntil(due);
+    // A due date that's gone by without a late flag is an old one the bank hasn't replaced yet
+    if (n >= 0 || (owes && liab.is_overdue)) text = '<b class="' + (!owes ? '' : n <= 3 ? 'is-late' : n <= 7 ? 'is-soon' : '') + '">Due ' + formatLiabDate(due) + '</b> · ' + (n < 0 ? 'overdue' : n === 0 ? 'today' : n === 1 ? 'tomorrow' : 'in ' + n + ' days');
+  }
+  if (!tiles.length) return text ? '<div class="card-due">' + text + '</div>' : '';
+  return moreSection(account.id + ':d', '<span class="card-due">' + (text || (isLoan ? 'Loan details' : 'Card details')) + '</span>' + (text ? '<span class="more-word">Details</span>' : ''),
+    '<div class="liab-tiles">' + tiles.join('') + '</div>');
+}
+// "4 holdings, +9.01% all time", opening to the list
+function holdingsSection(account) {
+  var holdings = holdingsOf(account);
+  if (!holdings.length) return '';
+  var total = holdings.reduce(function(s, h) { return s + holdingValue(h); }, 0), gain = holdingsGain(holdings);
+  return moreSection(account.id + ':h', '<span>' + holdings.length + (holdings.length === 1 ? ' holding' : ' holdings') + '</span>' +
+    (gain !== null ? '<span>' + gainHtml(gain) + ' all time</span>' : ''), '<div class="hold-list">' +
+    holdings.map(function(h) {
+      var value = holdingValue(h), isCash = h.ticker_symbol === 'CUR:USD', price = h.institution_price || h.close_price || 0;
+      var ticker = isCash ? 'USD' : (h.ticker_symbol || h.security_name || 'Unknown');
+      var name = isCash ? 'Cash' : (h.security_name || ticker), share = total > 0 ? (value / total * 100).toFixed(0) + '%' : '';
+      return '<div class="hold-row"><span class="hold-ticker">' + esc(ticker.slice(0, 5)) + '</span>' +
+        '<span class="hold-main"><span class="hold-name">' + esc(name) + '</span><span class="hold-meta">' +
+          [isCash ? '' : (+parseFloat(h.quantity).toFixed(4)) + ' shares', !isCash && price ? '$' + parseFloat(price).toFixed(2) : '', share].filter(Boolean).join(' · ') + '</span></span>' +
+        '<span class="hold-right"><span class="hold-value">' + formatMoney(value) + '</span>' +
+          (h.cost_basis > 0 ? gainHtml((value - h.cost_basis) / h.cost_basis * 100) : '') + '</span></div>';
+    }).join('') + '</div>');
 }
 
 // Student loan statuses with no payment to make, in words ("In school"), or '' when payments are due
@@ -5177,6 +5493,8 @@ function billFor(account, liab) {
   bill.late = days < 0;
   return bill;
 }
+var upcomingAll = false;
+$('#upcoming-more').addEventListener('click', function() { upcomingAll = !upcomingAll; renderUpcoming(cachedAccounts || []); });
 function renderUpcoming(accounts) {
   var sec = $('#section-upcoming');
   var all = accounts.map(function(a) {
@@ -5187,7 +5505,11 @@ function renderUpcoming(accounts) {
   sec.hidden = !all.length;
   if (!all.length) return;
   $('#upcoming-count').textContent = bills.length ? bills.length + (bills.length === 1 ? ' payment' : ' payments') : '';
-  morphInto($('#list-upcoming'), bills.length ? bills.map(function(b) {
+  // The three soonest; the rest are one tap away
+  var more = $('#upcoming-more');
+  more.hidden = bills.length <= 3;
+  more.textContent = upcomingAll ? 'Show less' : 'Show ' + (bills.length - 3) + ' more';
+  morphInto($('#list-upcoming'), bills.length ? (upcomingAll ? bills : bills.slice(0, 3)).map(function(b) {
     var when = b.late ? 'Overdue' : b.days === 0 ? 'Today' : b.days === 1 ? 'Tomorrow' : 'In ' + b.days + ' days';
     var cls = b.late || b.days <= 3 ? 'is-urgent' : b.days <= 7 ? 'is-soon' : '';
     return '<button type="button" class="acct-row" data-id="' + b.account.id + '">' +
@@ -5198,69 +5520,15 @@ function renderUpcoming(accounts) {
   }).join('') : '<p class="up-none">Nothing left to pay right now.</p>');
 }
 
-// Everything else about an account, shown in its sheet: due date and payment details for cards
-// and loans, holdings for investments, both balances for bank accounts
+// What the account sheet shows besides its settings: both balances for a bank account, and when it
+// last synced. Payment details, the bonus and holdings are on the card on Home.
 function accountInfo(account) {
-  var tiles = [], tile = function(label, value, cls) { tiles.push('<div class="liab-tile' + (cls ? ' ' + cls : '') + '"><span>' + label + '</span><b>' + value + '</b></div>'); };
-  var withYear = function(d) { return formatLiabDate(d) + ', ' + d.slice(0, 4); };
-  var paidOn = function(l) { return formatMoney(+l.last_payment_amount) + (l.last_payment_date ? '<small>' + formatLiabDate(l.last_payment_date) + '</small>' : ''); };
-  var liab = liabilityFor(account), html = '', num = function(v) { return v == null || v === '' ? null : parseFloat(v); };
-  var due = function() {
-    if (!liab || !liab.next_payment_due_date) return;
-    var n = daysUntil(liab.next_payment_due_date), late = n < 0 && liab.is_overdue;
-    tile('Due', formatLiabDate(liab.next_payment_due_date) + '<small>' + (late ? 'overdue' : n < 0 ? '' : n === 0 ? 'today' : n === 1 ? 'tomorrow' : 'in ' + n + ' days') + '</small>', late ? 'liab-urgent' : '');
-  };
-  if (account.type === 'credit') {
-    html += bonusTile(account);
-    var limit = num(account.balance_limit);
-    tile('Balance', formatSigned(getDisplayBalance(account, 'credit').amount));
-    if (limit) tile('Limit', wholeDollars(limit));
-    due();
-    if (liab) {
-      if (liab.last_statement_balance) tile('Statement', formatMoney(num(liab.last_statement_balance)));
-      if (num(liab.minimum_payment_amount) !== null) tile('Minimum', formatMoney(num(liab.minimum_payment_amount)));
-      if (liab.last_payment_amount) tile('Last paid', paidOn(liab));
-      if (liab.apr_purchase) tile('Purchase APR', num(liab.apr_purchase).toFixed(2) + '%');
-    }
-  } else if (account.type === 'loan') {
-    tile('Balance owed', formatMoney(num(account.balance_current) || 0));
-    if (liab) {
-      var pay = num(liab.minimum_payment_amount) !== null ? num(liab.minimum_payment_amount) : num(liab.next_monthly_payment);
-      if (pay !== null) tile('Next payment', formatMoney(pay));
-      due();
-      if (num(liab.interest_rate) !== null) tile('Interest rate', num(liab.interest_rate).toFixed(2) + '%');
-      if (liab.outstanding_interest) tile('Unpaid interest', formatMoney(num(liab.outstanding_interest)));
-      if (liab.ytd_interest_paid) tile('Interest paid this year', formatMoney(num(liab.ytd_interest_paid)));
-      if (liab.ytd_principal_paid) tile('Principal paid this year', formatMoney(num(liab.ytd_principal_paid)));
-      if (liab.origination_principal) tile('Original amount', formatMoney(num(liab.origination_principal)) + (liab.origination_date ? '<small>' + withYear(liab.origination_date) + '</small>' : ''));
-      if (liab.expected_payoff_date || liab.maturity_date) tile('Paid off by', withYear(liab.expected_payoff_date || liab.maturity_date));
-      if (liab.last_payment_amount) tile('Last paid', paidOn(liab));
-      if (liab.repayment_plan) tile('Plan', esc(liab.repayment_plan));
-      if (liab.loan_status && liab.loan_status !== 'repayment') tile('Status', esc(liab.loan_status.replace(/_/g, ' ').replace(/^./, function(c) { return c.toUpperCase(); })));
-      if (liab.escrow_balance) tile('Escrow', formatMoney(num(liab.escrow_balance)));
-      if (liab.is_overdue) tile('Status', 'Overdue', 'liab-urgent');
-    }
-  } else if (account.type === 'depository') {
-    if (num(account.balance_current) !== null) tile('Current', formatSigned(num(account.balance_current)));
-    if (num(account.balance_available) !== null) tile('After pending', formatSigned(num(account.balance_available)));
+  var tiles = '', num = function(v) { return v == null || v === '' ? null : parseFloat(v); }, html = '';
+  if (account.type === 'depository') {
+    if (num(account.balance_current) !== null) tiles += detailTile('Current', formatSigned(num(account.balance_current)));
+    if (num(account.balance_available) !== null) tiles += detailTile('After pending', formatSigned(num(account.balance_available)));
   }
-  if (tiles.length) html += '<div class="liab-tiles">' + tiles.join('') + '</div>';
-
-  var holdings = account.type === 'investment' ? holdingsOf(account) : [];
-  if (holdings.length) {
-    var total = holdings.reduce(function(s, h) { return s + holdingValue(h); }, 0), gain = holdingsGain(holdings);
-    html += '<div class="hold-head"><b>' + formatMoney(total) + '</b>' + (gain !== null ? '<span>' + gainHtml(gain) + ' all time</span>' : '') + '</div><div class="hold-list">' +
-      holdings.map(function(h) {
-        var value = holdingValue(h), isCash = h.ticker_symbol === 'CUR:USD', price = h.institution_price || h.close_price || 0;
-        var ticker = isCash ? 'USD' : (h.ticker_symbol || h.security_name || 'Unknown');
-        var name = isCash ? 'Cash' : (h.security_name || ticker), share = total > 0 ? (value / total * 100).toFixed(0) + '%' : '';
-        return '<div class="hold-row"><span class="hold-ticker">' + esc(ticker.slice(0, 5)) + '</span>' +
-          '<span class="hold-main"><span class="hold-name">' + esc(name) + '</span><span class="hold-meta">' +
-            [isCash ? '' : (+parseFloat(h.quantity).toFixed(4)) + ' shares', !isCash && price ? '$' + parseFloat(price).toFixed(2) : '', share].filter(Boolean).join(' · ') + '</span></span>' +
-          '<span class="hold-right"><span class="hold-value">' + formatMoney(value) + '</span>' +
-            (h.cost_basis > 0 ? gainHtml((value - h.cost_basis) / h.cost_basis * 100) : '') + '</span></div>';
-      }).join('') + '</div>';
-  }
+  if (tiles) html += '<div class="liab-tiles">' + tiles + '</div>';
   var synced = account.plaid_last_checked_at || account.balance_last_updated_at;
   if (synced) html += '<p class="acct-synced" data-ts="' + esc(synced) + '" data-ts-prefix="Synced ">Synced ' + formatTimestamp(synced) + '</p>';
   return html;
@@ -5437,7 +5705,7 @@ function renderManageCardFace(acct) {
   $('#manage-cardface').addEventListener('click', function() { flip(true); });
   $('#manage-hint').addEventListener('click', function() { flip(true); });
   $('#manage-flip-back').addEventListener('click', function() { flip(false); });
-  // The sign-up bonus has its own page, opened from under the card or from the back of it
+  // The sign-up bonus has its own page, opened from the back of the card
   accountEditModal.addEventListener('click', function(e) { if (e.target.closest('[data-open-bonus]')) showBonusPage(true); });
   $('#bonus-back').addEventListener('click', function() { showBonusPage(false); });
   $('#card-design-picker').addEventListener('click', function(e) { if (e.target.closest('[data-add-design]')) $('#card-design-upload').click(); });
@@ -5449,8 +5717,10 @@ function renderManageCardFace(acct) {
 var editingAccountId = null;
 
 document.addEventListener('click', function(e) {
-  var card = e.target.closest('.acct-row[data-id]');
-  if (!card) return;
+  var payment = e.target.closest('.acct-row[data-id]');
+  if (payment) { goToCard(payment.dataset.id, e.detail === 0); return; }
+  var card = e.target.closest('.acct-card[data-id]');
+  if (!card || e.target.closest('.card-more')) return;
   var nameEl = card.querySelector('.account-name');
   editingAccountId = card.dataset.id;
   nicknameInput.value = nameEl ? nameEl.textContent : '';
@@ -5621,15 +5891,6 @@ function showBonusPage(on) {
   if (on) $('#bonus-back-name').textContent = $('#manage-name').textContent;
   var mc = accountEditModal.querySelector('.modal-card'); if (mc) mc.scrollTop = 0;
   if (on) $('#bonus-back').focus({ preventScroll: true });
-}
-// Under the card, only when there's a bonus to follow
-function bonusTile(account) {
-  var b = bonusState(account);
-  if (!b) return '';
-  var chev = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
-  return '<button type="button" class="bonus-tile" data-open-bonus><span class="bonus-tile-top"><span>Sign-up bonus</span><small>' +
-    (b.reached ? '' : b.expired ? 'Ended ' + formatLiabDate(b.endDate) : b.daysLeft === 0 ? 'Last day' : b.daysLeft + (b.daysLeft === 1 ? ' day left' : ' days left')) + chev + '</small></span><b>' +
-    (b.reached ? 'Earned' : formatMoney(b.target - b.earned) + ' <em>' + (b.expired ? 'short' : 'to go') + '</em>') + '</b><span class="bonus-bar"><i style="width:' + b.pct.toFixed(1) + '%"></i></span></button>';
 }
 function fillBonusFields(acct) {
   var isCredit = !!(acct && acct.type === 'credit');
@@ -6086,21 +6347,21 @@ function prevMonthKey(month) {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
 }
 function wholeMoney(v) { return formatMoney(v); }   // keeps the cents
-// Spending categories never use green: green means income
+// Spending categories: bright colors only, no browns or grays. These are for categories you made,
+// picked by name, in shades the built-in ones below don't use.
 var CATEGORY_COLORS = [
-  '#4F6BD8', '#D98A2B', '#8A5CC2', '#C2524A', '#3E8CC7',
-  '#B0679A', '#B8913A', '#6D6AC9', '#D46A5A', '#5E7FA3',
-  '#7D4E8F', '#9C5B3C', '#C04F86', '#A8956B', '#8C6A4F'
+  '#0A84FF', '#00A8E8', '#FF6A00', '#6C5CFF', '#FFB300',
+  '#B14BFF', '#E23BD0', '#5AC43A', '#FF4B3E', '#FF2D6F'
 ];
-// Income sources: greens and teals (green means money in)
-var INCOME_COLORS = ['var(--success)', '#4E9A73', '#3F7F86', '#7FB08F', '#5C8A5A', '#2F5F6E'];
+// Income sources: bright greens and teals (money in; the plain green is the app's own)
+var INCOME_COLORS = ['var(--success)', '#22B573', '#12A594', '#5AC43A', '#0FA3B1', '#8BCF1B'];
 // Each category keeps one color in every month, on every chart. A category you made gets one
 // picked from its name, so it stays put too.
 var CATEGORY_COLOR = {
-  'Rent & utilities': '#4F6BD8', 'Food & drink': '#D98A2B', 'Shopping': '#8A5CC2', 'Transportation': '#C2524A',
-  'Medical': '#3E8CC7', 'Entertainment': '#B0679A', 'Personal care': '#B8913A', 'Travel': '#6D6AC9',
-  'Bank fees': '#D46A5A', 'Services': '#5E7FA3', 'Government & charity': '#7D4E8F', 'Home': '#9C5B3C',
-  'Income': '#C04F86', 'Other': '#A8956B', 'Uncategorized': '#8C6A4F'
+  'Rent & utilities': '#2F6BFF', 'Food & drink': '#FF8A1F', 'Shopping': '#9B4DFF', 'Transportation': '#F5384E',
+  'Medical': '#12A5ED', 'Entertainment': '#F03DA6', 'Personal care': '#FFC400', 'Travel': '#2DBE5B',
+  'Bank fees': '#FF5C39', 'Services': '#5B7BFF', 'Government & charity': '#C535E0', 'Home': '#8BCF1B',
+  'Income': '#D6249F', 'Other': '#00BFD6', 'Uncategorized': '#8FA3FF'
 };
 function nameHash(name) {
   var h = 0;
@@ -6261,7 +6522,8 @@ function renderTransactionMonth() {
   }
   $('#act-bars').setAttribute('aria-label', (incomeMode ? 'Money in' : 'Spending') + ' by day. Tap a day to see its transactions.');
 
-  // ---- By day: each bar stacked by category. The chips are the legend and the filter.
+  // ---- One chart: spending by day, each bar stacked by category.
+  // The names under it are the legend and the filter.
   var catEntries = Object.keys(byCategory).map(function(k) { return [k, byCategory[k]]; }).sort(function(a, b) { return b[1] - a[1]; });
   var categoryColorMap = {};
   // Money in is always green (income sources in greens); spending never is
@@ -6279,6 +6541,8 @@ function renderTransactionMonth() {
     if (activeCategoryFilter) return o[activeCategoryFilter] || 0;
     return Object.keys(o).reduce(function(s, k) { return s + o[k]; }, 0);
   };
+  var maxDay = 0;
+  for (var dd = 1; dd <= lastDay; dd++) maxDay = Math.max(maxDay, dayTotal(dd));
   // Scrollable bars: Week / 2 weeks fill the width with that many days, Month fits them all
   var vis = Math.min(actRange, daysInMonth);
   var barsEl = $('#act-bars');
@@ -6289,6 +6553,8 @@ function renderTransactionMonth() {
     var future = d > lastDay;
     var total = future ? 0 : dayTotal(d);
     var date = new Date(y, m - 1, d);
+    // Square root, so one big day (rent) doesn't flatten all the others
+    var h = total && maxDay ? Math.max(4, Math.sqrt(total / maxDay) * 100) : 0;
     var segs = '';
     if (total) catEntries.forEach(function(e) {
       var v = (byDay[d] || {})[e[0]];
@@ -6301,7 +6567,7 @@ function renderTransactionMonth() {
     var showLabel = vis <= 14 || d === 1 || d % 7 === 1 || (d === daysInMonth && daysInMonth - lastWeekly >= 4);
     bars += '<button type="button" class="act-bar' + (activeDay === d ? ' on' : '') + (activeDay && activeDay !== d ? ' dim' : '') + (isThisMonth && d === now.getDate() ? ' today' : '') + '" data-day="' + d + '"' + (future ? ' disabled' : '') +
       ' aria-pressed="' + (activeDay === d) + '" aria-label="' + MONTH_SHORT[m - 1] + ' ' + d + ': ' + formatMoney(total) + '">' +
-      '<span class="act-bar-col">' + (total ? '<span class="act-bar-amt">' + (vis <= 7 ? barAmount(total) : '') + '</span><span class="act-bar-fill" data-total="' + total.toFixed(2) + '">' + segs + '</span>' : '<span class="act-bar-zero"></span>') + '</span>' +
+      '<span class="act-bar-col">' + (h ? '<span class="act-bar-fill" style="height:' + h.toFixed(1) + '%">' + segs + '</span>' : '<span class="act-bar-zero"></span>') + '</span>' +
       '<span class="act-bar-label">' + (showLabel ? (vis <= 14 ? '<small>' + 'SMTWTFS'.charAt(date.getDay()) + '</small>' : '') + d : '') + '</span>' +
     '</button>';
   }
@@ -6311,7 +6577,6 @@ function renderTransactionMonth() {
   // Start at the most recent days (or the picked day); keep position on re-render
   if (keepScroll) barsEl.scrollLeft = prevScroll;
   else { barsEl._focusDay = activeDay || lastDay; scrollBarsToFocus(); }
-  scaleBars();
   barsEl.dataset.month = month; barsEl.dataset.vis = String(vis);
   $('#act-range').querySelectorAll('button').forEach(function(b) { b.classList.toggle('on', Math.min(+b.dataset.range, daysInMonth) === vis); });
   if (activeDay) net.innerHTML = '';
@@ -6327,38 +6592,31 @@ function renderTransactionMonth() {
     $('#act-daily-note').textContent = '';
   }
 
-  // Where it went, as one thin line in proportion
-  var catSum = catEntries.reduce(function(t, e) { return t + e[1]; }, 0);
-  $('#act-strip').hidden = !catSum;
-  $('#act-strip').innerHTML = catEntries.map(function(e) {
-    return '<i style="flex-grow:' + (e[1] / catSum).toFixed(4) + ';background:' + categoryColorMap[e[0]] + '"' + (activeCategoryFilter && activeCategoryFilter !== e[0] ? ' class="dim"' : '') + '></i>';
-  }).join('');
-
-  // Category chips: tap one to filter, again to clear. With a day picked, only that day's.
-  var chipEntries = catEntries;
+  // Legend under the bars: names only, two rows to a page, swipe for more (dots show the page).
+  // Tap one to filter, again to clear. With a day picked, only that day's categories.
+  var legEntries = catEntries;
   if (activeDay) {
     var od = byDay[activeDay] || {};
-    chipEntries = Object.keys(od).map(function(k) { return [k, od[k]]; }).sort(function(a, b) { return b[1] - a[1]; });
+    legEntries = Object.keys(od).map(function(k) { return [k, od[k]]; }).sort(function(a, b) { return b[1] - a[1]; });
   }
-  var chipKey = month + '|' + cardId + '|' + (activeDay || '') + '|' + incomeMode, chipLeft = legend.dataset.key === chipKey ? legend.scrollLeft : 0;
-  legend.innerHTML = chipEntries.map(function(e) {
+  // Stay on the legend page you were on (read before rebuilding: measuring the pages resets it)
+  var legKey = month + '|' + cardId + '|' + (activeDay || '') + '|' + incomeMode;
+  var keepPage = legend.dataset.key === legKey ? Math.round(legend.scrollLeft / Math.max(1, legend.clientWidth)) : 0;
+  var legPages = paginateLegend(legend, legEntries.map(function(e) {
     var on = activeCategoryFilter === e[0];
-    return '<button type="button" class="act-chip' + (on ? ' on' : '') + '" data-cat="' + esc(e[0]) + '" aria-pressed="' + on + '"><i style="background:' + categoryColorMap[e[0]] + '"></i>' + esc(e[0]) + '<b>' + chipAmount(e[1]) + '</b></button>';
-  }).join('');
-  legend.dataset.key = chipKey;
-  legend.scrollLeft = chipLeft;
-  // Picked in the Categories view: bring its chip into view
-  var onChip = legend.querySelector('.on');
-  if (onChip && (onChip.offsetLeft < legend.scrollLeft || onChip.offsetLeft + onChip.offsetWidth > legend.scrollLeft + legend.clientWidth)) legend.scrollLeft = onChip.offsetLeft - 16;
-
-  showActView();
-  if (actView === 'cats') {
-    breakdown.innerHTML = catEntries.length ? '<div class="act-cats">' + catEntries.map(function(e) {
-      return categoryRow(e[0], e[1], catSum, catEntries[0][1], categoryColorMap[e[0]], monthBudgets(month, incomeMode ? 'in' : 'out')[e[0]]);
-    }).join('') + '</div>' : '<p class="act-empty-note">Nothing yet this month.</p>';
-    updateMonthButtons();
-    return;
+    return '<button type="button" class="act-leg' + (on ? ' on' : activeCategoryFilter ? ' dim' : '') + '" data-cat="' + esc(e[0]) + '" aria-pressed="' + on + '"><i style="background:' + categoryColorMap[e[0]] + '"></i><span>' + esc(e[0]) + '</span></button>';
+  }));
+  // A picked category always stays in view: go to its page if it's on another one
+  if (activeCategoryFilter) {
+    var picked = 'data-cat="' + esc(activeCategoryFilter) + '"';
+    legPages.forEach(function(pg, i) { if (pg.indexOf(picked) !== -1) keepPage = i; });
   }
+  keepPage = Math.min(keepPage, Math.max(0, legPages.length - 1));
+  legend.innerHTML = legPages.join('');
+  legend.dataset.key = legKey;
+  legend.scrollLeft = keepPage * legend.clientWidth;
+  $('#act-leg-dots').innerHTML = legPages.length > 1 ? legPages.map(function(_, i) { return '<button type="button" data-page="' + i + '" aria-label="Page ' + (i + 1) + ' of ' + legPages.length + '"></button>'; }).join('') : '';
+  updateLegendDots();
 
   // ---- Transactions grouped by day
   displayTx.sort(function(a, b) {
@@ -6427,19 +6685,6 @@ function txRowHtml(tx, opts) {
     (tags ? '<span class="act-row-tags">' + tags + '</span>' : '') + '</span>' +
   '</div>';
 }
-
-// "Categories": one row each with its share, and its budget when it has one. Tap to see the transactions.
-function categoryRow(name, amount, sum, most, color, budget) {
-  var limit = budget && budget.amount > 0 ? budget.amount : 0, over = limit && amount > limit + 0.005;
-  var note = !limit ? '' : incomeMode ? 'of ' + wholeDollars(limit) + ' expected'
-    : over ? '<b class="bad">' + formatMoney(amount - limit) + ' over</b> ' + wholeDollars(limit) + ' budget' : formatMoney(limit - amount) + ' left of ' + wholeDollars(limit);
-  return '<button type="button" class="act-cat" data-cat="' + esc(name) + '"><span class="act-cat-name"><i style="background:' + color + '"></i>' + esc(name) + '</span><span class="act-cat-amt">' + formatMoney(amount) + '</span>' +
-    '<span class="act-cat-bar"><i style="width:' + Math.min(100, amount / (limit || most) * 100).toFixed(1) + '%;background:' + color + '"></i></span>' +
-    '<small>' + (amount / sum < 0.01 ? 'Under 1' : Math.round(amount / sum * 100)) + (incomeMode ? '% of income' : '% of spending') + '</small><small>' + note + '</small></button>';
-}
-// Short amounts for tight spots (chips, above the bars); the exact ones are in the list
-function chipAmount(v) { return hideMoney ? '' : v < 1 ? '<$1' : '$' + Math.round(v).toLocaleString('en-US'); }
-function barAmount(v) { return hideMoney ? '' : v >= 10000 ? '$' + Math.round(v / 1000) + 'k' : chipAmount(v); }
 
 // Search looks through every month at once: names (yours and the bank's), notes and amounts
 function txMatches(tx, q) {
@@ -6532,28 +6777,40 @@ function closePicker() {
   });
 })();
 
+// Legend pages: never more than two rows (and at most 6 names) per page.
+// Long names like "Rent & utilities" take more room, so a page may hold fewer.
+function paginateLegend(legend, items) {
+  var pages = [], i, avail = legend.clientWidth - 8, GAP = 4;
+  if (avail <= 0) {   // not on screen yet: fall back to 6 per page
+    for (i = 0; i < items.length; i += 6) pages.push(items.slice(i, i + 6));
+  } else {
+    legend.innerHTML = '<div class="act-leg-page">' + items.join('') + '</div>';
+    var widths = Array.prototype.map.call(legend.firstChild.children, function(el) { return Math.ceil(el.getBoundingClientRect().width); });
+    var page = [], rows = 1, rowW = 0;
+    items.forEach(function(it, k) {
+      var w = Math.min(widths[k], avail);
+      if (page.length === 6) { pages.push(page); page = []; rows = 1; rowW = 0; }
+      if (rowW && rowW + GAP + w > avail) {
+        if (rows === 2) { pages.push(page); page = []; rows = 1; }
+        else rows = 2;
+        rowW = 0;
+      }
+      rowW += (rowW ? GAP : 0) + w;
+      page.push(it);
+    });
+    if (page.length) pages.push(page);
+  }
+  return pages.map(function(p) { return '<div class="act-leg-page">' + p.join('') + '</div>'; });
+}
+// Which legend page you're on
+function updateLegendDots() {
+  var leg = $('#tx-category-legend'), dots = $('#act-leg-dots');
+  if (!leg || !dots || !dots.children.length) return;
+  var at = Math.round(leg.scrollLeft / Math.max(1, leg.clientWidth));
+  Array.prototype.forEach.call(dots.children, function(d, i) { d.classList.toggle('on', i === at); d.setAttribute('aria-current', i === at ? 'true' : 'false'); });
+}
 var activeDay = null;
 var incomeMode = false;   // Activity: false = spending, true = money in
-var actView = 'list';     // Activity: 'list', 'cats' (by category) or 'days' (the bar chart)
-function showActView() {
-  $('#tx-content').dataset.view = actView;
-  document.querySelectorAll('#act-tabs button').forEach(function(b) { b.setAttribute('aria-pressed', String(b.dataset.view === actView)); });
-}
-// Bars are true to scale: half as tall is half as much. The tallest day on screen fills the
-// chart, so one big day (rent) only flattens the days you can see beside it.
-function scaleBars() {
-  var el = $('#act-bars');
-  if (!el || !el.clientWidth) return;
-  var fills = Array.prototype.filter.call(el.querySelectorAll('.act-bar-fill'), function(f) {
-    var x = f.closest('.act-bar').offsetLeft - el.offsetLeft - el.scrollLeft;
-    f._seen = x > -f.closest('.act-bar').offsetWidth / 2 && x < el.clientWidth - 2;
-    return true;
-  });
-  var max = fills.reduce(function(m, f) { return f._seen ? Math.max(m, +f.dataset.total) : m; }, 0);
-  if (max) fills.forEach(function(f) { f.style.height = Math.max(2, Math.min(1, f.dataset.total / max) * BAR_MAX).toFixed(1) + 'px'; });
-}
-var BAR_MAX = 120;   // px, matches .act-bar-col in style.css
-
 // Scroll the day bars so the focus day (today, or the picked day) is at the right edge.
 // If the tab is hidden (width 0) this waits until it's shown.
 function scrollBarsToFocus() {
@@ -6564,7 +6821,7 @@ function scrollBarsToFocus() {
   el._focusDay = null;
 }
 if (window.ResizeObserver) {
-  new ResizeObserver(function() { requestAnimationFrame(function() { scrollBarsToFocus(); scaleBars(); }); })
+  new ResizeObserver(function() { requestAnimationFrame(function() { scrollBarsToFocus(); updateLegendDots(); }); })
     .observe(document.getElementById('tx-content'));
 }
 var actRange = parseInt(localStorage.getItem('alenjo_act_range') || '7', 10) || 7;
@@ -6595,22 +6852,17 @@ var actRange = parseInt(localStorage.getItem('alenjo_act_range') || '7', 10) || 
     incomeMode = b.dataset.showIncome === '1'; activeCategoryFilter = null;
     renderTransactionMonth();
   });
-  // After a swipe, fit the bars to the days now on screen
-  var settle = null;
-  bars.addEventListener('scroll', function() { clearTimeout(settle); settle = setTimeout(scaleBars, 120); }, { passive: true });
-  $('#act-tabs').addEventListener('click', function(e) {
-    var b = e.target.closest('[data-view]'); if (!b || b.dataset.view === actView) return;
-    actView = b.dataset.view; activeDay = null;
-    if (actView === 'cats') activeCategoryFilter = null;
-    showActView();   // the bars need to be on screen to be measured
+  // Legend: tap a name to filter (again to clear)
+  var legend = $('#tx-category-legend');
+  legend.addEventListener('click', function(e) {
+    var el = e.target.closest('.act-leg'); if (!el) return;
+    activeCategoryFilter = activeCategoryFilter === el.dataset.cat ? null : el.dataset.cat;
     renderTransactionMonth();
   });
-  // A category, from a chip or the Categories view: filter to it (again to clear)
-  $('#tx-content').addEventListener('click', function(e) {
-    var el = e.target.closest('.act-chip, .act-cat'); if (!el) return;
-    activeCategoryFilter = activeCategoryFilter === el.dataset.cat ? null : el.dataset.cat;
-    if (el.classList.contains('act-cat')) { actView = 'list'; document.getElementById('tab-transactions').scrollTop = 0; }
-    renderTransactionMonth();
+  legend.addEventListener('scroll', function() { requestAnimationFrame(updateLegendDots); }, { passive: true });
+  $('#act-leg-dots').addEventListener('click', function(e) {
+    var d = e.target.closest('[data-page]'); if (!d) return;
+    legend.scrollTo({ left: +d.dataset.page * legend.clientWidth, behavior: 'smooth' });
   });
 })();
 

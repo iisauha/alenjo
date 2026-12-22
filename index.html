@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MwIhONDr9terlVgaDowJvFn9JMHPot58/xw+YcuJny8=' 'sha256-yvYH4vQhXKQUx2BdS0jID8RcuhoiygWYzIP5J2PP21c=' 'sha256-WvEh6WACgVlM9/shvfoweZtZMMCLE57IhrsPAEDmgU8=' 'sha256-gpJP29AL8Y42ZlzDyWpNblvF+3RskxFio6GKJjcfSyQ=' 'sha256-wyxfoJWXHZkdi4Yx9mkcS18RXTiJ9LIZToVt4VqU8k0=' 'sha256-/V+OC+/fp3WYmF8W/dhv8jP1P6ME5WetM8tkoma7esc=' 'sha256-A+/zbYPBdij3C7AdfbaNCjVSxWFATh/M4hTXb+6YPDs=' https://cdn.plaid.com https://cdn.jsdelivr.net; worker-src 'self'; connect-src 'self' https://itkufrockebnlzcroigc.supabase.co wss://itkufrockebnlzcroigc.supabase.co https://*.plaid.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; frame-src https://cdn.plaid.com https://*.plaid.com; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MwIhONDr9terlVgaDowJvFn9JMHPot58/xw+YcuJny8=' 'sha256-yvYH4vQhXKQUx2BdS0jID8RcuhoiygWYzIP5J2PP21c=' 'sha256-WvEh6WACgVlM9/shvfoweZtZMMCLE57IhrsPAEDmgU8=' 'sha256-MGB7tLxKTQVWZZc13PBODZVz65dPdttEB0GQpMtaMxA=' 'sha256-wyxfoJWXHZkdi4Yx9mkcS18RXTiJ9LIZToVt4VqU8k0=' 'sha256-/V+OC+/fp3WYmF8W/dhv8jP1P6ME5WetM8tkoma7esc=' 'sha256-A+/zbYPBdij3C7AdfbaNCjVSxWFATh/M4hTXb+6YPDs=' https://cdn.plaid.com https://cdn.jsdelivr.net; worker-src 'self'; connect-src 'self' https://itkufrockebnlzcroigc.supabase.co wss://itkufrockebnlzcroigc.supabase.co https://*.plaid.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; frame-src https://cdn.plaid.com https://*.plaid.com; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -88,7 +88,7 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <!-- Version is stamped by ./release.sh; installed apps compare it with /version.json and update themselves -->
-  <script>var _v = '20261222002633';</script>
+  <script>var _v = '20261222003256';</script>
   <style>
     /* Paint the background and hide every screen until style.css arrives,
        so the raw page never flashes on load */
@@ -96,7 +96,7 @@
     html[data-theme="dark"], html[data-theme="dark"] body { background: #1C1B17; }
     .screen { display: none; }
   </style>
-  <link rel="stylesheet" href="style.css?v=20261222002633">
+  <link rel="stylesheet" href="style.css?v=20261222003256">
 </head>
 <body>
 
@@ -330,6 +330,7 @@
           <span class="section-note" id="upcoming-count"></span>
         </div>
         <div class="account-list" id="list-upcoming"></div>
+        <button type="button" class="up-more" id="upcoming-more" hidden></button>
       </section>
 
       <section class="account-section" id="section-banks">
@@ -337,7 +338,7 @@
           <h2>Banks</h2>
           <span class="section-total" id="banks-total"></span>
         </div>
-        <div class="account-list" id="list-banks"></div>
+        <div class="account-clip"><div class="card-row" id="list-banks"></div></div>
       </section>
 
       <section class="account-section" id="section-credit">
@@ -345,7 +346,7 @@
           <h2>Credit cards</h2>
           <span class="section-total" id="credit-total"></span>
         </div>
-        <div class="account-list" id="list-credit"></div>
+        <div class="account-clip"><div class="card-row" id="list-credit"></div></div>
       </section>
 
       <section class="account-section" id="section-inv-savings">
@@ -353,7 +354,7 @@
           <h2>Savings</h2>
           <span class="section-total" id="inv-savings-total"></span>
         </div>
-        <div class="account-list" id="list-inv-savings"></div>
+        <div class="account-clip"><div class="card-row" id="list-inv-savings"></div></div>
       </section>
 
       <section class="account-section" id="section-inv-investments">
@@ -361,7 +362,7 @@
           <h2>Investments</h2>
           <span class="section-total" id="inv-investments-total"></span>
         </div>
-        <div class="account-list" id="list-inv-investments"></div>
+        <div class="account-clip"><div class="card-row" id="list-inv-investments"></div></div>
       </section>
 
       <section class="account-section" id="section-loans" hidden>
@@ -369,7 +370,7 @@
           <h2>Loans</h2>
           <span class="section-total" id="loans-total"></span>
         </div>
-        <div class="account-list" id="list-loans"></div>
+        <div class="account-clip"><div class="card-row" id="list-loans"></div></div>
       </section>
 
       <p id="home-synced" class="home-synced" hidden></p>
@@ -412,24 +413,17 @@
           <aside class="act-summary">
             <div class="act-spent">
               <span class="act-spent-top"><span class="act-stat-label" id="act-spent-label">Spent</span><span id="act-updated" class="act-updated"></span></span>
-              <span class="act-spent-row"><span id="act-spent" class="act-spent-value"></span><span id="act-daily-note"></span></span>
-              <span class="act-sub"><span id="act-net" class="act-net" aria-live="polite"></span></span>
+              <span id="act-spent" class="act-spent-value"></span>
+              <span class="act-sub"><span id="act-net" class="act-net" aria-live="polite"></span><span id="act-daily-note"></span></span>
             </div>
-            <div id="act-strip" class="act-strip" aria-hidden="true" hidden></div>
-            <div class="act-tabs" id="act-tabs" role="group" aria-label="Show">
-              <button type="button" data-view="list" aria-pressed="true">List</button>
-              <button type="button" data-view="cats" aria-pressed="false">Categories</button>
-              <button type="button" data-view="days" aria-pressed="false">By day</button>
+            <div id="act-bars" class="act-bars" role="group" aria-label="Spending by day. Tap a day to see its transactions."></div>
+            <div class="home-ranges act-range" id="act-range" role="group" aria-label="Chart range">
+              <button type="button" data-range="7">1W</button>
+              <button type="button" data-range="14">2W</button>
+              <button type="button" data-range="31">1M</button>
             </div>
-            <div class="act-days" id="act-days">
-              <div id="act-bars" class="act-bars" role="group" aria-label="Spending by day. Tap a day to see its transactions."></div>
-              <div class="home-ranges act-range" id="act-range" role="group" aria-label="Chart range">
-                <button type="button" data-range="7">1W</button>
-                <button type="button" data-range="14">2W</button>
-                <button type="button" data-range="31">1M</button>
-              </div>
-            </div>
-            <div id="tx-category-legend" class="act-chips" role="group" aria-label="Filter by category"></div>
+            <div id="tx-category-legend" class="act-legend" role="group" aria-label="Filter by category"></div>
+            <div id="act-leg-dots" class="act-leg-dots"></div>
           </aside>
           <section class="act-list">
             <div id="tx-breakdown"></div>

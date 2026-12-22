@@ -22,8 +22,8 @@ below follows from that.
    top of the page.
 3. **Color means something.** Green is the accent (things you can tap) and means money in.
    Red is for real problems only, so money going out stays in plain text; the minus sign already
-   says it. Pending is orange, not red. Category colors live in charts and legends and never use
-   green.
+   says it. Pending is orange, not red. Category colors are vivid and live only in the
+   chart and its legend.
 4. **Group, don't box.** Related settings and details sit together in one rounded group on a
    lighter fill, held apart by space, not lines. Small grey headings above
    a group say what it is. Nothing hides behind a collapsed header without a reason.
@@ -90,25 +90,28 @@ In both themes a group is lighter than the page, so it reads as raised without a
 | `--success` | `#2A6E4D` | `#86C6A2` | Money in, trend up |
 | `--danger` | `#A23A26` | `#E8917E` | Errors, over budget, a bank that needs reconnecting, delete |
 | `--warning` | `#7E560D` | `#E0B45E` | Heads-up states |
-| `--pending` | `#8F4C08` | `#EE9A45` | Pending transactions, bank alerts that are a warning rather than an error |
+| `--pending` | `#BD3C00` | `#EE9A45` | Pending amounts, bank alerts that are a warning rather than an error |
+| `--pending-fill` / `--on-pending` | `#FFA51F` / `#1C1B17` | same | The Pending tag: solid orange, dark text |
 
 Tinted backgrounds are made with `color-mix()`, not new colors. A bank alert is `--danger` at 10%
-over `--bg-card` with a 30% border (`--pending` for a warning); a colored tag is its color at 16%.
+over `--bg-card` with a 30% border (`--pending` for a warning); a colored tag is its color at 16%,
+except Pending, which is solid.
 
 ### Chart colors (`app.js`)
 
-- **Each category keeps one color** in every month and on every chart (`CATEGORY_COLOR`, through
-  `categoryColor()`): Rent & utilities `#4F6BD8`, Food & drink `#D98A2B`, Shopping `#8A5CC2`,
-  Transportation `#C2524A`, Medical `#3E8CC7`, Entertainment `#B0679A`, Personal care `#B8913A`,
-  Travel `#6D6AC9`, and so on. A renamed category keeps its color. One you made gets a color from
-  `CATEGORY_COLORS` picked by its name, so it can match another category's. Never green.
-- **Income sources** (`INCOME_COLORS`, also fixed by name): `var(--success)` `#4E9A73` `#3F7F86`
-  `#7FB08F` `#5C8A5A` `#2F5F6E`. Greens and teals only.
+- **Vivid, never brown or dull.** Blue, green, yellow, red, purple, pink, orange.
+- **Each category keeps one color** in every month (`CATEGORY_COLOR`, through `categoryColor()`): Rent &
+  utilities `#2F6BFF`, Food & drink `#FF8A1F`, Shopping `#9B4DFF`, Transportation `#F5384E`, Medical
+  `#12A5ED`, Entertainment `#F03DA6`, Personal care `#FFC400`, Travel `#2DBE5B`, and so on. A renamed
+  category keeps its color. One you made gets a color from `CATEGORY_COLORS` picked by its name, so it
+  can match another category's.
+- **Income sources** (`INCOME_COLORS`, also fixed by name): `var(--success)` and bright greens and teals.
 - Chart colors are the same in light and dark mode.
 
 ### Color do and don't
 
-- Do use `--success` only for money coming in. Don't use green for a category, a badge or decoration.
+- Do use `--success` only for money coming in. Don't use it for a badge or decoration.
+  Category colors in the chart are separate and can be green.
 - Do keep money going out in `--text` with a minus sign. Don't make spending red.
 - Do use `--danger` for something that needs fixing. Don't use it for emphasis.
 - Do add a new color as a variable in both theme blocks at the top of `style.css`. Don't write a
@@ -279,18 +282,17 @@ Each component lists its look, its states, and the rules that keep it consistent
   opens the transaction sheet.
 
 ### Activity summary (`.act-summary`)
-- The month's total, one sentence against what came in, a thin strip of category colors in
-  proportion, then three views (`.act-tabs`): **List** (the default), **Categories** and **By day**.
-  The first transactions show without scrolling.
-- Category chips (`.act-chip`) sit above the list with whole-dollar amounts and filter it. Categories
-  has one row each (`.act-cat`) with its share and its budget; a tap opens that list.
-- By day is true to scale: a bar half as tall is half as much. The tallest day on screen fills the
-  chart, and it refits when you swipe to other days. The week view writes each amount on top.
+- The month's total, one sentence against what came in, then one chart: spending by day, each bar
+  stacked by category, with 1W, 2W and 1M under it. A tap on a bar shows that day.
+- Bar heights use a square root, so a rent day doesn't flatten the rest. A bar twice as tall is about
+  four times the money; the exact amount shows when you tap the day.
+- The category names (`.act-leg`) are the legend and the filter: two rows to a page, swipe or use the
+  dots for more. No tabs and no other views.
 - Search looks through every month at once, grouped by month with totals. The month, chart and
-  chips step aside while you search.
+  names step aside while you search.
 - Under Spent, one tappable line opens your income: "$532.83 over your income so far" and a right
   arrow. Under is `--success`, over is `--danger`; "so far" only in the current month. Budgets (or
-  "All of December" with a day picked) is a pill beside the big number (`.act-pill`).
+  "All of December" with a day picked) is a pill at the right end of that line (`.act-pill`), clear of "Updated today" above.
 
 ### Transaction sheet (`.txs-*`)
 - The amount big on top (Inter 600, 36px) with its tags under it (Split, Adjusted), then the
@@ -327,7 +329,7 @@ Each component lists its look, its states, and the rules that keep it consistent
 ### Tag (`.act-tag`, `.act-tag-*`, `.txs-adj`)
 - 11px Inter 600, about 2 by 6 padding, small radius.
 - Plain tags (Moved): `--bg-elevated` with muted text. Colored tags: their color at 16% behind
-  text in that color. Pending: `--pending`. Edited: `--accent` on `--accent-subtle`. Split: blue.
+  text in that color. Pending: solid `--pending-fill`. Edited: `--accent` on `--accent-subtle`. Split: blue.
   Adjusted: purple (purple because green is only for money in).
 
 ### Bank alert (`.bank-alert`)
@@ -370,27 +372,33 @@ Each component lists its look, its states, and the rules that keep it consistent
   in serif lined up on the right, then the total in `--success`, or `--danger` below zero. The total
   has no box behind it. The pending switch is there and in Settings. Press and hold hides amounts.
 
-### Account row (`.acct-row`)
-- One per account in a soft card (`.account-list`: `--bg-card`, radius 20, 6px inside), under a 16px
-  600 heading with the group's total. No card outlines, no swiping sideways, no lines.
-- Left: the card design, bank card or logo in a 52px column. Middle: name (15/500) over bank and last
-  digits (13, muted), then one line when it matters (interest rate, all-time gain, paused loan).
-  Right: the balance (16/600), with "7% used" under it for cards.
-- A sign-up bonus runs under its card's row: one line and a 4px bar.
+### Account card (`.acct-card`)
+- Each group is a swipe row (`.card-row`) of full-width cards, one at a time, with dots under it. The
+  row is as tall as the card in view, so Home stays short. No outlines, no lines. On a laptop the
+  cards sit side by side in a grid.
+- Top: the card design, bank card or logo on the left, name (15/500) over bank and last digits
+  (13, muted), the balance (20/600) on the right. Cards add a 6px bar with "7% used".
+- Then up to two lines with a chevron that open on the card itself (`.card-more`): the sign-up bonus
+  (what's left, days, a day's share) and the due date (statement, minimum, APR, last payment, or the
+  loan's details). Investments open to their holdings. What you leave open stays open.
+- These details are never in the account sheet. A tap anywhere else on the card opens that sheet.
 - The card in the account sheet flips to its back (`.manage-cardback`): the same color, or a blur of
   your card art, with a stripe. Under it: sign-up bonus, Show on Home, Count in Available, card design.
   Switches say what's on, never what's off.
-- A sign-up bonus is a tile under the card (`.bonus-tile`). It opens the bonus page: what's left in
-  the big serif, progress, days left, what that is a day, then the fields, saved with Done.
-- A tap opens the account sheet. The numbers (due date, statement,
-  APR, holdings, loan details) are tiles under it. When each bank was last checked is there too,
-  with the oldest time in one line at the bottom of Home.
+- The sign-up bonus is set on the back of the card and has its own page: what's left in the big serif,
+  progress, days left, what that is a day, then the fields, saved with Done.
+- Without a card (savings, loans, investments) the sheet is just the settings. Bank accounts show both
+  balances. When each bank was last checked is there too, with the oldest time in one line at the
+  bottom of Home.
 
 ### Coming up (`#section-upcoming`)
 - Card and loan payments still to pay, soonest first: day in serif, name, how soon and the minimum,
   amount right. `--warning` within 7 days, `--danger` within 3 or overdue.
 - A payment that covers it takes it off the list; a partial one shows what's left. The rules match
   the payment reminders in `_shared/bills.js`: change both together.
+- Three at most, then "Show 2 more".
+- A tap glides the page to that card and swipes its row to it (`goToCard`), about a second, then a
+  green outline fades. It never opens the account sheet. Reduced motion jumps instead.
 - Only what the bank sends. A loan with no due date isn't listed, and nothing is guessed.
 
 ### Plaid fees (`.fee-*`)
@@ -431,7 +439,7 @@ Contrast ratios (WCAG) for the main pairs, worked out from the values above:
 | `--on-accent` on `--accent` (button) | 5.4 | 8.7 |
 | `--success` on `--bg` | 4.7 | 8.7 |
 | `--danger` on `--bg` | 5.1 | 7.2 |
-| `--pending` on `--bg` | 5.1 | 7.7 |
+| `--pending` on `--bg` | 4.3 (4.6 on cards, where it's used) | 7.7 |
 | `--warning` on `--bg` | 5.0 | 8.9 |
 | `--switch-off` on `--group-bg` | 3.1 | 3.2 |
 
