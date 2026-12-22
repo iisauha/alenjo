@@ -7369,6 +7369,10 @@ function venmoAsk(tx) {
   } else if (eff.partSplit) {
     ask = Math.round(eff.reimbursement * 100) / 100;
   }
+  return venmoLink(tx, ask, each);
+}
+function venmoLink(tx, ask, each) {
+  var action = txActions[tx.id] || {};
   if (!(ask >= 0.01)) return null;
   var note = String(action.nickname || tx.merchant_name || tx.name || 'Split').slice(0, 80);
   return { url: 'https://venmo.com/?txn=charge&amount=' + ask.toFixed(2) + '&note=' + encodeURIComponent(note), text: 'Request ' + formatMoney(ask) + (each ? ' each' : '') + ' on Venmo' };
@@ -7597,7 +7601,7 @@ function openTxPage(page) {
   $('#txs-page-title').textContent = page === 'counts' && income ? 'Counts in income' : TX_TITLES[page];
   $('#logo-picker').hidden = page !== 'name';
   if (page === 'parts') openParts();
-  if (page === 'part') { partOwed = txAct().amount_override == null; partBack = false; }
+  if (page === 'part') { partBack = actionTx.amount > 0 && txAct().amount_override != null; partWays = partPick = 0; partDirty = false; $('#txs-body').innerHTML = ''; }
   if (page === 'name') {
     $('#txs-body').innerHTML = '<input type="text" class="app-input txs-text" id="txs-name-input" maxlength="80" aria-label="Name" enterkeyhint="done" autocomplete="off" placeholder="' + esc(txBankName(actionTx)) + '" value="' + esc(txAct().nickname || txBankName(actionTx)) + '">' +
       '<p class="txs-hint" id="txs-bank-name"></p>';
@@ -7671,87 +7675,99 @@ function txChoice(attrs, title, sub, on, dot) {
     '<span class="txs-choice-text">' + esc(title) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' + (on ? TX_CHECK : '') + '</button>';
 }
 
-// Your part: all of it, an even share or any amount. If someone else covers the rest, are they
-// paying you back (a split) or does it just not count (an adjusted amount)?
-var partOwed = true;
-var partBack = false;   // the amount typed is what someone already gave you back, not your part
-function partField() {
-  var el = $('#txs-part-amt');
-  return !el || el.value === '' ? null : Math.round(parseFloat(el.value) * 100) / 100;
-}
-// What's in the box, once you've changed it
+// Your part: one amount, typed or picked as an even share. "Your part" means the rest is still owed
+// to you (a split, with a Venmo request); "Given back to you" means it's settled (an adjusted amount).
+var partBack = false;    // which of the two the amount is
+var partWays = 0;        // your part as an even share, kept while you switch between the two
+var partPick = 0;        // the share picked last, to mark it when it's 5 ways or more
+var partDirty = false;   // something typed that isn't saved yet
+function partTotal() { return Math.abs(actionTx.amount); }
+// What's typed, as shown in the box, or null
 function partRaw() {
   var el = $('#txs-part-amt');
-  return el && el.value !== el.defaultValue ? partField() : null;
+  return !partDirty || !el || el.value === '' ? null : Math.round(parseFloat(el.value) * 100) / 100;
 }
-// The same as your part
-function partTyped() {
+// Your part right now: typed, or saved
+function partShare() {
   var v = partRaw();
-  return v == null || !partBack ? v : Math.round((Math.abs(actionTx.amount) - v) * 100) / 100;
+  return v == null ? txShare(actionTx) : partBack ? Math.round((partTotal() - v) * 100) / 100 : v;
 }
-function partError(v) {
-  var total = Math.abs(actionTx.amount);
-  return v == null ? null : isNaN(v) || v < 0 ? 'Enter an amount of $0 or more' : v > total + 0.004 ? 'Can’t be more than ' + formatMoney(total) : null;
+function partError() {
+  var v = partRaw();
+  return v == null ? '' : isNaN(v) ? 'Enter an amount' : v > partTotal() + 0.004 ? 'Can’t be more than ' + formatMoney(partTotal()) : '';
 }
 function renderPartPage() {
-  var a = txAct(), total = Math.abs(actionTx.amount), share = txShare(actionTx), all = share >= total - 0.004, byPart = hasPartSplits(a) && !all;
-  var ways = a.split_ways > 1 ? +a.split_ways : all || byPart ? 0 : [2, 3, 4].filter(function(w) { return Math.abs(evenShare(total, w) - share) < 0.005; })[0] || 0;
-  var more = [];
-  for (var n = 5; n <= 20; n++) more.push(n);
-  if (ways > 20) more.push(ways);
-  $('#txs-body').innerHTML = '<div class="txs-group">' +
-    [[1, 'All of it'], [2, 'Half'], [3, 'A third'], [4, 'A quarter']].map(function(o) {
-      return txChoice('data-ways="' + o[0] + '"', o[1], formatMoney(evenShare(total, o[0])), o[0] === 1 ? all : ways === o[0]);
-    }).join('') +
-    '<label class="txs-row txs-field"><span class="txs-choice-text">More people</span><span class="txs-more' + (ways > 4 ? ' is-on' : '') + '"><span>' + (ways > 4 ? 'Split ' + ways + ' ways' : 'Choose') + '</span>' + WAYS_SVG +
-      '<select id="txs-more" aria-label="Split between more people"><option value="" disabled' + (ways > 4 ? '' : ' selected') + '>Choose</option>' + more.map(function(n) { return '<option value="' + n + '"' + (n === ways ? ' selected' : '') + '>Split ' + n + ' ways</option>'; }).join('') + '</select></span></label>' +
-    '</div><p class="txs-sec">Another amount</p>' +
-    (actionTx.amount < 0 ? '' : '<div class="txs-seg" role="group" aria-label="What the amount is"><button type="button" data-back="" aria-pressed="' + !partBack + '">Your part</button><button type="button" data-back="1" aria-pressed="' + partBack + '">Given back to you</button></div>') +
-    '<div class="txs-group"><label class="txs-row txs-field"><span class="txs-choice-text" id="txs-part-label"></span><span class="parts-amt">$<input type="number" id="txs-part-amt" inputmode="decimal" enterkeyhint="done" min="0" step="0.01" placeholder="0.00" value="' +
-      (all || ways || byPart ? '' : (partBack ? total - share : share).toFixed(2)) + '"></span></label><div class="txs-row txs-math" id="txs-math" aria-live="polite" hidden></div></div><div id="txs-owed"></div>';
-  renderOwed();
+  // Text you're typing is left alone
+  if ($('#txs-part-amt') && (partDirty || document.activeElement === $('#txs-part-amt'))) { renderPart(); return; }
+  var a = txAct(), total = partTotal(), share = txShare(actionTx), all = share >= total - 0.004, byPart = hasPartSplits(a) && !all, income = actionTx.amount < 0;
+  if (!all && !byPart && share > 0) partBack = !income && a.amount_override != null;
+  if (a.split_ways > 1) partWays = +a.split_ways;
+  else if (all || byPart) partWays = 0;
+  else if (!partWays || Math.abs(evenShare(total, partWays) - share) > 0.004) partWays = [2, 3, 4].filter(function(w) { return Math.abs(evenShare(total, w) - share) < 0.005; })[0] || 0;
+  if (!$('#txs-part-amt')) {
+    var more = [];
+    for (var n = 5; n <= 20; n++) more.push(n);
+    if (partWays > 20) more.push(partWays);
+    $('#txs-body').innerHTML = (income ? '' : '<div class="txs-seg" role="group" aria-label="What the amount is"><button type="button" data-back="">Your part</button><button type="button" data-back="1">Given back to you</button></div>') +
+      '<div class="txs-group part-card"><label class="part-amt"><span>$</span><span class="part-amt-box"><span id="txs-part-size" aria-hidden="true"></span><input type="text" id="txs-part-amt" inputmode="decimal" enterkeyhint="done" autocomplete="off"></span></label><p class="part-math" id="txs-math" aria-live="polite"></p></div>' +
+      '<div class="txs-seg part-ways" role="group" aria-label="Even shares">' + [[1, 'All'], [2, 'Half'], [3, 'Third'], [4, 'Quarter']].map(function(o) {
+        return '<button type="button" data-ways="' + o[0] + '">' + o[1] + '<small>' + formatMoney(evenShare(total, o[0])) + '</small></button>';
+      }).join('') + '<label class="part-more"><span id="txs-more-text"></span><small id="txs-more-amt"></small><select id="txs-more" aria-label="Split between more people"><option value="" disabled>Choose</option>' +
+        more.map(function(n) { return '<option value="' + n + '">Split ' + n + ' ways</option>'; }).join('') + '</select></label></div><div id="txs-owed"></div>';
+  }
+  $('#txs-part-amt').value = (partBack ? total - share : share).toFixed(2);
+  renderPart();
 }
-// The sum under the box as you type: "$14.68 − $5.00" and what that leaves
-function renderPartMath() {
-  var v = partField(), total = Math.abs(actionTx.amount), box = $('#txs-math'), ok = v != null && !partError(v);
-  $('#txs-part-label').textContent = partBack ? 'Given back to you' : 'Your part';
-  box.hidden = !ok;
-  if (ok) box.innerHTML = '<span class="txs-choice-text">' + formatMoney(total) + ' − ' + formatMoney(v) + '</span><span class="txs-math-sum">' + (partBack ? 'Your part' : 'The rest') + ' <b>' + formatMoney(total - v) + '</b></span>';
+// Everything around the box: the sum, which share is picked, the Venmo request
+function renderPart() {
+  var tx = actionTx, a = txAct(), total = partTotal(), err = partError(), share = partShare(), typed = partRaw() != null, el = $('#txs-part-amt'), byPart = !typed && hasPartSplits(a);
+  var all = !err && share >= total - 0.004, shown = partBack ? Math.round((total - share) * 100) / 100 : share;
+  // The row always sets the number above it, so it marks the share that number is
+  var ways = err || byPart ? 0 : [1, 2, 3, 4, typed || partBack ? partPick : partWays].filter(function(w) { return w && Math.abs(evenShare(total, w) - shown) < 0.005; })[0] || 0;
+  $('#txs-part-size').textContent = el.value || el.placeholder || '0.00';   // keeps the box as wide as the number, so it stays centered
+  el.setAttribute('aria-label', partBack ? 'Given back to you, in dollars' : 'Your part, in dollars');
+  document.querySelectorAll('#txs-body [data-back]').forEach(function(x) { x.setAttribute('aria-pressed', String(!!x.dataset.back === partBack)); });
+  document.querySelectorAll('#txs-body [data-ways]').forEach(function(x) { x.setAttribute('aria-pressed', String(+x.dataset.ways === ways)); });
+  document.querySelector('#txs-body .part-more').classList.toggle('is-on', ways > 4);
+  $('#txs-more-text').textContent = ways > 4 ? ways + ' ways' : 'More';
+  $('#txs-more-amt').textContent = ways > 4 ? formatMoney(evenShare(total, ways)) : '5 or more';
+  $('#txs-more').value = ways > 4 ? String(ways) : '';
+  var math = $('#txs-math'), other = partBack ? share : Math.round((total - share) * 100) / 100;
+  math.classList.toggle('is-error', !!err);
+  if (err) math.textContent = err;
+  else if (byPart) math.textContent = 'Split by category. A choice here replaces that.';
+  else if (all) math.textContent = partBack ? 'Nothing given back yet' : 'All of it counts';
+  else math.innerHTML = 'of ' + formatMoney(total) + ' · ' + (tx.amount < 0 ? 'the rest is ' : partBack ? 'your part is ' : 'you’re owed ') + '<b>' + formatMoney(other) + '</b>';
+  var ask = err || partBack || all || tx.amount < 0 ? null : typed ? venmoLink(tx, other, false) : venmoAsk(tx);
+  $('#txs-owed').innerHTML = ask ? '<a class="txs-venmo" target="_blank" rel="noopener" href="' + esc(ask.url) + '"><span class="txs-venmo-mark" aria-hidden="true">V</span><span>' + esc(ask.text) + '</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg></a>' : '';
 }
-function renderOwed() {
-  renderPartMath();
-  var tx = actionTx, a = txAct(), total = Math.abs(tx.amount), typed = partTyped(), err = partError(partRaw()), share = typed != null && !err ? typed : txShare(tx), box = $('#txs-owed');
-  if (err) { box.innerHTML = '<p class="txs-hint is-error">' + esc(err) + '</p>'; return; }
-  if (share >= total - 0.004) { box.innerHTML = ''; return; }
-  if (typed == null && hasPartSplits(a)) box.innerHTML = '<p class="txs-hint">Split by category: you count ' + formatMoney(share) + ' of ' + formatMoney(total) + '. A choice here replaces that.</p>';
-  else if (tx.amount < 0 || partBack || !(share > 0)) { box.innerHTML = ''; return; }
-  else box.innerHTML = '<p class="txs-sec">The other ' + formatMoney(total - share) + '</p><div class="txs-group">' +
-    txChoice('data-owed="1"', 'Someone owes me', 'A split', partOwed) +
-    txChoice('data-owed=""', 'Just leave it out', 'Already given back, or never mine', !partOwed) + '</div>';
-  var ask = typed == null ? venmoAsk(tx) : null;
-  if (ask) box.innerHTML += '<a class="txs-venmo" target="_blank" rel="noopener" href="' + esc(ask.url) + '"><span class="txs-venmo-mark" aria-hidden="true">V</span><span>' + esc(ask.text) + '</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg></a>';
-}
-function savePart(share, ways, stay) {
-  var a = txAct(), total = Math.abs(actionTx.amount), all = share >= total - 0.004;
-  var upd = { split_ways: null, split_portion: null, amount_override: null };
+function savePart(share, ways) {
+  var a = txAct(), all = share >= partTotal() - 0.004, upd = { split_ways: null, split_portion: null, amount_override: null };
+  partDirty = false; partWays = all ? 0 : ways || 0;
   if (!all) {
-    var split = actionTx.amount < 0 ? ways : partOwed && share > 0;
-    if (!split) upd.amount_override = share;
+    // Money in is never owed to you: only an even share of it is a split
+    if (partBack || !(share > 0) || (actionTx.amount < 0 && !ways)) upd.amount_override = share;
     else if (ways) upd.split_ways = ways;
     else upd.split_portion = share;
   }
   // One answer for the whole purchase replaces splits on each part of a breakdown
   if (hasPartSplits(a)) upd.category_parts = partsWithoutSplits(a);
-  saveTx(upd, all ? 'All of it counts' : upd.split_ways ? 'Split ' + ways + ' ways' : 'Your part is ' + formatMoney(share), stay);
+  saveTx(upd, all ? 'All of it counts' : upd.split_ways ? 'Split ' + ways + ' ways' : 'Your part is ' + formatMoney(share), true);
 }
 function commitPart() {
-  var v = partTyped(), err = partError(partRaw());
+  var err = partError();
   if (err) { showToast(err); return false; }
-  if (v != null) {
-    if (partBack) partOwed = false;   // already paid back, so nobody owes you
-    savePart(v, null, true);
-  }
+  if (partRaw() != null) savePart(partShare(), null);
+  partDirty = false;
   return true;
+}
+// An even share, of whichever the switch says: puts the keyboard away and saves
+function pickWays(n) {
+  var v = evenShare(partTotal(), n);
+  partDirty = false; partPick = n;
+  $('#txs-part-amt').blur();
+  if (partBack) savePart(Math.round((partTotal() - v) * 100) / 100, null);
+  else savePart(v, n > 1 ? n : null);
 }
 
 // Date: the day it counts on, so rent paid on the 31st can count in the month it belongs to
@@ -7815,33 +7831,51 @@ function renderCountsPage() {
     if (!b || !actionTx) return;
     var d = b.dataset;
     if ('back' in d) {
-      // Something typed stays as typed and changes meaning; a saved amount is shown the other way
-      var typing = partRaw() != null;
+      if (partBack === !!d.back) return;
       partBack = !!d.back;
-      if (typing) {
-        body.querySelectorAll('[data-back]').forEach(function(x) { x.setAttribute('aria-pressed', String(!!x.dataset.back === partBack)); });
-        renderOwed();
-      } else renderPartPage();
-      $('#txs-part-amt').focus();
+      // Something typed stays as typed and changes meaning. A saved part stays the same: only
+      // whether the rest is still owed changes.
+      var share = txShare(actionTx);
+      if (partRaw() != null) renderPart();
+      else {
+        $('#txs-part-amt').blur();
+        if (share > 0 && share < partTotal() - 0.004 && !hasPartSplits(txAct())) savePart(share, partWays);
+        else renderPartPage();
+      }
     }
-    else if ('ways' in d) { partBack = false; savePart(evenShare(Math.abs(actionTx.amount), +d.ways), +d.ways > 1 ? +d.ways : null, +d.ways > 1); }
-    else if ('owed' in d) {
-      var typed = partTyped(), a = txAct();
-      partOwed = !!d.owed;
-      if (typed != null) { savePart(typed, null, true); return; }
-      var total = Math.abs(actionTx.amount), share = txShare(actionTx);
-      savePart(share, a.split_ways > 1 ? +a.split_ways : [2, 3, 4].filter(function(w) { return Math.abs(evenShare(total, w) - share) < 0.005; })[0] || null, true);
-    }
+    else if ('ways' in d) pickWays(+d.ways);
     else if ('day' in d) saveTxDate(d.day);
     else if ('counts' in d) saveTx({ action_type: d.counts || null }, d.counts === 'reimbursed' ? 'Marked as reimbursed' : d.counts ? 'Ignored' : 'Counts again');
   });
-  body.addEventListener('input', function(e) { if (e.target.id === 'txs-part-amt') renderOwed(); });
-  // Once the keyboard is up, keep the box and the sum under it in view
-  body.addEventListener('focusin', function(e) {
-    if (e.target.id === 'txs-part-amt') setTimeout(function() { if (document.activeElement === e.target) e.target.closest('.txs-group').scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 350);
+  body.addEventListener('input', function(e) {
+    if (e.target.id !== 'txs-part-amt') return;
+    var v = cleanMoneyText(e.target.value);
+    if (v !== e.target.value) e.target.value = v;
+    partDirty = v !== '';
+    renderPart();
   });
+  // Tapping the amount empties it for a new one, with the old one in gray. Nothing typed: it comes back.
+  body.addEventListener('focusin', function(e) {
+    if (e.target.id !== 'txs-part-amt' || partDirty) return;
+    e.target.placeholder = e.target.value; e.target.value = '';
+  });
+  body.addEventListener('focusout', function(e) {
+    if (e.target.id !== 'txs-part-amt') return;
+    if (!partDirty) e.target.value = e.target.placeholder;
+    e.target.placeholder = '';
+    if (actionTx) renderPart();
+  });
+  // iPhones slide the page up for the keyboard. The amount is already above it, so stay put.
+  if (window.visualViewport) ['resize', 'scroll'].forEach(function(t) {
+    visualViewport.addEventListener(t, function() {
+      sheet.style.top = txPage === 'part' && visualViewport.scale === 1 && visualViewport.offsetTop > 0 ? visualViewport.offsetTop + 'px' : '';
+      sheet.style.bottom = sheet.style.top ? -visualViewport.offsetTop + 'px' : '';
+    });
+  });
+  // The request leaves the app, so what you typed is saved first
+  body.addEventListener('click', function(e) { if (e.target.closest('.txs-venmo')) setTimeout(function() { if (actionTx && txPage === 'part') commitPart(); }, 0); });
   body.addEventListener('change', function(e) {
-    if (e.target.id === 'txs-more') savePart(evenShare(Math.abs(actionTx.amount), +e.target.value), +e.target.value, true);
+    if (e.target.id === 'txs-more') pickWays(+e.target.value);
     if (e.target.id === 'tx-date-input' && e.target.value) { dateDraft = e.target.value; renderDatePage(); }
   });
   // Return is the same as Done
