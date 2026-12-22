@@ -9,3 +9,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # The scan's two CodeQL steps must run the same version, so update them in one pull request
+    groups:
+      codeql:
+        patterns:
+          - github/codeql-action*
