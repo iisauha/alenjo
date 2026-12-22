@@ -6401,9 +6401,15 @@ function renderTxSearch(q, cardId, accountMap) {
   $('#act-spent').classList.toggle('is-in', total > 0.005);
   var thisYear = String(new Date().getFullYear());
   $('#tx-breakdown').innerHTML = months.map(function(k) {
-    return '<div class="act-day"><div class="act-day-head"><span>' + MONTH_LONG[+k.slice(5) - 1] + (k.slice(0, 4) !== thisYear ? ' ' + k.slice(0, 4) : '') + '</span><span>' + signed(byMonth[k].net) + '</span></div>' +
+    return '<div class="act-day"><div class="act-day-head"><span>' + MONTH_LONG[+k.slice(5) - 1] + (k.slice(0, 4) !== thisYear ? ' ' + parseInt(k, 10) : '') + '</span><span>' + signed(byMonth[k].net) + '</span></div>' +
       '<div class="act-day-rows">' + byMonth[k].list.map(function(tx) { return txRowHtml(tx, { account: cardId === 'all' ? accountMap : null, date: true }); }).join('') + '</div></div>';
-  }).join('') || '<p class="act-empty-note">Nothing matches “' + esc(q) + '” in any month' + (cardId !== 'all' ? ' for this account' : '') + '.</p>';
+  }).join('');
+  if (!hits.length) {
+    var none = document.createElement('p');
+    none.className = 'act-empty-note';
+    none.textContent = 'Nothing matches “' + q + '” in any month' + (cardId !== 'all' ? ' for this account' : '') + '.';
+    $('#tx-breakdown').appendChild(none);
+  }
 }
 
 
