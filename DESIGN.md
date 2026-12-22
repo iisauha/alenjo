@@ -309,45 +309,44 @@ Each component lists its look, its states, and the rules that keep it consistent
 - Categories go by your own names, most used first. It doesn't open the keyboard by itself on a phone.
 
 ### Transaction sheet (`.txs-*`)
-- One way to change anything: a list of identical lines (label, value, arrow), and each line opens
-  one page. No pencil, no edit mode, no Save button.
+- Three groups of lines, so everything about money sits together: **what it is** (Name and logo,
+  Date, Category, Note), **the money** (Amount, Split, Breakdown), **whether it counts** (Ignore,
+  Reimbursed). Money lines and switches carry a small explanation (12px). It fits one iPhone screen.
 - On top, centered: the logo, the name, the amount (Newsreader 500, 44px) and one quiet line
-  (Pending, "Not counted" or "Your part of $66.35", In store or Online, the account).
-- Two groups of lines: Category, Your part, Date; then Name and logo, Note, Counts in spending
-  (Counts in income for money in). "Undo all my changes" shows under them once something changed,
-  Delete transaction only for ones added by hand. Close sticks to the bottom, with a gap
-  of the sheet's color above it that a long list fades into.
-- A page (`#txs-page`): back arrow, title, choices with a small explanation and a check on the
-  current one, Done. It's at least as tall as the list, so the sheet doesn't jump. The only step
-  further in is framing a logo you upload.
-- Tapping a choice saves it at once and goes back, with Undo at the top of the screen so it never
-  covers the sheet's buttons. Undo puts back only what that change touched. Your part and the logo
-  stay on their page. What you type (name, note, an amount, a day) saves when you leave the page,
-  by Done, back or closing; an amount that can't be right says so and keeps you there.
+  (Pending, "Not counted", "Your part of $60.00" or "Your bank sent $64.20", In store or Online, the
+  account). "Undo all" is in the corner once something changed; Delete transaction shows under the
+  groups only for ones added by hand. Close sticks to the bottom.
+- Changed right on the sheet, no page: Date (the phone's own calendar; clearing it goes back to the
+  day you paid), Note (typed on the line), Amount, Ignore and Reimbursed (switches, one at a time).
+- Amount: tap the big number or the Amount line and type the right one, up or down. The bank's stays
+  visible with "Put back". Splits, money given back and breakdowns work from the corrected amount;
+  what someone gave back stays the same when it changes.
+- Three pages (`#txs-page`: back arrow, title, Done), at least as tall as the list so the sheet
+  doesn't jump: Name and logo, Category, Split and breakdown.
+- What you tap saves at once, and Undo shows up next to Done, so no message covers the sheet (if the
+  sheet closes, it's at the top of the screen). Undo puts back only what that change touched. What you type saves when you're done with it.
 - Each line changes only its own thing: changing the category of an ignored transaction leaves it
   ignored.
-- Category has One and Several. One: the seven you use most, then All categories, a box for a new
-  one, and Edit (rename or delete a category everywhere). After a change, "What your bank sent"
-  marks the original.
-- Several: one purchase across categories ($70 at Amazon: $10 Gifts, $20 Home, the rest Shopping).
-  The first row is the main category and holds the rest, so it always adds up. Each other row has
-  the phone's own category picker, an amount and ×. Parts are out of the full receipt; split or
-  adjusted, each shrinks by the same share. Each part counts toward its own category in the chart,
-  budgets, the category filter and the export. Each part (and the rest) can be split on its own: a
-  quiet "Just me" opens the phone's picker for "Split 2 ways" and up, which turns into a green chip
-  with "Your share" on the right ($25: $5 Loans just me, $20 Personal care split 2 ways = $15
-  counts). A purchase split evenly opens with every part split that way; a custom split or adjusted
-  amount keeps one share for all parts, so the chips are hidden. Picking a category under One puts
-  all of it back in one place.
-- Your part fits without scrolling: "Your part" / "Given back to you", then the amount (Newsreader
-  500, 44px, typed in place) with a line under it ("of $5.42 · you're owed $2.71"), then All, Half,
-  Third, Quarter and More (5 and up) in one row, each with its dollars. The row sets the number above
-  it, whichever the switch says. The switch says what the rest is: "Your part" saves a split and shows Request on Venmo, "Given back to you" saves an adjusted
-  amount, since nobody owes you anymore. Money in has no switch. The keyboard opens only when you
-  tap the amount, and the sheet stays where it is.
-- Date: the day you paid, the day it posted, or any other day. Counts in spending: Yes, No
-  reimbursed, No ignored; transfers and purchases from before you added the account say why they
-  don't count. No merchant website or map (Plaid's location is too often wrong).
+- Category: the seven you use most, then All categories, a box for a new one, "Break it down", and
+  Edit (rename or delete a category everywhere). After a change, "What your bank sent" marks the
+  original.
+- Split and breakdown is one page that never scrolls. The split on top: "Your part" / "Given back to
+  you", then the amount (typed in place) with a line under it ("of $60.00 · you're owed $30.00"),
+  then All, Half, Third, Quarter and More (5 and up) in one row, each with its dollars. The row sets
+  the number above it, whichever the switch says. "Your part" saves a split and shows Request on
+  Venmo; "Given back to you" saves an adjusted amount, since nobody owes you anymore. Money in has no
+  switch. The keyboard opens only when you tap an amount, and the sheet stays where it is.
+- Breakdown under it: one purchase across categories ($60 at Target: $20 Home, the rest Food & drink).
+  With one category, the ones you use most are buttons to add; after that, "Add a category". The first
+  line holds the rest, so it always adds up; the others have a category, an amount and ×. A quiet
+  "Just me" under a line splits only that line ("Split 2 ways", "You count $10.00"). A split for the
+  whole purchase replaces those; a custom split or given-back amount shrinks every line by the same
+  share, so the chips are hidden. A long list scrolls in its own box.
+- Each part counts toward its own category in the chart, budgets, the category filter and the export.
+- Reimbursed is "Someone paid you back for all of it", or on money in, "This is someone paying you
+  back". Transfers say they're already out of every total; purchases from before you added the account
+  say why they don't count instead of showing the switches. No merchant website or map (Plaid's
+  location is too often wrong).
 
 ### Tag (`.act-tag`, `.act-tag-*`)
 - 11px Inter 600, about 2 by 6 padding, small radius.
