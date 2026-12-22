@@ -3,6 +3,7 @@
   "private": true,
   "description": "Libraries bundled in /vendor, listed so GitHub's dependency graph and Dependabot can flag known vulnerabilities and new versions. Not installed with npm.",
   "dependencies": {
-    "@supabase/supabase-js": "2.120.1"
+    "@supabase/supabase-js": "2.120.1",
+    "cropperjs": "1.6.2"
   }
 }

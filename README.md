@@ -26,8 +26,8 @@ Design: colors, type, components and the design philosophy are in [DESIGN.md](DE
 | App | `index.html`, `app.js`, `style.css` | The whole app, plain JavaScript (no build step). Served by GitHub Pages from `main` at alenjo.com (`CNAME`). |
 | Service worker | `sw.js` | Notifications only (no offline caching, so it never serves an old version). |
 | Excel export | `xlsx-export.js` | Builds the .xlsx (table, summary with live formulas, charts). Loaded on demand. |
-| Vendored libraries | `vendor/` | supabase-js, a pinned copy. `vendor/package.json` lists it so Dependabot can flag updates (not installed with npm). |
-| Loaded from the web | | Plaid Link, Google Fonts (Inter, Newsreader), and the photo cropper (cropperjs from jsDelivr, pinned version with an integrity check, loaded only when you crop). |
+| Vendored libraries | `vendor/` | supabase-js and the photo cropper (cropperjs, loaded only when you crop), pinned copies. `vendor/package.json` lists them so Dependabot can flag updates (not installed with npm). |
+| Loaded from the web | | Plaid Link and Google Fonts (Inter, Newsreader). |
 | Database | Supabase Postgres | Row-level security on every table; two-step sign-in enforced by the database (`mfa_satisfied()`). Bank tokens and account details are encrypted. |
 | Server functions | `supabase/functions/` | Supabase Edge Functions (Deno). See below. |
 | Bank data | Plaid | Transactions, balances, liabilities, investment holdings. Balances are shown exactly as Plaid sends them (no adjusting for rounding). |
@@ -157,12 +157,13 @@ A bill that is already paid, or has nothing owed, stays quiet.
 - **Accounts:** new accounts need an invite code (`validate-beta-code`, rate limited). Sign in
   with email and password or with Face ID (passkeys, which only work on alenjo.com).
 - **Two-step sign-in:** a code from an authenticator app is required, and the database itself
-  refuses data to a session that skipped it (`mfa_satisfied()`, session level `aal2`). You can
+  refuses data, and your photo, card art and logos, to a session that skipped it (`mfa_satisfied()`,
+  session level `aal2`). You can
   trust a device for 30 days. Backup codes and an email recovery live in `mfa-recovery`.
 - **Lock:** Alenjo locks after you step away (1, 5 or 15 minutes, set in Settings) and asks for
   Face ID to come back; without Face ID on this device it reloads to the sign-in screen. Long-press the Available number to hide every amount.
 - **Content-Security-Policy:** set in `index.html` by `tools/csp.py`. Scripts load only from this
-  site, Plaid and jsDelivr (the cropper), and inline scripts only by their sha256.
+  site and Plaid, and inline scripts only by their sha256.
 - **Info pages:** Privacy, Security and FAQ inside the app come from the `info_pages` table
   (gzip + base64, signed in only). `privacy/` and `security/` are the public copies linked from
   the sign-in screen, so a change to either page goes in both places.

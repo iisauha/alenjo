@@ -17,12 +17,12 @@ hashes = ["'sha256-%s'" % base64.b64encode(hashlib.sha256(s.encode('utf-8')).dig
 
 policy = '; '.join([
     "default-src 'self'",
-    # App code, Plaid Link, and the image cropper (pinned version, integrity checked)
-    "script-src 'self' " + ' '.join(hashes) + " https://cdn.plaid.com https://cdn.jsdelivr.net",
+    # App code (with the libraries in vendor/) and Plaid Link
+    "script-src 'self' " + ' '.join(hashes) + " https://cdn.plaid.com",
     "worker-src 'self'",
     "connect-src 'self' " + SUPABASE + " wss://itkufrockebnlzcroigc.supabase.co https://*.plaid.com data: blob:",
     "img-src 'self' data: blob: https:",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "frame-src https://cdn.plaid.com https://*.plaid.com",
     "manifest-src 'self'",
