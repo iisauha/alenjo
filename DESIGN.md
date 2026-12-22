@@ -396,10 +396,12 @@ Each component lists its look, its states, and the rules that keep it consistent
 - Top: the card design, bank card or logo on the left, name (15/500) over bank and last digits
   (13, muted), the balance (20/600) on the right. Cards add a 6px bar with "7% used".
   A running sign-up bonus shares that bar: the balance on top, spending toward the bonus behind it in
-  a lighter green, and a tick at the target. If the target is above the limit, it keeps its own bar.
-- Then up to two lines with a chevron that open on the card itself (`.card-more`): the sign-up bonus
-  (what's left, days, a day's share) and the due date (statement, minimum, APR, last payment, or the
-  loan's details). Investments open to their holdings. What you leave open stays open.
+  a lighter green, and a tick at the target. Its text is the caption's second line, right
+  under "$0.00 of $11,000": "Bonus $0 of $4,000" in green and "by Mar 17" on the right. It doesn't
+  open. If the target is above the limit, it keeps its own bar.
+- Then one line with a chevron that opens on the card itself (`.card-more`): the due date
+  (statement, minimum, APR, last payment, or the loan's details). Investments open to their holdings.
+  What you leave open stays open.
 - These details are never in the account sheet. A tap anywhere else on the card opens that sheet.
 - The card in the account sheet flips to its back (`.manage-cardback`): the same color, or a blur of
   your card art, with a stripe. Under it: sign-up bonus, Show on Home, Count in Available, card design.

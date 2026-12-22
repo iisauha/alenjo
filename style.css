@@ -2754,8 +2754,10 @@ html.boot-locked #screen-login { visibility: hidden; }
 .card-bonus-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 42%, transparent); }
 .card-meter.is-mid i { background: var(--pending-fill); }
 .card-meter.is-high i { background: var(--danger); }
-.card-meter.is-off i { background: var(--text-muted); }
 .card-line { display: flex; justify-content: space-between; gap: 10px; margin: 6px 0 2px; font-size: 0.8125rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.card-line-end { flex: none; }
+.card-line:has(> .card-bonus) { gap: 6px; }
+.card-meter-own { margin-top: 10px; }
 .card-bonus { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--accent); }
 .card-more .more-word { flex: none; font-size: 0.8125rem; }
 .acct-card .acct-row-badge { width: auto; }
@@ -2790,7 +2792,6 @@ div.card-due { padding: 4px 0 10px; }
   .account-clip::after { display: none; }
   .card-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; padding: 0; overflow: visible; }
   .acct-card-amt { font-size: 1.125rem; }
-  .card-bonus + .more-word { display: none; }
   .card-dots { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {

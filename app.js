@@ -5344,7 +5344,7 @@ function bonusState(account) {
 }
 
 // One account's card: badge, name and balance on top, then what matters for its kind, with the
-// rest behind Details (payment details, sign-up bonus, holdings)
+// rest behind Details (payment details, holdings)
 function accountCard(account, type) {
   var amount = account.type === 'investment' ? getInvestmentValue(account) : getDisplayBalance(account, type).amount;
   var sub = esc([account.institution, account.mask ? shownMask(account.mask) : ''].filter(Boolean).join(' · '));
@@ -5361,7 +5361,7 @@ function accountCard(account, type) {
           (bonus ? '<span class="card-tick" style="left:' + (bonus.target / limit * 100).toFixed(1) + '%"></span>' : '') + '</div>' +
         '<div class="card-line"><span>' + formatSigned(amount) + ' of ' + wholeDollars(limit) + '</span><span>' + (amount < 0 ? 'credit' : used.toFixed(0) + '% used') + '</span></div>';
     }
-    below += bonusSection(account);
+    below += bonusLine(account);
   }
   if (type === 'credit' || type === 'loan') below += paymentSection(account, type);
   else if (account.type === 'investment') below += holdingsSection(account);
@@ -5380,19 +5380,17 @@ function bonusInBar(account) {
   var b = bonusState(account);
   return b && !b.reached && !b.expired && b.target <= (parseFloat(account.balance_limit) || 0) ? b : null;
 }
-// "Bonus $1,623 of $4,000", opening to how much is left and for how long
-function bonusSection(account) {
+// "Bonus $1,623 of $4,000 · by Feb 10", right under the balance: the second line of the bar's
+// caption. How much is left and a day's share are on the bonus's own page, from the account sheet.
+function bonusLine(account) {
   var b = bonusState(account);
   if (!b) return '';
-  var tiles = '', left = b.target - b.earned;
-  if (!b.reached) {
-    tiles = detailTile(b.expired ? 'Short by' : 'Left to spend', formatMoney(left)) +
-      (b.expired ? detailTile('Ended', formatLiabDate(b.endDate)) : detailTile('Days left', b.daysLeft) + detailTile('Ends', formatLiabDate(b.endDate)) + detailTile('To spend a day', formatMoney(left / Math.max(1, b.daysLeft))));
-  } else tiles = detailTile('Spent', formatMoney(b.earned)) + detailTile('Target', wholeDollars(b.target));
-  // Its own bar only when it isn't in the balance bar; the dot ties the line to that bar's lighter green
-  var inBar = !!bonusInBar(account);
-  return moreSection(account.id + ':b', '<span class="card-bonus' + (b.expired ? ' is-over' : '') + '">' + (inBar ? '<i class="card-bonus-dot"></i>' : '') + esc(b.reached || b.expired ? b.text : 'Bonus ' + wholeDollars(b.earned) + ' of ' + wholeDollars(b.target)) + '</span>' + (b.reached || b.expired ? '' : '<span class="more-word">by ' + formatLiabDate(b.endDate) + '</span>'),
-    (inBar ? '' : '<div class="card-meter' + (b.expired ? ' is-off' : '') + '"><i style="width:' + b.pct.toFixed(1) + '%"></i></div>') + '<div class="liab-tiles">' + tiles + '</div>');
+  var running = !b.reached && !b.expired, inBar = !!bonusInBar(account);
+  // Its own bar only when the target doesn't fit in the balance bar; the dot ties the line to that bar's lighter green
+  return (running && !inBar ? '<div class="card-meter card-meter-own"><i style="width:' + b.pct.toFixed(1) + '%"></i></div>' : '') +
+    '<div class="card-line"><span class="card-bonus' + (b.expired ? ' is-over' : '') + '">' + (inBar ? '<i class="card-bonus-dot"></i>' : '') +
+      esc(running ? 'Bonus ' + wholeDollars(b.earned) + ' of ' + wholeDollars(b.target) : b.text) + '</span>' +
+      (running ? '<span class="card-line-end">by ' + formatLiabDate(b.endDate) + '</span>' : '') + '</div>';
 }
 // "Due Dec 30 · in 9 days", opening to what the bank sends about the card or loan
 function paymentSection(account, type) {
@@ -5515,7 +5513,7 @@ var upcomingAll = false;
 $('#upcoming-more').addEventListener('click', function() { upcomingAll = !upcomingAll; renderUpcoming(cachedAccounts || []); });
 function renderUpcoming(accounts) {
   var sec = $('#section-upcoming');
-  var all = accounts.map(function(a) {
+  var all = accounts.filter(function(a) { return !a.is_hidden && !a.closed_at; }).map(function(a) {
     var l = (a.type === 'credit' || a.type === 'loan') && liabilityFor(a);
     return l ? billFor(a, l) : null;
   }).filter(Boolean);
@@ -5539,7 +5537,7 @@ function renderUpcoming(accounts) {
 }
 
 // What the account sheet shows besides its settings: both balances for a bank account, and when it
-// last synced. Payment details, the bonus and holdings are on the card on Home.
+// last synced. Payment details, the bonus line and holdings are on the card on Home.
 function accountInfo(account) {
   var tiles = '', num = function(v) { return v == null || v === '' ? null : parseFloat(v); }, html = '';
   if (account.type === 'depository') {
