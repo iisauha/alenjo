@@ -120,7 +120,7 @@ function buildDemo() {
   var last = pick(['Rivera', 'Chen', 'Patel', 'Brooks', 'Nguyen', 'Carter', 'Reyes', 'Kim', 'Bennett', 'Okafor']);
   var start = new Date(now.getFullYear(), now.getMonth() - 2, 1);
   var since = new Date(start.getTime() + 86400000 * 3);
-  var n = 0, id = function(p) { return 'demo-' + p + '-' + (++n) + '-' + Math.random().toString(36).slice(2, 8); };
+  var n = 0, run = now.getTime().toString(36), id = function(p) { return 'demo-' + p + '-' + run + '-' + (++n); };
 
   function acct(o) {
     var itemId = id('item');
@@ -6936,11 +6936,16 @@ var actRange = parseInt(localStorage.getItem('alenjo_act_range') || '7', 10) || 
       // The frame can't run scripts (sandboxed, and the page's own scripts are removed), so the
       // app does their jobs: the look (theme + in-app layout) goes on the page before it shows,
       // and taps on links to other info pages are handled below.
-      html = html.replace(/<script\b[\s\S]*?<\/script>/gi, '')
-        .replace(/\smedia="print"\s+onload="this\.media='all'"/gi, '')   // font stylesheet: load it normally
-        .replace(/\son[a-z]+="[^"]*"/gi, '')
-        .replace(/<html\b([^>]*)>/i, '<html$1 data-theme="' + (dark ? 'dark' : 'light') + '" class="embed" style="background:' + (dark ? '#1C1B17' : '#E6E2D8') + '">');
-      frame.srcdoc = html;
+      var page = new DOMParser().parseFromString(html, 'text/html'), root = page.documentElement;
+      page.querySelectorAll('script').forEach(function(s) { s.remove(); });
+      page.querySelectorAll('link[media="print"]').forEach(function(l) { l.removeAttribute('media'); });   // font stylesheet: load it normally
+      page.querySelectorAll('*').forEach(function(el) {
+        el.getAttributeNames().forEach(function(a) { if (/^on/i.test(a)) el.removeAttribute(a); });
+      });
+      root.setAttribute('data-theme', dark ? 'dark' : 'light');
+      root.classList.add('embed');
+      root.style.background = dark ? '#1C1B17' : '#E6E2D8';
+      frame.srcdoc = '<!DOCTYPE html>' + root.outerHTML;
       frame.onload = function() {
         frame.classList.add('loaded');
         var doc = null;
