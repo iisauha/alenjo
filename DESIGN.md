@@ -336,8 +336,8 @@ Each component lists its look, its states, and the rules that keep it consistent
 - Split is only your share of the whole purchase: "Your part" / "Given back to
   you", then the amount (typed in place) with a line under it ("of $60.00 · you're owed $30.00"),
   then All, Half, Third, Quarter and More (5 and up) in one row, each with its dollars. The row sets
-  the number above it, whichever the switch says. "Your part" saves a split and shows Request on
-  Venmo; "Given back to you" saves an adjusted amount, since nobody owes you anymore. Money in has no
+  the number above it, whichever the switch says. "Your part" saves a split; "Given
+  back to you" saves an adjusted amount. Both show Request on Venmo for the other people's money. Money in has no
   switch. The keyboard opens only when you tap an amount, and the sheet stays where it is.
 - Breakdown is only the lines: one purchase across categories ($60 at Target: $20 Home, the rest
   Food & drink). One quiet sentence on top says how the split applies. With one category, the ones you
