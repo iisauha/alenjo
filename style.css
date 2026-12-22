@@ -2279,8 +2279,8 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .act-bar { flex: 0 0 calc(100% / var(--vis)); scroll-snap-align: start; display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 0; border: none; background: transparent; color: var(--text-muted); cursor: pointer; font: inherit; -webkit-tap-highlight-color: transparent; }
 .act-bar:disabled { cursor: default; opacity: 0.35; }
 .act-bar-col { position: relative; display: flex; align-items: flex-end; justify-content: center; border-radius: 8px; }
-.act-bar-fill { display: flex; flex-direction: column-reverse; width: 62%; max-width: 28px; border-radius: 5px; overflow: hidden; transition: opacity 0.15s; }
-.act-bar-fill i { display: block; min-height: 1px; }
+.act-bar-fill { display: flex; flex-direction: column-reverse; min-height: 2px; width: 62%; max-width: 28px; border-radius: 5px; overflow: hidden; transition: opacity 0.15s; }
+.act-bar-fill i { display: block; flex-basis: 0; min-height: 0; }
 .act-bar-zero { width: 62%; max-width: 28px; height: 2px; border-radius: 1px; background: var(--track); }
 .act-bar-label { display: flex; flex-direction: column; align-items: center; gap: 1px; min-height: 30px; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 .act-bar-label small { font-size: 0.625rem; opacity: 0.7; }

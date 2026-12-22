@@ -288,8 +288,10 @@ Each component lists its look, its states, and the rules that keep it consistent
 ### Activity summary (`.act-summary`)
 - The month's total, one sentence against what came in, then one chart: spending by day, each bar
   stacked by category, with 1W, 2W and 1M under it. A tap on a bar shows that day.
-- Bar heights use a square root, so a rent day doesn't flatten the rest. A bar twice as tall is about
-  four times the money; the exact amount shows when you tap the day.
+- Everything is in direct proportion to dollars: twice the money is twice as tall, for each day and for
+  each color in it, so the category you spent most on shows the most color. A day's biggest category is
+  at the bottom. One very big day does shrink the rest; a tiny day still gets a 2px sliver, and the
+  whole column is the tap target.
 - The category names (`.act-leg`) are the legend and the filter: two rows to a page, swipe or use the
   dots for more. No tabs and no other views.
 - Search looks through every month at once, grouped by month with totals. The month, chart and
