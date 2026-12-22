@@ -2560,9 +2560,8 @@ html.boot-locked #screen-login { visibility: hidden; }
 .up-cal text { text-anchor: middle; }
 .up-cal-month { fill: var(--accent); font: 600 9.5px 'Inter', sans-serif; }
 .up-cal-day { fill: var(--text); font: 500 20px var(--serif); font-variant-numeric: lining-nums; }
-.up-when.is-soon { color: var(--warning); font-weight: 500; }
+.up-when { color: var(--warning); font-weight: 500; }
 .up-when.is-urgent { color: var(--danger); font-weight: 500; }
-.up-none { margin: 0; padding: 16px 12px; font-size: 0.9375rem; color: var(--text-muted); }
 .home-synced { margin: 0 0 24px; text-align: center; font-size: 0.75rem; color: var(--text-muted); }
 
 .act-day-rows { display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 20px; background: var(--bg-card); }
@@ -2654,6 +2653,8 @@ html.boot-locked #screen-login { visibility: hidden; }
 /* Laptop: accounts on the left, what's due next beside them */
 @media (min-width: 900px) {
   #tab-snapshot.active { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); grid-template-rows: repeat(10, auto) 1fr; column-gap: 40px; align-content: start; }
+  /* Nothing due soon: the accounts take the whole width */
+  #tab-snapshot.active:has(> #section-upcoming[hidden]) { grid-template-columns: minmax(0, 1fr); }
   #tab-snapshot > * { grid-column: 1; min-width: 0; }
   #snapshot-error { grid-row: 1; } #bank-alerts { grid-row: 2; } #net-cash { grid-row: 3; } #connect-cta { grid-row: 4; }
   #section-banks { grid-row: 5; } #section-credit { grid-row: 6; } #section-inv-savings { grid-row: 7; }
