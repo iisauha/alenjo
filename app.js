@@ -5550,18 +5550,6 @@ function renderUpcoming(accounts) {
   }).join(''));
 }
 
-// What the account sheet shows besides its settings: both balances for a bank account. Payment
-// details, the bonus line, holdings and when it last synced are on the card on Home.
-function accountInfo(account) {
-  var tiles = '', num = function(v) { return v == null || v === '' ? null : parseFloat(v); }, html = '';
-  if (account.type === 'depository') {
-    if (num(account.balance_current) !== null) tiles += detailTile('Current', formatSigned(num(account.balance_current)));
-    if (num(account.balance_available) !== null) tiles += detailTile('After pending', formatSigned(num(account.balance_available)));
-  }
-  if (tiles) html += '<div class="liab-tiles">' + tiles + '</div>';
-  return html;
-}
-
 function formatLiabDate(dateStr) {
   if (!dateStr) return '';
   var parts = dateStr.split('-');
@@ -5724,7 +5712,6 @@ function renderManageCardFace(acct) {
       setTimeout(function() { inn.classList.remove('flip-in'); }, 260);
       face.setAttribute('aria-expanded', String(toBack));
       if (hint) hint.hidden = toBack;
-      $('#manage-info').hidden = toBack;
     };
     if (reduce) return swap();
     out.classList.add('flip-out');
@@ -5781,11 +5768,6 @@ document.addEventListener('click', function(e) {
   // A small tilt on open hints that the card can be tapped
   var cf = $('#manage-cardface'); cf.classList.remove('hint-tilt'); void cf.offsetWidth; cf.classList.add('hint-tilt');
   renderManageCardFace(acct);
-  // The numbers sit under the card; without a card they come first, above the settings
-  var info = $('#manage-info');
-  info.innerHTML = acct ? accountInfo(acct) : '';
-  info.hidden = !info.innerHTML;
-  if (hasCard) $('#manage-hint').after(info); else $('#manage-cardview').before(info);
   accountEditModal.classList.add('visible');
   var mc = accountEditModal.querySelector('.modal-card'); if (mc) mc.scrollTop = 0;
 });

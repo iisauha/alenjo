@@ -2641,12 +2641,6 @@ html.boot-locked #screen-login { visibility: hidden; }
 .home-ranges.home-chart-ranges { margin-top: 10px; }
 
 /* The numbers in an account's sheet */
-.manage-info { margin: 4px 0 12px; }
-.manage-info .liab-tiles { padding: 0; }
-.manage-info .liab-tile { padding: 12px 14px; border-radius: 14px; background: var(--group-bg); }
-.manage-info .liab-tile span { font-size: 0.75rem; }
-.manage-info .liab-tile b { font-size: 1rem; flex-wrap: wrap; }
-.manage-info .liab-tile b small { font-size: 0.75rem; }
 
 /* Laptop: accounts on the left, what's due next beside them */
 @media (min-width: 900px) {
@@ -2690,7 +2684,7 @@ html.boot-locked #screen-login { visibility: hidden; }
 .bonus-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 #bonus-section { display: none; }
 #account-edit-modal.on-bonus #bonus-section { display: block; }
-#account-edit-modal.on-bonus :is(.manage-name-row, .manage-subtitle, .manage-cardview, .manage-hint, .manage-info) { display: none; }
+#account-edit-modal.on-bonus :is(.manage-name-row, .manage-subtitle, .manage-cardview, .manage-hint) { display: none; }
 .bonus-back { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-height: 44px; margin-left: -4px; padding: 0 8px 0 0; border: none; background: none; color: var(--accent); font: 500 0.9375rem 'Inter', sans-serif; cursor: pointer; }
 .bonus-back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bonus-hero { padding: 4px 0 20px; text-align: center; }

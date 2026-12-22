@@ -418,8 +418,8 @@ Each component lists its look, its states, and the rules that keep it consistent
   Switches say what's on, never what's off.
 - The sign-up bonus is set on the back of the card and has its own page: what's left in the big serif,
   progress, days left, what that is a day, then the fields, saved with Done.
-- Without a card (savings, loans, investments) the sheet is just the settings. Bank accounts show both
-  balances.
+- Without a card (savings, loans, investments) the sheet is just the settings. No balances here:
+  they're on Home.
 
 ### Coming up (`#section-upcoming`)
 - A reminder, not a list to browse: it's only on Home when a payment is due within 5 days or overdue
