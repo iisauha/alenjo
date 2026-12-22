@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MwIhONDr9terlVgaDowJvFn9JMHPot58/xw+YcuJny8=' 'sha256-yvYH4vQhXKQUx2BdS0jID8RcuhoiygWYzIP5J2PP21c=' 'sha256-WvEh6WACgVlM9/shvfoweZtZMMCLE57IhrsPAEDmgU8=' 'sha256-Ez2C6fAdPKUG0HCYtcunRmZqXfwszFfkEnknO8Rjlic=' 'sha256-wyxfoJWXHZkdi4Yx9mkcS18RXTiJ9LIZToVt4VqU8k0=' 'sha256-/V+OC+/fp3WYmF8W/dhv8jP1P6ME5WetM8tkoma7esc=' 'sha256-A+/zbYPBdij3C7AdfbaNCjVSxWFATh/M4hTXb+6YPDs=' https://cdn.plaid.com https://cdn.jsdelivr.net; worker-src 'self'; connect-src 'self' https://itkufrockebnlzcroigc.supabase.co wss://itkufrockebnlzcroigc.supabase.co https://*.plaid.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; frame-src https://cdn.plaid.com https://*.plaid.com; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MwIhONDr9terlVgaDowJvFn9JMHPot58/xw+YcuJny8=' 'sha256-yvYH4vQhXKQUx2BdS0jID8RcuhoiygWYzIP5J2PP21c=' 'sha256-WvEh6WACgVlM9/shvfoweZtZMMCLE57IhrsPAEDmgU8=' 'sha256-cM5T7mw7bN8n5dfCFRNFhAAsDMF+0K8GHi+2ZVskHj8=' 'sha256-wyxfoJWXHZkdi4Yx9mkcS18RXTiJ9LIZToVt4VqU8k0=' 'sha256-/V+OC+/fp3WYmF8W/dhv8jP1P6ME5WetM8tkoma7esc=' 'sha256-A+/zbYPBdij3C7AdfbaNCjVSxWFATh/M4hTXb+6YPDs=' https://cdn.plaid.com https://cdn.jsdelivr.net; worker-src 'self'; connect-src 'self' https://itkufrockebnlzcroigc.supabase.co wss://itkufrockebnlzcroigc.supabase.co https://*.plaid.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; frame-src https://cdn.plaid.com https://*.plaid.com; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -88,7 +88,7 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <!-- Version is stamped by ./release.sh; installed apps compare it with /version.json and update themselves -->
-  <script>var _v = '20261222000619';</script>
+  <script>var _v = '20261222001743';</script>
   <style>
     /* Paint the background and hide every screen until style.css arrives,
        so the raw page never flashes on load */
@@ -96,7 +96,7 @@
     html[data-theme="dark"], html[data-theme="dark"] body { background: #1C1B17; }
     .screen { display: none; }
   </style>
-  <link rel="stylesheet" href="style.css?v=20261222000619">
+  <link rel="stylesheet" href="style.css?v=20261222001743">
 </head>
 <body>
 
@@ -1012,6 +1012,19 @@
     <div class="action-sheet picker-sheet" role="dialog" aria-modal="true" aria-labelledby="picker-title">
       <div class="action-sheet-header"><span id="picker-title" class="action-sheet-title"></span></div>
       <div id="picker-list" class="picker-list" role="listbox"></div>
+    </div>
+  </div>
+
+  <!-- How Available adds up: tap the number on Home -->
+  <div id="adds-sheet" class="action-sheet-overlay" aria-hidden="true">
+    <div class="action-sheet" role="dialog" aria-modal="true" aria-labelledby="adds-title">
+      <h2 id="adds-title" class="adds-title">How it adds up</h2>
+      <div id="adds-rows"></div>
+      <div class="adds-foot">
+        <div class="adds-total"><span>Available</span><b id="adds-total"></b></div>
+        <label class="adds-pending"><span>Count pending charges</span><input type="checkbox" id="adds-pending" class="set-switch" role="switch"></label>
+        <button type="button" id="adds-close" class="action-sheet-cancel">Done</button>
+      </div>
     </div>
   </div>
 

@@ -2649,7 +2649,7 @@ document.addEventListener('click', function(e) {
 // ============================================
 // BALANCE TOGGLE
 // ============================================
-// Long-press Available: hide or show every amount. A short tap still switches pending.
+// Long-press Available: hide or show every amount. A short tap shows how it adds up.
 var heroLongPressed = false;
 // Account numbers hide along with amounts
 function shownMask(m) { return hideMoney ? '####' : m; }
@@ -2693,12 +2693,7 @@ syncMoneyEye();
 document.querySelectorAll('.hero-stat').forEach(function(btn) {
   btn.addEventListener('click', function() {
     if (heroLongPressed) { heroLongPressed = false; return; }
-    showAvailable = !showAvailable;
-    localStorage.setItem('alenjo_show_available', showAvailable ? 'true' : 'false');
-    var pref = $('#pref-after-pending');
-    if (pref) pref.checked = !showAvailable;
-    if (cachedAccounts) { renderAccounts(cachedAccounts); renderHomeInsights(); }
-    showToast(showAvailable ? 'Posted balances only' : 'Including pending charges');
+    openAddsUp();
   });
 });
 
@@ -2946,15 +2941,17 @@ if (signOutBtn) signOutBtn.addEventListener('click', function() {
   sb.auth.signOut({ scope: 'local' });
 });
 
-var prefAfterPending = $('#pref-after-pending');
-if (prefAfterPending) {
-  prefAfterPending.checked = !showAvailable;
-  prefAfterPending.addEventListener('change', function() {
-    showAvailable = !this.checked;
+// Pending charges in or out of every balance: one setting, with a switch here and in "How it adds up"
+var pendingSwitches = [$('#pref-after-pending'), $('#adds-pending')];
+pendingSwitches.forEach(function(sw) {
+  sw.checked = !showAvailable;
+  sw.addEventListener('change', function() {
+    showAvailable = !sw.checked;
     localStorage.setItem('alenjo_show_available', showAvailable ? 'true' : 'false');
+    pendingSwitches.forEach(function(o) { o.checked = sw.checked; });
     if (cachedAccounts) { renderAccounts(cachedAccounts); renderHomeInsights(); }
   });
-}
+});
 
 // ============================================
 // APPEARANCE (light / dark / adaptive)
@@ -4087,6 +4084,37 @@ function renderHomeSynced(accounts) {
   el.textContent = 'All accounts synced ' + formatTimestamp(oldest);
 }
 
+// How Available adds up: each bank account, minus each card, down to the total. Same accounts
+// and balances as the number on Home (renderAccounts keeps an open sheet current).
+function renderAddsUp(banks, credits) {
+  var group = function(title, list, type) {
+    if (!list.length) return '';
+    return '<p class="adds-label">' + title + '</p><div class="adds-group">' + list.map(function(a) {
+      var n = getDisplayBalance(a, type).amount, sign = type === 'credit' ? (n < 0 ? '+' : n > 0 ? '−' : '') : n < 0 ? '−' : '';
+      return '<div class="acct-row adds-row"><span class="acct-row-badge">' + accountBadge(a) + '</span><span class="acct-row-main"><span class="account-name">' + esc(accountLabel(a)) + '</span>' +
+        '<span class="account-sub">' + esc([a.institution, a.mask ? shownMask(a.mask) : ''].filter(Boolean).join(' · ')) + '</span></span><b>' + (sign ? '<i>' + sign + '</i>' : '') + formatMoney(n) + '</b></div>';
+    }).join('') + '</div>';
+  };
+  $('#adds-rows').innerHTML = group('In your banks', banks, 'bank') + group('Minus your cards', credits, 'credit') ||
+    '<p class="adds-label">None of your accounts count toward Available.</p>';
+  $('#adds-total').textContent = formatSigned(lastAvailableCash);
+  $('#adds-total').className = hideMoney ? '' : lastAvailableCash < 0 ? 'is-down' : 'is-up';
+}
+function openAddsUp() {
+  var ov = $('#adds-sheet');
+  ov.querySelector('.action-sheet').scrollTop = 0;
+  ov.classList.add('visible'); ov.setAttribute('aria-hidden', 'false');
+  $('#adds-close').focus({ preventScroll: true });
+}
+function closeAddsUp() {
+  var ov = $('#adds-sheet');
+  ov.classList.remove('visible'); ov.setAttribute('aria-hidden', 'true');
+  $('#hero-available').focus({ preventScroll: true });
+}
+$('#adds-close').addEventListener('click', closeAddsUp);
+$('#adds-sheet').addEventListener('click', function(e) { if (e.target === this) closeAddsUp(); });
+document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && $('#adds-sheet').classList.contains('visible')) closeAddsUp(); });
+
 function renderAccounts(accounts) {
   accounts = accounts.filter(function(a) { return !a.is_hidden && !a.closed_at; });
   var banks = accounts.filter(function(a) { return a.type === 'depository' && a.subtype !== 'savings'; });
@@ -4153,6 +4181,7 @@ function renderAccounts(accounts) {
     var availableCash = bankSum - creditSum;
     lastAvailableCash = availableCash;
     netCashEl.hidden = false;
+    renderAddsUp(banks.filter(inTotals), credits.filter(inTotals));
 
     var availEl = $('#available-value');
     if (availEl) {
@@ -5435,7 +5464,7 @@ document.addEventListener('click', function(e) {
   fillBonusFields(acct);
   $('#edit-count').checked = !(acct && acct.exclude_from_totals);
   $('#edit-show').checked = !(acct && acct.is_hidden);
-  $('#edit-count-label').textContent = accountHasCard(acct) ? 'Count in Available' : 'Count in totals';
+  $('#edit-count-label').textContent = acct && (acct.type === 'credit' || (acct.type === 'depository' && acct.subtype !== 'savings')) ? 'Count in Available' : 'Count in totals';
   accountEditModal.classList.remove('on-bonus');
   $('#manage-title').textContent = 'Manage ' + ((acct && acct.institution) || '') + ' account';
   $('#manage-subtitle').textContent = acct ? [acct.institution, acct.mask ? shownMask(acct.mask) : ''].filter(Boolean).join(' · ') : '';

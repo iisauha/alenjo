@@ -363,6 +363,9 @@ Each component lists its look, its states, and the rules that keep it consistent
 - Labels in muted text over Newsreader 41.6px numbers, left aligned, no card behind them.
   The "Available" label is `--accent` green. Totals stay `--text` whether positive or
   negative; the sign carries the meaning.
+- A tap on Available opens "How it adds up" (`#adds-sheet`): bank accounts, minus each card, amounts
+  in serif lined up on the right, then the total in `--success`, or `--danger` below zero. The total
+  has no box behind it. The pending switch is there and in Settings. Press and hold hides amounts.
 
 ### Account row (`.acct-row`)
 - One per account in a soft card (`.account-list`: `--bg-card`, radius 20, 6px inside), under a 16px
