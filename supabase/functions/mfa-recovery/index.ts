@@ -24,9 +24,9 @@ function claims(token: string): any {
   } catch { return {}; }
 }
 function newCode() {
-  const b = crypto.getRandomValues(new Uint8Array(8));
+  // 5 random bits pick one of 31 characters; the 32nd value is thrown away so each is equally likely
   let s = '';
-  for (const x of b) s += ALPHA[x % ALPHA.length];
+  while (s.length < 8) s += ALPHA[crypto.getRandomValues(new Uint8Array(1))[0] & 31] || '';
   return s.slice(0, 4) + '-' + s.slice(4);
 }
 
