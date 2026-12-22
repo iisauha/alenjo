@@ -306,7 +306,7 @@ Each component lists its look, its states, and the rules that keep it consistent
   top (Newsreader 500, 44px, typed in place; "−$" for money out, green "+$" for money in), Money out /
   Money in, then one group of lines: Name (typed on the line), Category, Date and Account, each opening
   its picker. Add transaction, then Cancel.
-- Categories go by your own names, most used first. It doesn't open the keyboard by itself on a phone.
+- Categories go by your own names, the ones you pick most first. It doesn't open the keyboard by itself on a phone.
 
 ### Transaction sheet (`.txs-*`)
 - Three groups of lines, so everything about money sits together: **what it is** (Name and logo,
@@ -321,27 +321,30 @@ Each component lists its look, its states, and the rules that keep it consistent
 - Amount: tap the big number or the Amount line and type the right one, up or down. The bank's stays
   visible with "Put back". Splits, money given back and breakdowns work from the corrected amount;
   what someone gave back stays the same when it changes.
-- Three pages (`#txs-page`: back arrow, title, Done), at least as tall as the list so the sheet
-  doesn't jump: Name and logo, Category, Split and breakdown.
+- Four pages (`#txs-page`: back arrow, title, Done), at least as tall as the list so the sheet
+  doesn't jump: Name and logo, Category, Split, Breakdown.
 - What you tap saves at once, and Undo shows up next to Done, so no message covers the sheet (if the
   sheet closes, it's at the top of the screen). Undo puts back only what that change touched. What you type saves when you're done with it.
 - Each line changes only its own thing: changing the category of an ignored transaction leaves it
   ignored.
-- Category: the seven you use most, then All categories, a box for a new one, "Break it down", and
+- Category: seven suggestions, the ones you pick yourself most first (a changed category, a breakdown
+  line or a transaction you added; then your bank's most common ones to fill the list), then All categories, a box for a new one, "Break it down", and
   Edit (rename or delete a category everywhere). After a change, "What your bank sent" marks the
   original.
-- Split and breakdown is one page that never scrolls. The split on top: "Your part" / "Given back to
+- Split is only your share of the whole purchase: "Your part" / "Given back to
   you", then the amount (typed in place) with a line under it ("of $60.00 · you're owed $30.00"),
   then All, Half, Third, Quarter and More (5 and up) in one row, each with its dollars. The row sets
   the number above it, whichever the switch says. "Your part" saves a split and shows Request on
   Venmo; "Given back to you" saves an adjusted amount, since nobody owes you anymore. Money in has no
   switch. The keyboard opens only when you tap an amount, and the sheet stays where it is.
-- Breakdown under it: one purchase across categories ($60 at Target: $20 Home, the rest Food & drink).
-  With one category, the ones you use most are buttons to add; after that, "Add a category". The first
-  line holds the rest, so it always adds up; the others have a category, an amount and ×. A quiet
-  "Just me" under a line splits only that line ("Split 2 ways", "You count $10.00"). A split for the
-  whole purchase replaces those; a custom split or given-back amount shrinks every line by the same
-  share, so the chips are hidden. A long list scrolls in its own box.
+- Breakdown is only the lines: one purchase across categories ($60 at Target: $20 Home, the rest
+  Food & drink). One quiet sentence on top says how the split applies. With one category, the ones you
+  pick most are buttons to add; after that, "Add a category". The first line holds the rest, so it
+  always adds up; the others have a category, an amount and ×. A long list scrolls in its own box.
+- The two never disagree, because the split lives in one place. An even split from Split covers every
+  line until you change one there. Once a line has its own ("Split 2 ways", "You count $10.00"), Split
+  shows the total that's yours and "Set in Breakdown" instead of its controls. A custom split or a
+  given-back amount shrinks every line by the same share, so lines have no split of their own.
 - Each part counts toward its own category in the chart, budgets, the category filter and the export.
 - Reimbursed is "Someone paid you back for all of it", or on money in, "This is someone paying you
   back". Transfers say they're already out of every total; purchases from before you added the account
@@ -415,8 +418,8 @@ Each component lists its look, its states, and the rules that keep it consistent
   Switches say what's on, never what's off.
 - The sign-up bonus is set on the back of the card and has its own page: what's left in the big serif,
   progress, days left, what that is a day, then the fields, saved with Done.
-- Without a card (savings, loans, investments) the sheet is just the settings. Bank accounts show both
-  balances.
+- Without a card (savings, loans, investments) the sheet is just the settings. No balances here:
+  they're on Home.
 
 ### Coming up (`#section-upcoming`)
 - A reminder, not a list to browse: it's only on Home when a payment is due within 5 days or overdue
