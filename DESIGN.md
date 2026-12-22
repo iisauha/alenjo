@@ -299,6 +299,13 @@ Each component lists its look, its states, and the rules that keep it consistent
   view). Under 390 wide "so far" is dropped so it stays on one line. The row is 36 tall in every view,
   clear of "Updated today" above.
 
+### Add a transaction (`#add-tx-sheet`)
+- The transaction sheet's look on one screen, because everything is filled in at once: the amount on
+  top (Newsreader 500, 44px, typed in place; "−$" for money out, green "+$" for money in), Money out /
+  Money in, then one group of lines: Name (typed on the line), Category, Date and Account, each opening
+  its picker. Add transaction, then Cancel.
+- Categories go by your own names, most used first. It doesn't open the keyboard by itself on a phone.
+
 ### Transaction sheet (`.txs-*`)
 - One way to change anything: a list of identical lines (label, value, arrow), and each line opens
   one page. No pencil, no edit mode, no Save button.
@@ -389,10 +396,12 @@ Each component lists its look, its states, and the rules that keep it consistent
 - Top: the card design, bank card or logo on the left, name (15/500) over bank and last digits
   (13, muted), the balance (20/600) on the right. Cards add a 6px bar with "7% used".
   A running sign-up bonus shares that bar: the balance on top, spending toward the bonus behind it in
-  a lighter green, and a tick at the target. If the target is above the limit, it keeps its own bar.
-- Then up to two lines with a chevron that open on the card itself (`.card-more`): the sign-up bonus
-  (what's left, days, a day's share) and the due date (statement, minimum, APR, last payment, or the
-  loan's details). Investments open to their holdings. What you leave open stays open.
+  a lighter green, and a tick at the target. Its text is the caption's second line, right
+  under "$0.00 of $11,000": "Bonus $0 of $4,000" in green and "by Mar 17" on the right. It doesn't
+  open. If the target is above the limit, it keeps its own bar.
+- Then one line with a chevron that opens on the card itself (`.card-more`): the due date
+  (statement, minimum, APR, last payment, or the loan's details). Investments open to their holdings.
+  What you leave open stays open.
 - These details are never in the account sheet. A tap anywhere else on the card opens that sheet.
 - The card in the account sheet flips to its back (`.manage-cardback`): the same color, or a blur of
   your card art, with a stripe. Under it: sign-up bonus, Show on Home, Count in Available, card design.
@@ -404,8 +413,9 @@ Each component lists its look, its states, and the rules that keep it consistent
   bottom of Home.
 
 ### Coming up (`#section-upcoming`)
-- Card and loan payments still to pay, soonest first: day in serif, name, how soon and the minimum,
-  amount right. `--warning` within 7 days, `--danger` within 3 or overdue.
+- Card and loan payments still to pay, soonest first: the due date as a small calendar page
+  (`calendarIcon`, 44px SVG: thin outline, month on an `--accent-subtle` band, day in serif), name, how
+  soon and the minimum, amount right. `--warning` within 7 days, `--danger` within 3 or overdue.
 - A payment that covers it takes it off the list; a partial one shows what's left. The rules match
   the payment reminders in `_shared/bills.js`: change both together.
 - Three at most, then "Show 2 more".

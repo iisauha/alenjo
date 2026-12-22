@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MwIhONDr9terlVgaDowJvFn9JMHPot58/xw+YcuJny8=' 'sha256-yvYH4vQhXKQUx2BdS0jID8RcuhoiygWYzIP5J2PP21c=' 'sha256-WvEh6WACgVlM9/shvfoweZtZMMCLE57IhrsPAEDmgU8=' 'sha256-gcDh8Mw2yvhOiZoptKLH3QieFeSgA1aVZVFIyzBdsrk=' 'sha256-wyxfoJWXHZkdi4Yx9mkcS18RXTiJ9LIZToVt4VqU8k0=' 'sha256-/V+OC+/fp3WYmF8W/dhv8jP1P6ME5WetM8tkoma7esc=' 'sha256-A+/zbYPBdij3C7AdfbaNCjVSxWFATh/M4hTXb+6YPDs=' https://cdn.plaid.com https://cdn.jsdelivr.net; worker-src 'self'; connect-src 'self' https://itkufrockebnlzcroigc.supabase.co wss://itkufrockebnlzcroigc.supabase.co https://*.plaid.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; frame-src https://cdn.plaid.com https://*.plaid.com; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MwIhONDr9terlVgaDowJvFn9JMHPot58/xw+YcuJny8=' 'sha256-yvYH4vQhXKQUx2BdS0jID8RcuhoiygWYzIP5J2PP21c=' 'sha256-WvEh6WACgVlM9/shvfoweZtZMMCLE57IhrsPAEDmgU8=' 'sha256-KV+61FW9kw4Hgqjj1pWrpVN43V+x2AiLs7+jQpxd758=' 'sha256-wyxfoJWXHZkdi4Yx9mkcS18RXTiJ9LIZToVt4VqU8k0=' 'sha256-/V+OC+/fp3WYmF8W/dhv8jP1P6ME5WetM8tkoma7esc=' 'sha256-A+/zbYPBdij3C7AdfbaNCjVSxWFATh/M4hTXb+6YPDs=' https://cdn.plaid.com https://cdn.jsdelivr.net; worker-src 'self'; connect-src 'self' https://itkufrockebnlzcroigc.supabase.co wss://itkufrockebnlzcroigc.supabase.co https://*.plaid.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; frame-src https://cdn.plaid.com https://*.plaid.com; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -88,7 +88,7 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <!-- Version is stamped by ./release.sh; installed apps compare it with /version.json and update themselves -->
-  <script>var _v = '20261222010727';</script>
+  <script>var _v = '20261222011218';</script>
   <style>
     /* Paint the background and hide every screen until style.css arrives,
        so the raw page never flashes on load */
@@ -96,7 +96,7 @@
     html[data-theme="dark"], html[data-theme="dark"] body { background: #1C1B17; }
     .screen { display: none; }
   </style>
-  <link rel="stylesheet" href="style.css?v=20261222010727">
+  <link rel="stylesheet" href="style.css?v=20261222011218">
 </head>
 <body>
 
@@ -815,61 +815,23 @@
   </div>
 
   <!-- Add Transaction Sheet -->
-  <div id="add-tx-sheet" class="action-sheet-overlay">
+  <div id="add-tx-sheet" class="action-sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="add-tx-title">
     <div class="action-sheet">
-      <div class="action-sheet-header">
-        <span class="action-sheet-title">Add a manual transaction</span>
+      <h2 class="add-tx-title" id="add-tx-title">Add a transaction</h2>
+      <p class="txs-line add-tx-help">For cash, or anything your bank didn't send</p>
+      <label class="add-tx-amt" id="add-tx-amt"><span id="add-tx-sign">−$</span><span class="add-tx-amt-box"><span id="add-tx-amt-size" aria-hidden="true">0.00</span><input type="text" id="add-tx-amount" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="0.00" aria-label="Amount in dollars"></span></label>
+      <div class="txs-seg add-tx-dir" role="group" aria-label="Money out or money in">
+        <button type="button" data-dir="out" aria-pressed="true">Money out</button>
+        <button type="button" data-dir="in" aria-pressed="false">Money in</button>
       </div>
-      <p class="budget-help add-tx-help">For anything your bank didn't send over, like cash you paid or a deposit that never showed up. Your synced transactions are added for you.</p>
-      <div class="add-tx-form">
-        <div class="add-tx-dir" role="group" aria-label="Money out or money in">
-          <button type="button" data-dir="out" aria-pressed="true">Money out</button>
-          <button type="button" data-dir="in" aria-pressed="false">Money in</button>
-        </div>
-        <div class="edit-field">
-          <label for="add-tx-name">Name</label>
-          <input type="text" id="add-tx-name" class="app-input" placeholder="Store, service, or description...">
-        </div>
-        <div class="edit-field">
-          <label for="add-tx-amount">Amount</label>
-          <div class="add-tx-amount-row">
-            <span class="add-tx-currency">$</span>
-            <input type="number" id="add-tx-amount" class="app-input" inputmode="decimal" step="0.01" min="0" placeholder="0.00">
-          </div>
-        </div>
-        <div class="edit-field">
-          <label for="add-tx-date">Date</label>
-          <input type="date" id="add-tx-date" class="app-input">
-        </div>
-        <div class="edit-field">
-          <label for="add-tx-account">Account</label>
-          <select id="add-tx-account" class="app-select add-tx-select"></select>
-        </div>
-        <div class="edit-field">
-          <label for="add-tx-category">Category</label>
-          <select id="add-tx-category" class="app-select add-tx-select">
-            <option value="FOOD_AND_DRINK">Food and Drink</option>
-            <option value="GENERAL_MERCHANDISE">Shopping</option>
-            <option value="TRANSPORTATION">Transportation</option>
-            <option value="ENTERTAINMENT">Entertainment</option>
-            <option value="RENT_AND_UTILITIES">Rent and Utilities</option>
-            <option value="GENERAL_SERVICES">Services</option>
-            <option value="PERSONAL_CARE">Personal Care</option>
-            <option value="MEDICAL">Medical</option>
-            <option value="TRAVEL">Travel</option>
-            <option value="HOME_IMPROVEMENT">Home Improvement</option>
-            <option value="LOAN_PAYMENTS">Loan Payments</option>
-            <option value="BANK_FEES">Bank Fees</option>
-            <option value="INCOME">Income</option>
-            <option value="TRANSFER_OUT">Transfer Out</option>
-            <option value="TRANSFER_IN">Transfer In</option>
-            <option value="GOVERNMENT_AND_NON_PROFIT">Government</option>
-            <option value="OTHER" selected>Other</option>
-          </select>
-        </div>
-        <button id="add-tx-save" class="btn-primary" style="width:100%;margin-top:0.75rem">Add Transaction</button>
+      <div class="txs-group">
+        <label class="txs-row add-tx-row"><span class="txs-label">Name</span><input type="text" id="add-tx-name" maxlength="80" placeholder="Store or person" enterkeyhint="done" autocomplete="off"></label>
+        <div class="txs-row add-tx-row"><span class="txs-label">Category</span><span class="txs-val"><i class="txs-dot" id="add-tx-cat-dot"></i><span id="add-tx-cat-text"></span></span><svg class="txs-go" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg><select id="add-tx-category" aria-label="Category"></select></div>
+        <div class="txs-row add-tx-row"><span class="txs-label">Date</span><span class="txs-val"><span id="add-tx-date-text"></span></span><svg class="txs-go" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg><input type="date" id="add-tx-date" aria-label="Date"></div>
+        <div class="txs-row add-tx-row"><span class="txs-label">Account</span><span class="txs-val"><span id="add-tx-acct-text"></span></span><svg class="txs-go" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg><select id="add-tx-account" aria-label="Account"></select></div>
       </div>
-      <button class="action-sheet-cancel" id="add-tx-cancel">Cancel</button>
+      <button type="button" id="add-tx-save" class="btn-primary">Add transaction</button>
+      <button type="button" class="action-sheet-cancel" id="add-tx-cancel">Cancel</button>
     </div>
   </div>
 
