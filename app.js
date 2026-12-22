@@ -6252,10 +6252,13 @@ function renderTransactionMonth() {
     net.innerHTML = parts.join(' · ') || 'No budget set';
   }
   else if (!moneyIn) net.innerHTML = 'Nothing has come in yet';
-  // "the total you made" is a dashed green link: tap it to see your income
-  else if (gap > 0) net.innerHTML = '<b class="good">' + wholeMoney(gap) + ' less</b>' + ' than <button type="button" class="act-made-link" data-show-income="1">the total you made</button>';
-  else if (gap < 0) net.innerHTML = '<b class="bad">' + wholeMoney(-gap) + ' more</b>' + ' than <button type="button" class="act-made-link" data-show-income="1">the total you made</button>';
-  else net.innerHTML = 'Spent exactly' + ' <button type="button" class="act-made-link" data-show-income="1">the total you made</button>';
+  // The whole line opens your income. "So far" only this month: more can still go out or come in.
+  else {
+    var soFar = month === nyDay().slice(0, 7) ? ' so far' : '';
+    net.innerHTML = '<button type="button" class="act-vs" data-show-income="1"><span>' +
+      (gap ? '<b class="' + (gap > 0 ? 'good' : 'bad') + '">' + wholeMoney(Math.abs(gap)) + (gap > 0 ? ' under' : ' over') + '</b> your income' : 'Exactly your income') + soFar + '</span>' +
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>';
+  }
   $('#act-bars').setAttribute('aria-label', (incomeMode ? 'Money in' : 'Spending') + ' by day. Tap a day to see its transactions.');
 
   // ---- By day: each bar stacked by category. The chips are the legend and the filter.
@@ -6317,9 +6320,9 @@ function renderTransactionMonth() {
     var dayAmt = dayTotal(activeDay);
     $('#act-spent-label').textContent = new Date(y, m - 1, activeDay).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + (activeCategoryFilter ? ' · ' + activeCategoryFilter : '');
     $('#act-spent').textContent = formatMoney(dayAmt);
-    $('#act-daily-note').innerHTML = '<button type="button" class="signin-link" id="act-clear-day">Show all of ' + MONTH_LONG[m - 1] + '</button>';
+    $('#act-daily-note').innerHTML = '<button type="button" class="act-pill" id="act-clear-day">All of ' + MONTH_LONG[m - 1] + '</button>';
   } else if (cardId === 'all') {
-    $('#act-daily-note').innerHTML = '<button type="button" class="signin-link" id="act-set-budget">Budgets</button>';
+    $('#act-daily-note').innerHTML = '<button type="button" class="act-pill" id="act-set-budget">Budgets</button>';
   } else {
     $('#act-daily-note').textContent = '';
   }
@@ -6586,7 +6589,7 @@ var actRange = parseInt(localStorage.getItem('alenjo_act_range') || '7', 10) || 
     if (e.target.id === 'act-clear-day') { activeDay = null; renderTransactionMonth(); }
     if (e.target.id === 'act-set-budget') openBudgetSheet('out');
   });
-  // "the total you made" / "Back to spending" under the big number
+  // The income line / "Back to spending" under the big number
   $('#act-net').addEventListener('click', function(e) {
     var b = e.target.closest('[data-show-income]'); if (!b) return;
     incomeMode = b.dataset.showIncome === '1'; activeCategoryFilter = null;

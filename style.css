@@ -2527,9 +2527,17 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 #account-edit-modal .card-design-option { overflow: visible; }
 #account-edit-modal .card-design-option .card-design-option-img { border-radius: inherit; overflow: hidden; }
 /* Legend: picking a name keeps everything in place; the others just grey out */
-/* "the total you made": tap to see income */
-.act-made-link { display: inline; min-height: 0; padding: 0; border: none; background: none; color: inherit; font: inherit; cursor: pointer; text-decoration: underline dashed var(--success); text-decoration-thickness: 1.5px; text-underline-offset: 4px; -webkit-tap-highlight-color: transparent; }
+/* Spent vs income: the whole line opens your income */
+.act-vs { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: -8px 0; padding: 0; border: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.act-vs:active { opacity: 0.6; }
+.act-vs svg { flex: none; }
+.act-spent-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.act-pill { min-height: 44px; padding: 0 16px; border: none; border-radius: 22px; background: var(--bg-card); color: var(--text); font: 500 0.875rem 'Inter', sans-serif; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.act-made-link { position: relative; display: inline; min-height: 0; padding: 0; border: none; background: none; color: var(--accent); font: inherit; font-weight: 500; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.act-made-link::after { content: ''; position: absolute; inset: -13px -6px; }   /* 44px touch area */
 .act-made-link:active { opacity: 0.6; }
+.act-sub { min-height: 28px; }
+@media (min-width: 900px) { .act-pill { background: var(--bg-elevated); } }
 
 /* ==== Transaction popup, laid out like Robinhood's transaction page ==== */
 #tx-action-sheet .action-sheet { max-height: 94vh; max-height: 94dvh; }
@@ -2957,7 +2965,7 @@ html.boot-locked #screen-login { visibility: hidden; }
 .act-bar.dim .act-bar-amt { color: var(--text-muted); }
 @media (prefers-reduced-motion: reduce) { .act-bar-fill { transition: none; } }
 /* Searching: every month at once, so what belongs to one month steps aside */
-.is-searching .act-month, .is-searching .act-sub, .is-searching .act-strip, .is-searching .act-tabs, .is-searching .act-days, .is-searching .act-chips, .is-searching #btn-export-xlsx { display: none !important; }
+.is-searching .act-month, .is-searching .act-sub, .is-searching #act-daily-note, .is-searching .act-strip, .is-searching .act-tabs, .is-searching .act-days, .is-searching .act-chips, .is-searching #btn-export-xlsx { display: none !important; }
 
 /* Sign-in fields: filled boxes instead of underlines */
 .signin-field { margin-top: 10px; padding: 0 14px; border-radius: 14px; background: var(--group-bg); }

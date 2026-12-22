@@ -288,6 +288,9 @@ Each component lists its look, its states, and the rules that keep it consistent
   chart, and it refits when you swipe to other days. The week view writes each amount on top.
 - Search looks through every month at once, grouped by month with totals. The month, chart and
   chips step aside while you search.
+- Under Spent, one tappable line opens your income: "$532.83 over your income so far" and a right
+  arrow. Under is `--success`, over is `--danger`; "so far" only in the current month. Budgets (or
+  "All of December" with a day picked) is a pill beside the big number (`.act-pill`).
 
 ### Transaction sheet (`.txs-*`)
 - The amount big on top (Inter 600, 36px) with its tags under it (Split, Adjusted), then the
