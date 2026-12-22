@@ -6568,13 +6568,15 @@ function renderTransactionMonth() {
     var future = d > lastDay;
     var total = future ? 0 : dayTotal(d);
     var date = new Date(y, m - 1, d);
-    // Square root, so one big day (rent) doesn't flatten all the others
-    var h = total && maxDay ? Math.max(4, Math.sqrt(total / maxDay) * 100) : 0;
+    // In direct proportion to dollars: twice the money is twice as tall, for a day and for each color
+    // in it. (A day too small to see still gets a sliver, in style.css.)
+    var h = total && maxDay ? total / maxDay * 100 : 0;
     var segs = '';
-    if (total) catEntries.forEach(function(e) {
-      var v = (byDay[d] || {})[e[0]];
-      if (!v || (activeCategoryFilter && activeCategoryFilter !== e[0])) return;
-      segs += '<i style="flex-grow:' + v.toFixed(2) + ';background:' + categoryColorMap[e[0]] + '"></i>';
+    // The day's biggest category at the bottom
+    var inDay = byDay[d] || {};
+    if (total) Object.keys(inDay).sort(function(a, b) { return inDay[b] - inDay[a]; }).forEach(function(c) {
+      if (!inDay[c] || (activeCategoryFilter && activeCategoryFilter !== c)) return;
+      segs += '<i style="flex-grow:' + Math.round(inDay[c] * 100) + ';background:' + categoryColorMap[c] + '"></i>';
     });
     // Month view: every 7th day, plus the last day only when it isn't crowding the last weekly
     // mark (30 or 31 next to 29 would run together as "2930")
@@ -6582,7 +6584,7 @@ function renderTransactionMonth() {
     var showLabel = vis <= 14 || d === 1 || d % 7 === 1 || (d === daysInMonth && daysInMonth - lastWeekly >= 4);
     bars += '<button type="button" class="act-bar' + (activeDay === d ? ' on' : '') + (activeDay && activeDay !== d ? ' dim' : '') + (isThisMonth && d === now.getDate() ? ' today' : '') + '" data-day="' + d + '"' + (future ? ' disabled' : '') +
       ' aria-pressed="' + (activeDay === d) + '" aria-label="' + MONTH_SHORT[m - 1] + ' ' + d + ': ' + formatMoney(total) + '">' +
-      '<span class="act-bar-col">' + (h ? '<span class="act-bar-fill" style="height:' + h.toFixed(1) + '%">' + segs + '</span>' : '<span class="act-bar-zero"></span>') + '</span>' +
+      '<span class="act-bar-col">' + (h ? '<span class="act-bar-fill" style="height:' + h.toFixed(2) + '%">' + segs + '</span>' : '<span class="act-bar-zero"></span>') + '</span>' +
       '<span class="act-bar-label">' + (showLabel ? (vis <= 14 ? '<small>' + 'SMTWTFS'.charAt(date.getDay()) + '</small>' : '') + d : '') + '</span>' +
     '</button>';
   }
