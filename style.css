@@ -2348,14 +2348,13 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .act-vs { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: -8px 0; padding: 0; border: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .act-vs:active { opacity: 0.6; }
 .act-vs svg { flex: none; }
-.act-pill { position: relative; min-height: 34px; padding: 0 14px; border: none; border-radius: 17px; background: var(--bg-card); color: var(--text); font: 500 0.875rem 'Inter', sans-serif; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.act-pill::after { content: ''; position: absolute; inset: -5px 0; }   /* 44px touch area */
+.act-pill { position: relative; display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 14px; border: 1px solid var(--border); border-radius: 18px; background: transparent; color: var(--text); font: 600 0.8125rem 'Inter', sans-serif; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }   /* same as All accounts and Add */
+.act-pill::after { content: ''; position: absolute; inset: -5px -1px; }   /* 44px touch area */
+.act-pill svg { flex: none; margin-left: -3px; color: var(--text-muted); }
 #act-daily-note { flex: none; margin-left: auto; }
-.act-made-link { position: relative; display: inline; min-height: 0; padding: 0; border: none; background: none; color: var(--accent); font: inherit; font-weight: 500; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.act-made-link::after { content: ''; position: absolute; inset: -13px -6px; }   /* 44px touch area */
-.act-made-link:active { opacity: 0.6; }
-.act-sub { min-height: 28px; }
-@media (min-width: 900px) { .act-pill { background: var(--bg-elevated); } }
+.act-sub { min-height: 36px; }   /* same height with or without the pill, so the chart never moves */
+.act-net { min-width: 0; line-height: 1.35; }
+@media (max-width: 389px) { .act-sofar { display: none; } }
 
 /* ==== Account popup: name with a pencil, the card big and centered (like Robinhood) ==== */
 .manage-name-row { display: flex; align-items: center; min-height: 40px; }
