@@ -388,6 +388,16 @@ Each component lists its look, its states, and the rules that keep it consistent
 - A row on Home when a bank needs attention: 8px dot, one sentence, and a small fully round green
   Reconnect button (36 tall). Radius 14. Error uses the `--danger` tint, warning the `--pending` tint.
 
+### Budgets, divvied up (`#budget-page`, `.bp-*`)
+- Every budget has a muted line under its name: "Divvy it up", or the names of what's in it. It opens a page in
+  the transaction sheet's look: the amount in the big serif, what's in it, "Everything else", and "+ Add another".
+  Dividing is always optional.
+- An item is a name, an amount, how often (Monthly, Weekly, Biweekly, X days) and a first day tapped on a
+  calendar, where every repeat is tinted (`--accent` at 22%). A second tap clears the day. No day means once a
+  month and not in Coming up. "Show in Coming up" is on by default.
+- A month counts the real number of times ("3 × $60"). Over the budget, it says by how much and offers "Make it $225".
+- "Use December's" copies the items with the amounts. Clearing a budget or removing an item offers Undo.
+
 ### Bottom sheet (`.action-sheet`)
 - `--sheet-bg`, radius 24 on top, 40 by 5 grab handle, 16px sides, the sheet shadow.
 - Cancel sticks to the bottom, above the home indicator. Long sheets scroll inside.
@@ -463,10 +473,14 @@ Each component lists its look, its states, and the rules that keep it consistent
   the bonus is reached or the date passes.
 - A payment that covers it takes it off the list; a partial one shows what's left. The rules match
   the payment reminders in `_shared/bills.js`: change both together.
+- Bills planned in Budgets sit in the same list, marked "planned", with "Mark paid" under the amount (Undo in the
+  toast). Tapping the name opens the item in Budgets. They're never matched to transactions, so they never say
+  overdue: "Due yesterday", then gone 3 days after the date (`PLANNED_KEEP`). They keep showing in a new month
+  before its budget is set up.
 - Three at most, then "Show 2 more".
-- A tap glides the page to that card and swipes its row to it (`goToCard`), about a second, then a
+- A tap on a card or loan glides the page to that card and swipes its row to it (`goToCard`), about a second, then a
   green outline fades. It never opens the account sheet. Reduced motion jumps instead.
-- Only what the bank sends. A loan with no due date isn't listed, and nothing is guessed.
+- Only what the bank sends or you planned yourself. A loan with no due date isn't listed, and nothing is guessed.
 
 ### Plaid fees (`.fee-*`)
 - The monthly total big and centered, then one row per bank with its logo, what it pays for and its

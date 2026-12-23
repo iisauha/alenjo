@@ -1761,7 +1761,7 @@ function startShowOff() {
   demo = buildDemo();
   // Your photo never shows; your name, email and money come from the fake data
   [headerAvatar, $('#settings-avatar'), $('#profile-avatar')].forEach(function(el) { if (el) { el._bg = null; el.style.backgroundImage = ''; } });
-  cachedHoldings = null; cachedLiabilities = null;
+  cachedHoldings = null; cachedLiabilities = null; budgets = {};
   loadProfile();
   loadAccounts().then(function() { return loadTransactions(); }).catch(function(e) { console.error('Show-off load', e); });
   showToast('Made-up numbers. Turn them off in Settings.');
@@ -4691,13 +4691,14 @@ function budgetParse(raw) {
   var v = Math.round(parseFloat(raw) * 100) / 100;
   return v > 0 && v < 1e7 ? v : NaN;
 }
-function openBudgetSheet(side, focusCat) {
-  var month = $('#tx-month-filter').value;
+function openBudgetSheet(side, focusCat, forMonth) {
+  var month = forMonth || $('#tx-month-filter').value;
   var BO = monthBudgets(month, 'out');
   // Biggest first, like a bills list; stays put while the sheet is open, new rows go at the end
   budgetSheet = { month: month, order: Object.keys(BO).sort(function(a, b) { return BO[b].amount - BO[a].amount || a.localeCompare(b); }) };
   $('#budget-add-amt').value = ''; $('#budget-add-name').value = '';
   var pre = side === 'out' && focusCat && !BO[focusCat] ? focusCat : null;
+  showBudgetPage(null);
   renderBudgetSheet(pre);
   var sheet = $('#budget-sheet');
   sheet.querySelector('.budget-sheet').classList.toggle('adding', !!pre);
@@ -4737,9 +4738,18 @@ function renderBudgetSheet(preselect) {
   Object.keys(BIn).filter(function(c) { return c !== 'Income'; }).sort().forEach(function(c) {
     html += budgetRow('bt-pay', esc(c), budgetInput('in', c, BIn[c].amount, c + ', monthly'));
   });
-  bs.order.forEach(function(c) { html += budgetRow('bt-out', esc(c), budgetInput('out', c, BO[c].amount, c + ', monthly')); });
+  // Under each name: what's in it, or the way to divvy it up
+  bs.order.forEach(function(c) {
+    var names = (BO[c].items || []).map(function(it) { return it.name; }).join(', ');
+    html += '<div class="bt-row bt-out"><button type="button" class="bt-open" data-open="' + esc(c) + '"><span>' + esc(c) + '</span><small><span>' + esc(names || 'Divvy it up') + '</span>' + GO_SVG + '</small></button>' +
+      budgetInput('out', c, BO[c].amount, c + ', monthly') + '</div>';
+  });
   html += '<button type="button" class="bt-row bt-add-open" id="bt-add-open">+ Add budget</button></div>';
   if (bs.order.length) html += '<p class="bt-foot">Clear an amount to remove it.</p>';
+  else if (Object.keys((budgets[prevMonthKey(bs.month)] || { out: {} }).out).some(function(c) { return (budgets[prevMonthKey(bs.month)].out[c].items || []).length; }) && !Object.keys(BIn).length) {
+    var pn = budgetMonthName(prevMonthKey(bs.month));
+    html += '<p class="txs-hint">Use ' + pn + '’s brings back every budget, what’s in it and the dates.</p>';
+  }
   $('#budget-table').innerHTML = html;
   refreshBudgetTotals();
 
@@ -4788,19 +4798,32 @@ function budgetAddPicked() {
     ? budgetMonthName(sug.months[0]) + (sug.months[0] === curMonthKey() ? ' so far ' : ' ') + wholeMoney(sug.avg)
     : 'Last ' + sug.months.length + ' months averaged ' + wholeMoney(sug.avg);
 }
-function saveMonthBudget(month, side, cat, amount) {
+function saveMonthBudget(month, side, cat, amount, items) {
   var B = monthBudgets(month, side);
   if (amount == null) {
     delete B[cat];
-    return sb.from('category_budgets').delete().eq('month', month).eq('direction', side).eq('category', cat);
+    return queueBudget(sb.from('category_budgets').delete().eq('month', month).eq('direction', side).eq('category', cat));
   }
-  B[cat] = { kind: 'limit', amount: amount };
-  return sb.from('category_budgets').upsert({ month: month, category: cat, direction: side, kind: 'limit', amount: amount, updated_at: new Date().toISOString() }, { onConflict: 'user_id,month,direction,category' });
+  var row = { month: month, category: cat, direction: side, kind: 'limit', amount: amount, updated_at: new Date().toISOString() };
+  // A budget that's new this month starts with what was in it the last time it had one. Otherwise
+  // what's in it is left alone.
+  if (!B[cat] && side === 'out') {
+    var from = itemsMonth(cat, month);
+    row.items = items || (from && budgets[from].out[cat].items || []).filter(function(it) { return !it.stopped; });
+  }
+  B[cat] = { kind: 'limit', amount: amount, items: row.items || (B[cat] && B[cat].items) || [] };
+  return queueBudget(sb.from('category_budgets').upsert(row, { onConflict: 'user_id,month,direction,category' }));
 }
 (function wireBudgetSheet() {
   var sheet = $('#budget-sheet');
   if (!sheet) return;
-  function close() { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); sheet.classList.remove('visible'); sheet.setAttribute('aria-hidden', 'true'); renderTransactionMonth(); }
+  function close() {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    if (!commitBudgetItem()) return;   // something on the item page needs fixing first
+    budgetPage = null;
+    sheet.classList.remove('visible'); sheet.setAttribute('aria-hidden', 'true');
+    renderTransactionMonth(); renderUpcoming(cachedAccounts || []);
+  }
   $('#budget-cancel').addEventListener('click', close);
   var table = $('#budget-table');
   function saved(r) { if (r && r.error) showToast('Couldn’t save'); }
@@ -4815,6 +4838,7 @@ function saveMonthBudget(month, side, cat, amount) {
       return;
     }
     if (v !== null && inp.dataset.biweekly) v = Math.round(v * 2 * 100) / 100;   // biweekly pay sets monthly
+    if (v === null && side === 'out') { clearBudget(bs.month, cat); renderBudgetSheet(); return; }   // a cleared row leaves the table
     saveMonthBudget(bs.month, side, cat, v).then(saved);
     if (side === 'in' && cat === 'Income') {
       $('#bt-pay-m').value = v ? budgetAmtText(v) : '';
@@ -4831,9 +4855,8 @@ function saveMonthBudget(month, side, cat, amount) {
       setTimeout(function() { $('#budget-add-amt').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); var h = sheet.querySelector('.budget-add .picker-hit'); if (h) h.click(); }, 60);
       return;
     }
-    var del = e.target.closest('[data-del]'); if (!del) return;
-    saveMonthBudget(budgetSheet.month, 'out', del.dataset.del, null).then(saved);
-    renderBudgetSheet();
+    var open = e.target.closest('[data-open]');
+    if (open) showBudgetPage({ cat: open.dataset.open });
   });
   $('#budget-add-cat').addEventListener('change', function() {
     budgetAddPicked();
@@ -4873,14 +4896,324 @@ function saveMonthBudget(month, side, cat, amount) {
       // Make this month match last month exactly: drop the ones last month didn't have
       Object.keys(C).forEach(function(c) { if (!P[c]) saveMonthBudget(bs.month, side, c, null).then(function(r) { if (r.error) showToast('Couldn’t copy budgets'); }); });
       Object.keys(P).forEach(function(c) {
-        monthBudgets(bs.month, side)[c] = { kind: 'limit', amount: P[c].amount };
-        rows.push({ month: bs.month, category: c, direction: side, kind: 'limit', amount: P[c].amount, updated_at: new Date().toISOString() });
+        var items = carriedItems(P[c].items);
+        monthBudgets(bs.month, side)[c] = { kind: 'limit', amount: P[c].amount, items: items };
+        rows.push({ month: bs.month, category: c, direction: side, kind: 'limit', amount: P[c].amount, items: items, updated_at: new Date().toISOString() });
       });
     });
-    if (rows.length) sb.from('category_budgets').upsert(rows, { onConflict: 'user_id,month,direction,category' }).then(function(r) { if (r.error) showToast('Couldn’t copy budgets'); });
+    if (rows.length) queueBudget(sb.from('category_budgets').upsert(rows, { onConflict: 'user_id,month,direction,category' })).then(function(r) { if (r.error) showToast('Couldn’t copy budgets'); });
     var BO = monthBudgets(bs.month, 'out');
     bs.order = Object.keys(BO).sort(function(a, b) { return BO[b].amount - BO[a].amount || a.localeCompare(b); });
     renderBudgetSheet(); showToast('Copied ' + rows.length + ' budget' + (rows.length === 1 ? '' : 's'));
+  });
+})();
+
+// ---- Divvy it up: what makes up a budget, each with an amount and when it's due
+// Saved in category_budgets.items on that month's row:
+//   { id, name, amount, every: 'month' | days between, start: 'YYYY-MM-DD' | null, show, added, paid: [dates], stopped? }
+// It's a plan: never matched to transactions, and never counted in spending or Available.
+var DAY_MS = 86400000;
+function ymdDay(s) { var p = s.split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]) / DAY_MS; }   // whole days, so clock changes can't shift a date
+function dayYmd(n) { return new Date(n * DAY_MS).toISOString().slice(0, 10); }
+function todayYmd() { return new Date().toLocaleDateString('en-CA'); }
+function monthLastDay(m) { var p = m.split('-'); return new Date(Date.UTC(+p[0], +p[1], 0)).getUTCDate(); }
+function nextMonthKey(m) { var p = m.split('-'); return new Date(Date.UTC(+p[0], +p[1], 1)).toISOString().slice(0, 7); }
+// Every date an item falls on between two dates, both included. The 31st falls on a short month's last day.
+function itemDates(it, from, to) {
+  var out = [];
+  if (!it.start || to < it.start) return out;
+  if (from < it.start) from = it.start;
+  if (it.every === 'month') {
+    for (var m = from.slice(0, 7); m <= to.slice(0, 7); m = nextMonthKey(m)) {
+      var d = m + '-' + String(Math.min(+it.start.slice(8), monthLastDay(m))).padStart(2, '0');
+      if (d >= from && d <= to) out.push(d);
+    }
+    return out;
+  }
+  var s = ymdDay(it.start), end = ymdDay(to);
+  for (var n = s + Math.ceil((ymdDay(from) - s) / it.every) * it.every; n <= end; n += it.every) out.push(dayYmd(n));
+  return out;
+}
+function itemDatesIn(it, month) { return itemDates(it, month + '-01', month + '-' + monthLastDay(month)); }
+// How many times it's due in a month. No date means once a month.
+function itemTimes(it, month) { return it.start ? itemDatesIn(it, month).length : 1; }
+function itemTotal(it, month) { return Math.round(it.amount * itemTimes(it, month) * 100) / 100; }
+function itemsTotal(items, month) { return Math.round(items.reduce(function(t, it) { return t + itemTotal(it, month); }, 0) * 100) / 100; }
+function itemNext(it) { return itemDates(it, todayYmd(), dayYmd(ymdDay(todayYmd()) + 400))[0] || null; }
+// The items a category goes by in a month: that month's, or the last month that has a budget for it,
+// so rent on the 1st still shows before the new month's budget is set up.
+function itemsMonth(cat, month) {
+  return Object.keys(budgets).filter(function(m) { return m <= month && budgets[m].out[cat]; }).sort().pop() || null;
+}
+function carriedItems(items) {
+  return (items || []).map(function(it) { var c = Object.assign({}, it); delete c.stopped; return c; });
+}
+// Writes go out one at a time, so an item never reaches the server before the budget it's in
+var budgetQueue = Promise.resolve();
+function queueBudget(query) {
+  var r = budgetQueue.then(function() { return query; }).catch(function(e) { return { error: e }; });
+  budgetQueue = r;
+  return r;
+}
+// What's saved is checked on the way in, so an odd value can't break a page or a date
+function cleanItems(items) {
+  var date = function(d) { return /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d); };
+  return (Array.isArray(items) ? items : []).filter(function(it) { return it && it.id && it.name && +it.amount > 0; }).map(function(it) {
+    return Object.assign({}, it, { id: String(it.id), name: String(it.name), amount: +it.amount, every: it.every === 'month' ? 'month' : Math.max(1, Math.min(365, Math.round(+it.every) || 30)),
+      start: date(it.start) ? it.start : null, added: date(it.added) ? it.added : '', paid: (Array.isArray(it.paid) ? it.paid : []).filter(date) });
+  });
+}
+function saveItems(month, cat, items) {
+  var b = monthBudgets(month, 'out')[cat];
+  if (!b) return Promise.resolve({ error: new Error('No budget') });
+  b.items = items;
+  return queueBudget(sb.from('category_budgets').update({ items: items, updated_at: new Date().toISOString() }).eq('month', month).eq('direction', 'out').eq('category', cat));
+}
+function itemsSaved(r) { if (r && r.error) showToast('Couldn’t save that. Try again.'); }
+// A cleared budget takes its bills out of Coming up too: without this, last month's would take over again
+function stopEarlierItems(cat, month, stop) {
+  var m = itemsMonth(cat, prevMonthKey(month)), items = m && monthBudgets(m, 'out')[cat].items;
+  if (!items || !items.length) return;
+  saveItems(m, cat, items.map(function(it) { var c = Object.assign({}, it); if (stop) c.stopped = true; else delete c.stopped; return c; })).then(itemsSaved);
+}
+// Clearing the amount removes the budget. If things were in it, they can be brought back.
+function clearBudget(month, cat) {
+  var had = monthBudgets(month, 'out')[cat], n = had && had.items ? had.items.length : 0;
+  saveMonthBudget(month, 'out', cat, null).then(itemsSaved);
+  stopEarlierItems(cat, month, true);
+  if (n) showToast('Removed ' + cat + ' and what’s in it', { label: 'Undo', run: function() {
+    saveMonthBudget(month, 'out', cat, had.amount, had.items).then(itemsSaved);
+    stopEarlierItems(cat, month, false);
+    if (budgetSheet.month === month && $('#budget-sheet').classList.contains('visible')) renderBudgetSheet();
+    renderUpcoming(cachedAccounts || []);
+  } });
+}
+
+// ---- Planned bills in Coming up
+var PLANNED_KEEP = 3;   // days a planned bill stays after its date. Alenjo can't know if it was paid, so it never says overdue
+function plannedBills() {
+  var today = todayYmd(), t = ymdDay(today), from = dayYmd(t - PLANNED_KEEP), to = dayYmd(t + UPCOMING_DAYS), cats = {}, out = [];
+  Object.keys(budgets).forEach(function(m) { Object.keys(budgets[m].out).forEach(function(c) { cats[c] = true; }); });
+  Object.keys(cats).forEach(function(cat) {
+    var found = {};   // one line per item: the first date still to pay
+    for (var m = from.slice(0, 7); m <= to.slice(0, 7); m = nextMonthKey(m)) {
+      var src = itemsMonth(cat, m), last = m + '-' + monthLastDay(m);
+      (src ? budgets[src].out[cat].items || [] : []).forEach(function(it) {
+        if (!it.show || !it.start || it.stopped || found[it.id]) return;
+        // Dates from before you added it don't count, and one that's due every few days moves on to the next
+        var first = it.every !== 'month' && it.every <= PLANNED_KEEP ? today : from;
+        if (it.added > first) first = it.added;
+        if (m + '-01' > first) first = m + '-01';
+        var due = itemDates(it, first, last < to ? last : to).filter(function(d) { return (it.paid || []).indexOf(d) < 0; })[0];
+        if (due) found[it.id] = { planned: true, item: it, cat: cat, month: src, due: due, days: ymdDay(due) - t, amount: it.amount };
+      });
+    }
+    Object.keys(found).forEach(function(id) { out.push(found[id]); });
+  });
+  return out;
+}
+function plannedWhen(days) { return days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : days > 0 ? 'In ' + days + ' days' : days === -1 ? 'Due yesterday' : 'Due ' + -days + ' days ago'; }
+function markPlanned(month, cat, id, due, paid) {
+  var b = monthBudgets(month, 'out')[cat], old = dayYmd(ymdDay(todayYmd()) - 60);
+  if (!b) return;
+  saveItems(month, cat, (b.items || []).map(function(it) {
+    if (it.id !== id) return it;
+    var dates = (it.paid || []).filter(function(d) { return d !== due && d > old; });
+    return Object.assign({}, it, { paid: paid ? dates.concat(due) : dates });
+  })).then(itemsSaved);
+  renderUpcoming(cachedAccounts || []);
+}
+$('#list-upcoming').addEventListener('click', function(e) {
+  var row = e.target.closest('.up-planned'), b = e.target.closest('button');
+  if (!row || !b) return;
+  var d = row.dataset;
+  if (!b.classList.contains('up-pay')) { openBudgetItem(d.month, d.cat, d.item); return; }
+  var name = row.querySelector('.account-name').textContent;
+  markPlanned(d.month, d.cat, d.item, d.due, true);
+  showToast(name + ' marked paid', { label: 'Undo', run: function() { markPlanned(d.month, d.cat, d.item, d.due, false); } });
+});
+
+// ---- The two pages inside the Budgets sheet: what's in one budget, and one thing in it
+var budgetPage = null;   // { cat, item: the draft being edited or null, isNew, custom, view: month on the calendar, direct: opened from Coming up }
+var GO_SVG = '<svg class="txs-go" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+function shortYmd(s) { return MONTH_SHORT[+s.slice(5, 7) - 1] + ' ' + +s.slice(8) + (s.slice(0, 4) !== todayYmd().slice(0, 4) && Math.abs(ymdDay(s) - ymdDay(todayYmd())) > 200 ? ', ' + +s.slice(0, 4) : ''); }
+function ordinal(n) { var t = n % 100; return n + (t > 10 && t < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'); }
+function itemWhen(it) {
+  if (!it.start) return 'No date';
+  var next = itemNext(it);
+  if (it.every === 'month') return it.start > todayYmd() ? 'Monthly, starts ' + shortYmd(it.start) : 'Monthly on the ' + ordinal(+it.start.slice(8));
+  return (it.every === 1 ? 'Every day' : it.every === 7 ? 'Weekly' : it.every === 14 ? 'Every 2 weeks' : 'Every ' + it.every + ' days') + (next ? ', next ' + shortYmd(next) : '');
+}
+function showBudgetPage(page) {
+  budgetPage = page;
+  $('#budget-main').hidden = !!page; $('#budget-page').hidden = !page;
+  $('#budget-sheet .budget-sheet').classList.toggle('paged', !!page);
+  if (page) { renderBudgetPage(); $('#budget-sheet .budget-sheet').scrollTop = 0; $('#budget-back').focus({ preventScroll: true }); }
+}
+function openBudgetItem(month, cat, id) {
+  var b = monthBudgets(month, 'out')[cat], it = b && (b.items || []).find(function(x) { return x.id === id; });
+  if (!it) return;
+  openBudgetSheet('out', null, month);
+  showBudgetPage(itemPage(cat, it, true));
+}
+function itemPage(cat, it, direct) {
+  return { cat: cat, item: Object.assign({}, it), isNew: false, custom: it.every !== 'month' && it.every !== 7 && it.every !== 14, view: budgetSheet.month, direct: direct };
+}
+function renderBudgetPage() {
+  var p = budgetPage;
+  $('#budget-page-title').textContent = p.item ? (p.isNew ? 'Add to ' + p.cat : p.item.name) : p.cat;
+  $('#budget-remove').hidden = !p.item || p.isNew;
+  if (p.item) renderBudgetItem(); else renderBudgetCat();
+}
+function renderBudgetCat() {
+  var cat = budgetPage.cat, month = budgetSheet.month, b = monthBudgets(month, 'out')[cat], items = b.items || [];
+  var rest = Math.round((b.amount - itemsTotal(items, month)) * 100) / 100;
+  var varies = items.some(function(it) { return it.start && it.every !== 'month'; });
+  var html = '<div class="bp-hero"><label class="part-amt">$<span class="part-amt-box"><span class="bp-size" aria-hidden="true">' + budgetAmtText(b.amount) + '</span>' +
+    '<input id="bp-amount" inputmode="decimal" autocomplete="off" enterkeyhint="done" aria-label="' + esc(cat) + ' budget" value="' + budgetAmtText(b.amount) + '"></span></label>' +
+    '<small>' + (varies ? 'in ' + budgetMonthName(month) : 'a month') + '</small></div><div class="txs-group">';
+  items.forEach(function(it) {
+    var n = itemTimes(it, month);
+    html += '<button type="button" class="txs-row" data-item="' + esc(it.id) + '"><span class="txs-choice-text">' + esc(it.name) + '<small>' + itemWhen(it) + '</small></span>' +
+      '<span class="bp-amt">$' + budgetAmtText(itemTotal(it, month)) + (it.start && (it.every !== 'month' || !n) ? '<small>' + (n ? n + ' × $' + budgetAmtText(it.amount) : 'none in ' + budgetMonthName(month).slice(0, 3)) + '</small>' : '') + '</span>' + GO_SVG + '</button>';
+  });
+  if (items.length && rest > 0) html += '<div class="txs-row bp-rest"><span class="txs-choice-text">Everything else</span><span class="bp-amt">$' + budgetAmtText(rest) + '</span></div>';
+  html += '<button type="button" class="txs-row bp-add" id="bp-add">' + (items.length ? '+ Add another' : '+ Add what’s in this') + '</button></div>';
+  if (rest < 0) html += '<div class="bp-over"><span>This adds up to <b>$' + budgetAmtText(-rest) + ' more</b> than your budget.</span><button type="button" class="act-pill" id="bp-raise">Make it $' + budgetAmtText(b.amount - rest) + '</button></div>';
+  else if (!items.length) html += '<p class="txs-hint">Only if it helps. Add the things that make up this budget, each with its own date. Anything you don’t add still counts.</p>';
+  $('#budget-page-body').innerHTML = html;
+}
+function renderBudgetItem() {
+  var it = budgetPage.item, seg = it.every === 'month' ? 'month' : budgetPage.custom ? 'x' : String(it.every);
+  $('#budget-page-body').innerHTML =
+    '<div class="txs-group"><label class="txs-row txs-field"><span class="txs-label">Name</span><input class="bp-input" id="bp-name" maxlength="40" autocomplete="off" enterkeyhint="next" placeholder="Netflix, rent…" value="' + esc(it.name) + '"></label>' +
+    '<label class="txs-row txs-field"><span class="txs-label">Amount<small>Just your part. A guess is fine</small></span><span class="bp-money">$<input class="bp-input" id="bp-each" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0" value="' + (it.amount ? budgetAmtText(it.amount) : '') + '"></span></label></div>' +
+    '<div class="txs-seg" role="group" aria-label="How often">' + [['month', 'Monthly'], ['7', 'Weekly'], ['14', 'Biweekly'], ['x', 'X days']].map(function(s) {
+      return '<button type="button" data-every="' + s[0] + '" aria-pressed="' + (s[0] === seg) + '">' + s[1] + '</button>'; }).join('') + '</div>' +
+    (seg === 'x' ? '<div class="txs-group"><div class="txs-row"><span class="txs-choice-text">Every</span><span class="bp-step"><button type="button" data-step="-1" aria-label="Fewer days">−</button>' +
+      '<input id="bp-days" inputmode="numeric" maxlength="3" autocomplete="off" enterkeyhint="done" aria-label="Days between" value="' + it.every + '"><button type="button" data-step="1" aria-label="More days">+</button></span><span id="bp-days-word"></span></div></div>' : '') +
+    '<div class="bp-cal" id="bp-cal"></div>' +
+    '<div class="txs-group"><label class="txs-row txs-field"><span class="txs-choice-text">Show in Coming up<small id="bp-show-sub"></small></span><input type="checkbox" class="set-switch" role="switch" id="bp-show"></label></div>';
+  renderBudgetCal();
+}
+// The calendar picks the first date, and shows every date after it
+function renderBudgetCal() {
+  var it = budgetPage.item, view = budgetPage.view, last = monthLastDay(view), on = {}, p = view.split('-'), mName = MONTH_LONG[+p[1] - 1];
+  var dates = itemDatesIn(it, view);
+  dates.forEach(function(d) { on[d] = true; });
+  var arrow = function(step, label, path) { return '<button type="button" data-cal="' + step + '" aria-label="' + label + '"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + path + '"/></svg></button>'; };
+  var html = '<div class="bp-cal-head">' + arrow(-1, 'Earlier month', 'M15 18l-6-6 6-6') + '<span>' + mName + ' ' + +p[0] + '</span>' + arrow(1, 'Later month', 'M9 6l6 6-6 6') + '</div><div class="bp-cal-grid">' +
+    'SMTWTFS'.split('').map(function(d) { return '<small aria-hidden="true">' + d + '</small>'; }).join('');
+  for (var i = new Date(Date.UTC(+p[0], +p[1] - 1, 1)).getUTCDay(); i > 0; i--) html += '<span></span>';
+  for (var d = 1; d <= last; d++) {
+    var ymd = view + '-' + String(d).padStart(2, '0'), first = ymd === it.start;
+    html += '<button type="button" data-day="' + esc(ymd) + '" class="' + (first ? 'is-first' : on[ymd] ? 'is-repeat' : '') + '" aria-pressed="' + first + '" aria-label="' + mName + ' ' + d + (on[ymd] && !first ? ', repeats' : '') + '"><i>' + d + '</i></button>';
+  }
+  var note = 'Tap the first day it’s due, or leave it blank';
+  if (it.start) {
+    var day = +it.start.slice(8), wd = new Date(ymdDay(it.start) * DAY_MS).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+    note = 'Starting <b>' + shortYmd(it.start) + '</b>, then ' + (it.every === 'month' ? 'the ' + ordinal(day) + ' of every month' + (day > 28 ? ', or its last day' : '')
+      : it.every === 1 ? 'every day' : it.every === 7 ? 'every ' + wd : it.every === 14 ? 'every other ' + wd : 'every ' + it.every + ' days');
+    if (it.every !== 'month' && dates.length) note += '<br>' + dates.length + (dates.length === 1 ? ' time' : ' times') + ' in ' + mName + (it.amount ? ', <b>$' + budgetAmtText(it.amount * dates.length) + '</b>' : '');
+  }
+  $('#bp-cal').innerHTML = html + '</div><p aria-live="polite">' + note + '</p>';
+  var sw = $('#bp-show');
+  sw.disabled = !it.start; sw.checked = !!it.start && it.show;
+  $('#bp-show-sub').textContent = it.start ? 'From 5 days before' : 'Pick a day first';
+  var word = $('#bp-days-word'); if (word) word.textContent = it.every === 1 ? 'day' : 'days';
+}
+// Takes in what's typed on the item page
+function readBudgetItem() {
+  var it = budgetPage.item, days = $('#bp-days');
+  it.name = $('#bp-name').value.trim().slice(0, 40);
+  it.amount = budgetParse($('#bp-each').value);
+  if (days && budgetPage.custom) it.every = Math.max(1, Math.min(365, parseInt(days.value, 10) || 1));
+}
+// Saves the item being edited. False if it needs fixing first.
+function commitBudgetItem() {
+  var p = budgetPage;
+  if (!p || !p.item) return true;
+  readBudgetItem();
+  var it = p.item, items = (monthBudgets(budgetSheet.month, 'out')[p.cat] || {}).items || [];
+  if (p.isNew && !it.name && it.amount === null) return true;   // nothing typed: nothing to add
+  if (!it.name) { showToast('Give it a name'); $('#bp-name').focus(); return false; }
+  if (it.amount === null || it.amount !== it.amount) { showToast('Enter an amount'); $('#bp-each').focus(); return false; }
+  var old = items.find(function(x) { return x.id === it.id; });
+  if (old && JSON.stringify(old) === JSON.stringify(it)) return true;
+  // New dates start from today: what was due before isn't suddenly waiting to be paid
+  if (!old || old.start !== it.start || old.every !== it.every) it.added = todayYmd();
+  saveItems(budgetSheet.month, p.cat, old ? items.map(function(x) { return x.id === it.id ? it : x; }) : items.concat(it)).then(itemsSaved);
+  return true;
+}
+// Back one step: from an item to its budget, from a budget to the list. Opened from Coming up, it closes.
+function leaveBudgetPage() {
+  var p = budgetPage;
+  if (!commitBudgetItem()) return;
+  if (p.direct) { $('#budget-cancel').click(); return; }
+  if (p.item) showBudgetPage({ cat: p.cat }); else { showBudgetPage(null); renderBudgetSheet(); }
+}
+(function wireBudgetPage() {
+  var body = $('#budget-page-body');
+  $('#budget-back').addEventListener('click', leaveBudgetPage);
+  $('#budget-page-done').addEventListener('click', leaveBudgetPage);
+  $('#budget-remove').addEventListener('click', function() {
+    var p = budgetPage, cat = p.cat, month = budgetSheet.month, before = monthBudgets(month, 'out')[cat].items || [], name = p.item.name || 'Item';
+    saveItems(month, cat, before.filter(function(x) { return x.id !== p.item.id; })).then(itemsSaved);
+    if (p.direct) { budgetPage = null; $('#budget-cancel').click(); } else showBudgetPage({ cat: cat });
+    showToast(name + ' removed', { label: 'Undo', run: function() {
+      saveItems(month, cat, before).then(itemsSaved);
+      if (budgetPage && !budgetPage.item && budgetPage.cat === cat && budgetSheet.month === month) renderBudgetPage();
+      else if (!budgetPage && $('#budget-sheet').classList.contains('visible')) renderBudgetSheet();
+      renderUpcoming(cachedAccounts || []);
+    } });
+  });
+  body.addEventListener('click', function(e) {
+    var b = e.target.closest('button'), p = budgetPage;
+    if (!b || !p) return;
+    if (!p.item) {
+      var month = budgetSheet.month, items = monthBudgets(month, 'out')[p.cat].items || [];
+      if (b.id === 'bp-add') {
+        showBudgetPage({ cat: p.cat, isNew: true, view: month, item: { id: crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2), name: '', amount: null, every: 'month', start: null, show: true, added: todayYmd(), paid: [] } });
+        $('#bp-name').focus();
+      } else if (b.id === 'bp-raise') { saveMonthBudget(month, 'out', p.cat, itemsTotal(items, month)).then(itemsSaved); renderBudgetPage(); }
+      else if (b.dataset.item) showBudgetPage(itemPage(p.cat, items.find(function(x) { return x.id === b.dataset.item; })));
+      return;
+    }
+    readBudgetItem();
+    if (b.dataset.every) {
+      p.custom = b.dataset.every === 'x';
+      p.item.every = b.dataset.every === 'month' ? 'month' : p.custom ? (p.item.every === 'month' ? 30 : p.item.every) : +b.dataset.every;
+      if (p.item.amount !== p.item.amount) p.item.amount = null;
+      renderBudgetItem();
+      body.querySelector('[data-every="' + b.dataset.every + '"]').focus({ preventScroll: true });
+      return;
+    }
+    if (b.dataset.step) { p.item.every = Math.max(1, Math.min(365, p.item.every + +b.dataset.step)); $('#bp-days').value = p.item.every; }
+    if (b.dataset.cal) { p.view = +b.dataset.cal > 0 ? nextMonthKey(p.view) : prevMonthKey(p.view); }
+    if (b.dataset.day) p.item.start = p.item.start === b.dataset.day ? null : b.dataset.day;   // a second tap clears it
+    renderBudgetCal();
+    var again = b.dataset.cal ? '[data-cal="' + b.dataset.cal + '"]' : b.dataset.day ? '[data-day="' + b.dataset.day + '"]' : '';
+    if (again) body.querySelector(again).focus({ preventScroll: true });
+  });
+  body.addEventListener('input', function(e) {
+    if (e.target.id === 'bp-amount') body.querySelector('.bp-size').textContent = e.target.value || '0';
+    if (e.target.id === 'bp-each' || e.target.id === 'bp-days') { readBudgetItem(); renderBudgetCal(); }
+  });
+  body.addEventListener('change', function(e) {
+    var p = budgetPage;
+    if (!p) return;
+    if (e.target.id === 'bp-show') p.item.show = e.target.checked;
+    if (e.target.id === 'bp-days') e.target.value = p.item.every;
+    if (e.target.id !== 'bp-amount') return;
+    var v = budgetParse(e.target.value);
+    if (v === null || v !== v) showToast('Enter a monthly amount');
+    else saveMonthBudget(budgetSheet.month, 'out', p.cat, v).then(itemsSaved);
+    renderBudgetPage();
+  });
+  body.addEventListener('keydown', function(e) {
+    if (e.key !== 'Enter' || !e.target.matches('input:not([type="checkbox"])')) return;
+    e.preventDefault();
+    if (e.target.id === 'bp-name') $('#bp-each').focus(); else e.target.blur();
   });
 })();
 
@@ -5545,7 +5878,7 @@ var NO_LOAN_PAYMENT = ['deferment', 'forbearance', 'in grace', 'in school', 'in 
   'cancelled', 'discharged', 'consolidated', 'transferred', 'refunded', 'charged off', 'claim', 'not fully disbursed'];
 
 // ============================================
-// COMING UP (card and loan payments, and card bonuses about to end, soonest first)
+// COMING UP (card and loan payments, bills planned in Budgets, and card bonuses about to end, soonest first)
 // ============================================
 // What's still to pay on one card or loan. Same rules as the payment reminders in
 // supabase/functions/_shared/bills.js (keep the two in step): a payment counts once it's after
@@ -5614,7 +5947,7 @@ function renderUpcoming(accounts) {
     var l = (a.type === 'credit' || a.type === 'loan') && liabilityFor(a);
     return l ? billFor(a, l) : null;
   }).filter(Boolean);
-  var bills = all.filter(function(b) { return !b.paid && b.days <= UPCOMING_DAYS; }).concat(shown.map(bonusDue).filter(Boolean)).sort(function(a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; });
+  var bills = all.filter(function(b) { return !b.paid && b.days <= UPCOMING_DAYS; }).concat(shown.map(bonusDue).filter(Boolean), plannedBills()).sort(function(a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; });
   sec.hidden = !bills.length;
   if (!bills.length) return;
   var nBonus = bills.filter(function(b) { return b.bonus; }).length, nPay = bills.length - nBonus;
@@ -5624,6 +5957,11 @@ function renderUpcoming(accounts) {
   more.hidden = bills.length <= 3;
   more.textContent = upcomingAll ? 'Show less' : 'Show ' + (bills.length - 3) + ' more';
   morphInto($('#list-upcoming'), (upcomingAll ? bills : bills.slice(0, 3)).map(function(b) {
+    // One you planned in Budgets: tap the name to change it, the amount to mark it paid
+    if (b.planned) return '<div class="acct-row up-planned" data-item="' + esc(b.item.id) + '" data-cat="' + esc(b.cat) + '" data-month="' + esc(b.month) + '" data-due="' + esc(b.due) + '">' +
+      '<button type="button" class="up-open">' + calendarIcon(b.due) + '<span class="acct-row-main"><span class="account-name">' + esc(b.item.name) + '</span>' +
+        '<span class="account-sub"><span class="up-when' + (b.days <= 3 ? ' is-urgent' : '') + '">' + plannedWhen(b.days) + '</span> · planned</span></span></button>' +
+      '<button type="button" class="up-pay acct-row-amt" aria-label="Mark ' + esc(b.item.name) + ' paid">' + formatMoney(b.amount) + '<small>Mark paid</small></button></div>';
     var when = b.late ? 'Overdue' : b.days === 0 ? 'Today' : b.days === 1 ? 'Tomorrow' : 'In ' + b.days + ' days';
     return '<button type="button" class="acct-row" data-id="' + b.account.id + '">' +
       calendarIcon(b.due) +
@@ -6435,9 +6773,10 @@ function monthBudgets(month, side) {
   return budgets[month][side];
 }
 async function loadBudgets() {
-  var r = await sb.from('category_budgets').select('month, category, kind, amount, direction');
+  var r = await sb.from('category_budgets').select('month, category, kind, amount, direction, items');
   budgets = {};
-  (r.data || []).forEach(function(b) { monthBudgets(b.month, b.direction)[b.category] = { kind: b.kind, amount: parseFloat(b.amount) }; });
+  (r.data || []).forEach(function(b) { monthBudgets(b.month, b.direction)[b.category] = { kind: b.kind, amount: parseFloat(b.amount), items: cleanItems(b.items) }; });
+  if (cachedAccounts) renderUpcoming(cachedAccounts);   // the bills in them
 }
 function prevMonthKey(month) {
   var p = month.split('-'), d = new Date(+p[0], +p[1] - 2, 1);
@@ -8575,7 +8914,7 @@ function renameCategory(oldName, newName) {
       var bm = monthBudgets(m, d), b = bm[oldName];
       if (!b || bm[newName]) return;
       bm[newName] = b; delete bm[oldName];
-      sb.from('category_budgets').upsert({ month: m, category: newName, direction: d, kind: b.kind, amount: b.amount, updated_at: new Date().toISOString() }, { onConflict: 'user_id,month,direction,category' })
+      sb.from('category_budgets').upsert({ month: m, category: newName, direction: d, kind: b.kind, amount: b.amount, items: b.items || [], updated_at: new Date().toISOString() }, { onConflict: 'user_id,month,direction,category' })
         .then(function() { return sb.from('category_budgets').delete().eq('month', m).eq('direction', d).eq('category', oldName); });
     });
   });
@@ -8845,7 +9184,7 @@ function showToast(msg, action) {
   if (existing) existing.remove();
   clearTimeout(toastTimer);
   var toast = document.createElement('div');
-  toast.className = 'toast' + (action ? ' has-action' : '') + (action && actionSheet.classList.contains('visible') ? ' is-top' : '');   // an open sheet's buttons stay reachable
+  toast.className = 'toast' + (action ? ' has-action' : '') + (action && (actionSheet.classList.contains('visible') || $('#budget-sheet').classList.contains('visible')) ? ' is-top' : '');   // an open sheet's buttons stay reachable
   toast.setAttribute('role', 'status');
   var text = document.createElement('span');
   text.textContent = msg;

@@ -2993,3 +2993,68 @@ p.part-amt { margin: 0; }
 .txs-foot #txs-undo-last { flex: 0 0 34%; color: var(--accent); }
 .txs-foot #txs-undo-last[hidden] { display: none; }
 #txs-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---- Budgets, divvied up: what's in a budget, and each thing in it (the transaction popup's look) ---- */
+#budget-main[hidden], #budget-page[hidden], #budget-remove[hidden] { display: none; }
+.budget-sheet.paged { display: flex; flex-direction: column; height: 94vh; height: 94dvh; }
+.budget-sheet.paged::before, .budget-sheet.paged > * { flex: none; }
+.budget-sheet.paged > #budget-cancel { display: none; }
+.budget-sheet.paged > #budget-page { flex: 1 0 auto; display: flex; flex-direction: column; animation: txs-in 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
+#budget-page-body { padding-bottom: 14px; }
+#budget-page .txs-page-head { margin-bottom: 6px; }
+#budget-page-title { overflow: hidden; text-overflow: ellipsis; }
+#budget-remove { flex: 0 0 34%; color: var(--danger); }
+.bt-row.bt-out { min-height: 60px; padding-left: 4px; }
+.bt-open { flex: 1; min-width: 0; min-height: 56px; display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 0 0 0 12px; border: none; border-radius: 12px; background: none; color: var(--text); font: 500 0.9375rem 'Inter', sans-serif; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.bt-open:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.bt-open:active { transform: none; opacity: 0.55; }
+.bt-open > span, .bt-open small span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bt-open small { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 0.8125rem; font-weight: 400; color: var(--text-muted); }
+.bt-open .txs-go { width: 12px; height: 12px; margin: 0; }
+.bp-hero { padding: 6px 0 20px; text-align: center; }
+.bp-hero small { font-size: 0.875rem; color: var(--text-muted); }
+.bp-size { visibility: hidden; padding-right: 3px; white-space: pre; }
+#bp-amount { position: absolute; inset: 0; width: 100%; padding: 0; border: none; background: none; color: inherit; font: inherit; letter-spacing: inherit; font-variant-numeric: inherit; outline: none; caret-color: var(--accent); }
+.bp-amt { flex: none; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bp-amt small { display: block; margin-top: 1px; font-size: 0.8125rem; font-weight: 400; color: var(--text-muted); }
+#budget-page .txs-row[data-item] { min-height: 58px; }
+.bp-rest, .bp-rest .bp-amt { color: var(--text-muted); font-weight: 400; }
+.bp-rest .bp-amt { margin-right: 24px; }
+.txs-row.bp-add { color: var(--accent); font-weight: 500; }
+.bp-over { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 4px 0 12px; font-size: 0.875rem; line-height: 1.4; color: var(--text-muted); }
+.bp-over b { color: var(--danger); font-weight: 600; }
+.bp-over .act-pill { flex: none; }
+#budget-page .txs-group + .txs-seg, .txs-seg + .bp-cal, .bp-cal + .txs-group { margin-top: 10px; }
+#budget-page .txs-seg { margin-bottom: 10px; }
+.bp-input { flex: 1; width: 100%; min-width: 0; min-height: 40px; padding: 0; border: none; background: none; color: var(--text); font: 400 max(16px, 1rem) 'Inter', sans-serif; text-align: right; outline: none; font-variant-numeric: tabular-nums; }
+.bp-input::placeholder { color: var(--text-muted); opacity: 0.7; }
+.bp-money { flex: 1; display: flex; align-items: center; justify-content: flex-end; }
+.bp-money .bp-input { flex: none; width: 7ch; }
+@supports (field-sizing: content) { .bp-money .bp-input { width: auto; min-width: 1.5ch; max-width: 12ch; field-sizing: content; } }
+#budget-page .txs-field:focus-within:not(:has(.set-switch)) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.bp-step { display: flex; align-items: center; gap: 4px; }
+.bp-step button { width: 44px; height: 44px; padding: 0; border: none; border-radius: 12px; background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--accent); font: 500 1.25rem 'Inter', sans-serif; cursor: pointer; }
+.bp-step input { width: 44px; min-height: 40px; padding: 0; border: none; background: none; color: var(--text); font: 600 max(16px, 1rem) 'Inter', sans-serif; text-align: center; outline: none; }
+.bp-cal { margin-top: 10px; padding: 4px 10px 10px; border-radius: 20px; background: var(--group-bg); }
+.bp-cal-head { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; text-align: center; font: 600 0.9375rem 'Inter', sans-serif; }
+.bp-cal button { padding: 0; border: none; background: none; color: var(--text); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.bp-cal-head button { display: grid; place-items: center; height: 44px; color: var(--accent); }
+.bp-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+.bp-cal-grid small { padding-bottom: 2px; font-size: 0.75rem; color: var(--text-muted); }
+.bp-cal-grid button { height: 40px; }
+.bp-cal-grid i { display: block; width: 36px; height: 36px; margin: 2px auto; border-radius: 50%; font-style: normal; line-height: 36px; }
+.bp-cal-grid .is-repeat i { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); font-weight: 600; }
+.bp-cal-grid .is-first i { background: var(--accent); color: var(--sheet-bg); font-weight: 600; }
+.bp-cal button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 12px; }
+.bp-cal p { min-height: 2.9em; margin: 6px 6px 0; font-size: 0.8125rem; line-height: 1.45; text-align: center; color: var(--text-muted); }
+.bp-cal p b { font-weight: 600; color: var(--text); }
+
+/* Planned bills in Coming up: the name opens it, the amount marks it paid */
+#list-upcoming .up-planned { gap: 0; padding: 0; cursor: default; }
+.up-planned:hover { background: none; }
+.up-planned button { min-height: 50px; border: none; background: none; color: var(--text); font-family: 'Inter', sans-serif; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.up-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 5px 0 5px 10px; border-radius: 14px; text-align: left; }
+.up-planned .up-pay { justify-content: center; padding: 5px 10px 5px 12px; border-radius: 14px; }
+.up-planned .up-pay small { font-size: 0.8125rem; font-weight: 500; color: var(--accent); }
+.up-planned button:active { transform: none; opacity: 0.55; }
+.up-planned button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
