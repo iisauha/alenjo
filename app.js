@@ -1036,14 +1036,15 @@ bootReady.then(function() {
 var lastHiddenAt = 0;
 var resumeRefreshInFlight = false;
 
-// Pull down on Home to refresh: Home stretches down, the Alenjo logo in the top right grows a
-// little as you pull and gently pulses while your banks sync (the free sync, so pulling costs nothing).
+// Pull down on Home to refresh: Home stretches down and the Alenjo logo in the top right grows a
+// little as you pull. Let go and Home slides straight back while the logo keeps pulsing until your
+// banks have synced (the free sync, so pulling costs nothing), then a short note says what happened.
 (function pullToRefresh() {
   var tab = $('#tab-snapshot');
   if (!tab) return;
   var leaf = document.querySelector('.header-logo');
   if (!leaf) return;
-  var LINE = 72, start = null, pull = 0, busy = false, lastManual = 0;
+  var LINE = 72, start = null, pull = 0, busy = false, lastManual = 0, lastResult = null;
   function place(scale) {
     leaf.style.transform = scale === 1 ? '' : 'scale(' + scale + ')';
   }
@@ -1057,8 +1058,36 @@ var resumeRefreshInFlight = false;
   function settle() {
     tab.style.transition = leaf.style.transition = 'transform 0.32s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.25s';
     setPull(0);
-    leaf.classList.remove('ptr-pulsing');
     setTimeout(function() { tab.style.transition = leaf.style.transition = ''; }, 340);
+  }
+  // Let the current pulse finish at full size, so the logo never snaps back
+  function stopPulse() {
+    return new Promise(function(done) {
+      function end() {
+        clearTimeout(t);
+        leaf.removeEventListener('animationiteration', end);
+        leaf.classList.remove('ptr-pulsing');
+        done();
+      }
+      var t = setTimeout(end, 1300);   // no pulse running, such as on a laptop where the logo is hidden
+      leaf.addEventListener('animationiteration', end);
+    });
+  }
+  // Say only what the refresh did: Alenjo asks Plaid, it can't make a bank send anything
+  function tell(result) {
+    if (!result || appLocked || !currentUser || !tab.classList.contains('active')) return;
+    if (document.querySelector('.modal-overlay.visible, .action-sheet-overlay.visible')) return;
+    if (!result.ok) {
+      showNote('Couldn’t refresh', 'You’re still seeing the last numbers Alenjo saved. Check your connection and pull down again.');
+      return;
+    }
+    var missed = result.missed.map(institutionForItem).filter(function(n, i, all) { return all.indexOf(n) === i; });
+    if (missed.length) {
+      showNote('Checked for updates', 'Alenjo just asked Plaid for anything new, but couldn’t get updates from ' +
+        (missed.length === 1 ? (missed[0] === 'A bank' ? 'one bank' : missed[0]) : missed.length + ' banks') + '.');
+      return;
+    }
+    showNote('Checked for updates', 'Alenjo just asked Plaid if your banks sent anything new. Updates usually come in on their own, so you rarely need to do this.');
   }
   tab.addEventListener('touchstart', function(e) {
     if (busy || e.touches.length !== 1 || tab.scrollTop > 0) { start = null; return; }
@@ -1080,25 +1109,30 @@ var resumeRefreshInFlight = false;
     if (!start || !start.on) { start = null; return; }
     start = null;
     if (pull < LINE) { settle(); return; }
-    // Hold the leaf in place and pulse it while syncing
     busy = true;
-    tab.style.transition = leaf.style.transition = 'transform 0.25s ease';
-    setPull(LINE * 0.8);
-    place(1);
+    settle();
     leaf.classList.add('ptr-pulsing');
-    var now = Date.now(), work;
-    if (now - lastManual > 15000 && !syncInFlight) {
-      lastManual = now;
-      syncInFlight = true;
-      try { localStorage.setItem('alenjo_last_tx_sync', String(now)); } catch (e) {}
-      work = backgroundSync().finally(function() { syncInFlight = false; });
+    var work;
+    // Pulled again right after a refresh that worked: show what's saved instead of asking Plaid twice
+    if (!syncInFlight && lastResult && lastResult.ok && Date.now() - lastManual < 15000) {
+      work = loadAccounts().then(function() { return lastResult; });
     } else {
-      work = loadAccounts();
+      lastManual = Date.now();
+      work = startSync();   // joins the sync that's already running, if there is one
     }
-    Promise.all([work, new Promise(function(r) { setTimeout(r, 700); })]).catch(function() {}).then(function() {
+    work = work.catch(function() { return { ok: false, missed: [] }; });
+    Promise.all([work, new Promise(function(r) { setTimeout(r, 700); })]).then(function(done) {
+      lastResult = done[0];
+      return stopPulse();
+    }).then(function() {
       busy = false;
-      settle();
+      tell(lastResult);
     });
+  }, { passive: true });
+  // iOS took the touch away mid-pull (a call, the app switcher): slide back, don't stay open
+  tab.addEventListener('touchcancel', function() {
+    if (start && start.on) settle();
+    start = null;
   }, { passive: true });
 })();
 
@@ -3770,7 +3804,7 @@ document.addEventListener('click', function(e) {
 // Dynamic sync cooldown based on connected Plaid items
 // Plaid allows 30 req/min/item. Each sync = 3 calls/item.
 // We stay conservative: 1 item = 5min, scale up slightly with more items.
-var syncInFlight = false;
+var syncInFlight = null;   // the running sync's promise
 
 function getSyncCooldown() {
   if (!cachedAccounts) return 5 * 60 * 1000;
@@ -3796,20 +3830,26 @@ function throttledSync() {
     if (Date.now() - lastSync < cooldown) return;
   }
   firstSync = false;
-  syncInFlight = true;
-  localStorage.setItem('alenjo_last_tx_sync', String(Date.now()));
-  backgroundSync().finally(function() {
-    syncInFlight = false;
-  });
+  startSync();
 }
 
+// One sync at a time: asking while one runs gets that one's result
+function startSync() {
+  if (syncInFlight) return syncInFlight;
+  try { localStorage.setItem('alenjo_last_tx_sync', String(Date.now())); } catch (e) {}
+  syncInFlight = backgroundSync().finally(function() { syncInFlight = null; });
+  return syncInFlight;
+}
+
+// Returns { ok, missed }: whether Plaid was asked and the new numbers loaded, and the connections
+// Plaid had an error for. null when there was nothing to ask about (signed out, no banks yet).
 async function backgroundSync() {
   try {
     var sessionResult = await sb.auth.getSession();
     var session = sessionResult.data.session;
-    if (!session) return;
+    if (!session) return null;
 
-    await fetch(SUPABASE_URL + '/functions/v1/sync-transactions', {
+    var res = await fetch(SUPABASE_URL + '/functions/v1/sync-transactions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -3817,6 +3857,7 @@ async function backgroundSync() {
         'apikey': SUPABASE_ANON_KEY
       }
     });
+    var reply = await res.json().catch(function() { return {}; });
 
     // Reload accounts with fresh balances (and fresh card/investment details)
     var result = await sb.rpc('get_user_accounts');
@@ -3839,8 +3880,11 @@ async function backgroundSync() {
     }
 
     loadItemHealth();
+    if (reply.error === 'No connected accounts') return null;
+    return { ok: res.ok && !!reply.success && !result.error, missed: reply.needs_attention || [] };
   } catch (e) {
     console.error('Background sync error:', e);
+    return { ok: false, missed: [] };
   }
 }
 
@@ -8806,6 +8850,21 @@ function showToast(msg, action) {
   document.body.appendChild(toast);
   requestAnimationFrame(function() { toast.classList.add('visible'); });
   toastTimer = setTimeout(hide, action ? 6000 : 1500);
+}
+
+// A toast with a title and a sentence or two, for when one line can't explain it. Tap to close.
+function showNote(title, text) {
+  showToast(title);
+  var note = document.querySelector('.toast');
+  note.classList.add('is-note');
+  note.firstChild.className = 'toast-title';
+  var p = document.createElement('p');
+  p.textContent = text;
+  note.appendChild(p);
+  var hide = function() { note.classList.remove('visible'); setTimeout(function() { note.remove(); }, 300); };
+  note.addEventListener('click', function() { clearTimeout(toastTimer); hide(); });
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hide, 7000);
 }
 
 // The one way to ask "are you sure?": a bottom sheet over everything, the action spelled out on
