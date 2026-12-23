@@ -5036,7 +5036,7 @@ $('#list-upcoming').addEventListener('click', function(e) {
 // ---- The two pages inside the Budgets sheet: what's in one budget, and one thing in it
 var budgetPage = null;   // { cat, item: the draft being edited or null, isNew, custom, view: month on the calendar, direct: opened from Coming up }
 var GO_SVG = '<svg class="txs-go" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
-function shortYmd(s) { return MONTH_SHORT[+s.slice(5, 7) - 1] + ' ' + +s.slice(8) + (s.slice(0, 4) !== todayYmd().slice(0, 4) && Math.abs(ymdDay(s) - ymdDay(todayYmd())) > 200 ? ', ' + s.slice(0, 4) : ''); }
+function shortYmd(s) { return MONTH_SHORT[+s.slice(5, 7) - 1] + ' ' + +s.slice(8) + (s.slice(0, 4) !== todayYmd().slice(0, 4) && Math.abs(ymdDay(s) - ymdDay(todayYmd())) > 200 ? ', ' + +s.slice(0, 4) : ''); }
 function ordinal(n) { var t = n % 100; return n + (t > 10 && t < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'); }
 function itemWhen(it) {
   if (!it.start) return 'No date';
@@ -5102,12 +5102,12 @@ function renderBudgetCal() {
   var dates = itemDatesIn(it, view);
   dates.forEach(function(d) { on[d] = true; });
   var arrow = function(step, label, path) { return '<button type="button" data-cal="' + step + '" aria-label="' + label + '"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + path + '"/></svg></button>'; };
-  var html = '<div class="bp-cal-head">' + arrow(-1, 'Earlier month', 'M15 18l-6-6 6-6') + '<span>' + mName + ' ' + p[0] + '</span>' + arrow(1, 'Later month', 'M9 6l6 6-6 6') + '</div><div class="bp-cal-grid">' +
+  var html = '<div class="bp-cal-head">' + arrow(-1, 'Earlier month', 'M15 18l-6-6 6-6') + '<span>' + mName + ' ' + +p[0] + '</span>' + arrow(1, 'Later month', 'M9 6l6 6-6 6') + '</div><div class="bp-cal-grid">' +
     'SMTWTFS'.split('').map(function(d) { return '<small aria-hidden="true">' + d + '</small>'; }).join('');
   for (var i = new Date(Date.UTC(+p[0], +p[1] - 1, 1)).getUTCDay(); i > 0; i--) html += '<span></span>';
   for (var d = 1; d <= last; d++) {
     var ymd = view + '-' + String(d).padStart(2, '0'), first = ymd === it.start;
-    html += '<button type="button" data-day="' + ymd + '" class="' + (first ? 'is-first' : on[ymd] ? 'is-repeat' : '') + '" aria-pressed="' + first + '" aria-label="' + mName + ' ' + d + (on[ymd] && !first ? ', repeats' : '') + '"><i>' + d + '</i></button>';
+    html += '<button type="button" data-day="' + esc(ymd) + '" class="' + (first ? 'is-first' : on[ymd] ? 'is-repeat' : '') + '" aria-pressed="' + first + '" aria-label="' + mName + ' ' + d + (on[ymd] && !first ? ', repeats' : '') + '"><i>' + d + '</i></button>';
   }
   var note = 'Tap the first day it’s due, or leave it blank';
   if (it.start) {
