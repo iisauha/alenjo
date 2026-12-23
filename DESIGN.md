@@ -395,6 +395,8 @@ Each component lists its look, its states, and the rules that keep it consistent
 - An item is a name, an amount, how often (Monthly, Weekly, Biweekly, X days) and a first day tapped on a
   calendar, where every repeat is tinted (`--accent` at 22%). A second tap clears the day. No day means once a
   month and not in Coming up. "Show in Coming up" is on by default.
+- The item page has Cancel (saves nothing) instead of a back arrow, and under its title what's left of the budget,
+  updated as you type ("$215 left of $500", or "$15 over your $500" in `--danger`): there the keyboard can't cover it.
 - A month counts the real number of times ("3 × $60"). Over the budget, it says by how much and offers "Make it $225".
 - "Use December's" copies the items with the amounts. Clearing a budget or removing an item offers Undo.
 
