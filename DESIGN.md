@@ -265,8 +265,8 @@ Each component lists its look, its states, and the rules that keep it consistent
   A small choice (`.set-pick`) is the muted value with a chevron.
 - Related rows share a group, groups sit 12px apart. Longer help goes under the rows in a "Good to
   know" card (`.fee-tips`), never above them.
-- Buttons beside a bank are plain text, no pill or border: Manage in `--accent`, Disconnect in
-  `--danger`, since it's rarely what you want.
+- Beside a bank, Manage is plain `--accent` text. Disconnect is a pill with a `--danger` border, text
+  and light fill, since it's rarely what you want.
 - The name on Profile saves when you leave the field. There is no Save button.
 
 ### Info pages (FAQs, Privacy, Security)
