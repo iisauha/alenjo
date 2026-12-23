@@ -1084,10 +1084,10 @@ var resumeRefreshInFlight = false;
     var missed = result.missed.map(institutionForItem).filter(function(n, i, all) { return all.indexOf(n) === i; });
     if (missed.length) {
       showNote('Refreshed', 'Alenjo just asked Plaid, the service that connects your banks, for anything new, but couldn’t get updates from ' +
-        (missed.length === 1 ? (missed[0] === 'A bank' ? 'one bank' : missed[0]) : missed.length + ' banks') + '. You’re welcome to try again anytime!');
+        (missed.length === 1 ? (missed[0] === 'A bank' ? 'one bank' : missed[0]) : missed.length + ' banks') + '. You’re welcome to try again anytime.');
       return;
     }
-    showNote('Refreshed', 'Alenjo just asked Plaid, the service that connects your banks, for new balances and transactions. You’re welcome to pull down anytime! Banks send updates on their own schedule, so some can take a few hours.');
+    showNote('Refreshed', 'Alenjo updates automatically when your banks send something new. Waiting on something? You’re welcome to pull down anytime, and Alenjo will ask Plaid, the service that connects your banks, if anything new has come in.');
   }
   tab.addEventListener('touchstart', function(e) {
     if (busy || e.touches.length !== 1 || tab.scrollTop > 0) { start = null; return; }
