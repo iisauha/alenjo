@@ -404,8 +404,8 @@ Each component lists its look, its states, and the rules that keep it consistent
 - With a button (`has-action`): a full-width dark bar, one sentence and Undo, up for 6 seconds. Only
   for taking back what just happened.
 - As a note (`is-note`, `showNote()`): a soft card with a serif title and a sentence or two, up for 7
-  seconds or until tapped. Used after pull to refresh. It says only what happened: Alenjo asked Plaid,
-  never that the banks sent something new, and it says so when the refresh failed.
+  seconds or until tapped. Used after pull to refresh. Keep it short and true: you have the latest
+  from Plaid, never that the banks sent something new, and it says so when the refresh failed.
 
 ### Confirm sheet (`#confirm-sheet`, `confirmSheet()`)
 - The one way to ask "are you sure?": a bottom sheet over every other popup with a serif

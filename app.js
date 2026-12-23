@@ -1078,16 +1078,16 @@ var resumeRefreshInFlight = false;
     if (!result || appLocked || !currentUser || !tab.classList.contains('active')) return;
     if (document.querySelector('.modal-overlay.visible, .action-sheet-overlay.visible')) return;
     if (!result.ok) {
-      showNote('Couldn’t refresh', 'You’re still seeing the last numbers Alenjo saved. Check your connection and pull down again.');
+      showNote('Couldn’t refresh', 'These are your last saved numbers. Check your connection and try again.');
       return;
     }
     var missed = result.missed.map(institutionForItem).filter(function(n, i, all) { return all.indexOf(n) === i; });
     if (missed.length) {
-      showNote('Checked for updates', 'Alenjo just asked Plaid for anything new, but couldn’t get updates from ' +
+      showNote('Refreshed', 'You have the latest from Plaid, except from ' +
         (missed.length === 1 ? (missed[0] === 'A bank' ? 'one bank' : missed[0]) : missed.length + ' banks') + '.');
       return;
     }
-    showNote('Checked for updates', 'Alenjo just asked Plaid if your banks sent anything new. Updates usually come in on their own, so you rarely need to do this.');
+    showNote('Refreshed', 'You have the latest from Plaid. New activity usually shows up on its own, so there’s no need to pull.');
   }
   tab.addEventListener('touchstart', function(e) {
     if (busy || e.touches.length !== 1 || tab.scrollTop > 0) { start = null; return; }
