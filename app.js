@@ -7037,10 +7037,39 @@ var actRange = parseInt(localStorage.getItem('alenjo_act_range') || '7', 10) || 
     '.faq-search { min-height: 48px; padding: 0 16px; border-radius: 16px; margin-bottom: 24px; }' +
     '.faq-search:focus-within { box-shadow: 0 0 0 1.5px var(--accent) inset; }' +
     '.faq-group { margin-bottom: 24px; }' +
+    '.faq-group[hidden], .faq-list details[hidden] { display: none; }' +
     '.faq-group h2 { letter-spacing: 0; text-transform: none; }' +
     '.faq-list details[open] summary { font-weight: 600; }';
+  // FAQ search. The page can't run scripts, and Safari doesn't pass typing in such a frame on to the
+  // app, so while the page is open the app looks at the box a few times a second instead.
+  var searchTimer = null;
+  function watchSearch(doc) {
+    clearInterval(searchTimer);
+    var box = doc.getElementById('faq-q'), empty = doc.getElementById('faq-empty'), last = '';
+    if (!box) return;
+    searchTimer = setInterval(function() {
+      var q = box.value.trim().toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
+      if (q === last) return;
+      last = q;
+      var any = false;
+      doc.querySelectorAll('.faq-group').forEach(function(g) {
+        var shown = 0;
+        g.querySelectorAll('details').forEach(function(d) {
+          var text = d.textContent.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
+          var hit = !q || text.indexOf(q) !== -1;
+          d.hidden = !hit;
+          d.open = !!q && hit;
+          if (hit) shown++;
+        });
+        g.hidden = !shown;
+        if (shown) any = true;
+      });
+      if (empty) empty.style.display = any ? 'none' : 'block';
+    }, 150);
+  }
   async function show(slug, hash) {
     if (!currentUser) return;
+    clearInterval(searchTimer);
     frame.classList.remove('loaded');
     if (panel.hidden) {
       panel.hidden = false;
@@ -7079,6 +7108,7 @@ var actRange = parseInt(localStorage.getItem('alenjo_act_range') || '7', 10) || 
           var slug = href.split('#')[0].replace(/^[/]/, '').replace(/\.html$/, '').replace(/\/$/, '');
           if (['privacy', 'security', 'faq'].indexOf(slug) >= 0) show(slug, href.split('#')[1] || '');
         });
+        watchSearch(doc);
         if (hash) { var el = doc.getElementById(hash); if (el) el.scrollIntoView(); }
       };
     } catch (err) {
@@ -7103,6 +7133,7 @@ var actRange = parseInt(localStorage.getItem('alenjo_act_range') || '7', 10) || 
     show(e.data.alenjoInfo, e.data.hash || '');
   });
   var close = function() {
+    clearInterval(searchTimer);
     panel.classList.remove('open');
     setTimeout(function() { panel.hidden = true; frame.removeAttribute('srcdoc'); frame.src = 'about:blank'; }, 250);
     if (lastFocus) lastFocus.focus({ preventScroll: true });
