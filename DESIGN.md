@@ -265,13 +265,14 @@ Each component lists its look, its states, and the rules that keep it consistent
   A small choice (`.set-pick`) is the muted value with a chevron.
 - Related rows share a group, groups sit 12px apart. Longer help goes under the rows in a "Good to
   know" card (`.fee-tips`), never above them.
-- Buttons beside a bank (Manage, Disconnect) are outlined pills like "All accounts" in Activity.
-  Disconnect is `--danger`, since it's rarely what you want.
+- Beside a bank, Manage is plain `--accent` text. Disconnect is a pill with a `--danger` border, text
+  and light fill, since it's rarely what you want.
 - The name on Profile saves when you leave the field. There is no Save button.
 
 ### Info pages (FAQs, Privacy, Security)
 - Each opens on its own from Settings, with no switcher between them. The app restyles the stored
   page (`INFO_LOOK` in `app.js`) into the same borderless `--group-bg` cards.
+- These pages can't run scripts. The app does the FAQ search itself (`watchSearch`): matches open, the rest hide.
 
 ### Settings link with icon (`.set-nav`)
 - 54 tall, 30px icon tile, label, an optional muted value (`.set-nav-end`: "$2.58/mo", "Light"),
