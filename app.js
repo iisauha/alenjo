@@ -1083,11 +1083,11 @@ var resumeRefreshInFlight = false;
     }
     var missed = result.missed.map(institutionForItem).filter(function(n, i, all) { return all.indexOf(n) === i; });
     if (missed.length) {
-      showNote('Refreshed', 'Alenjo just asked Plaid, the service that connects your banks, for anything new, but couldn’t get updates from ' +
-        (missed.length === 1 ? (missed[0] === 'A bank' ? 'one bank' : missed[0]) : missed.length + ' banks') + '. You’re welcome to try again anytime.');
+      showNote('Refreshed', 'Alenjo couldn’t get updates from ' +
+        (missed.length === 1 ? (missed[0] === 'A bank' ? 'one bank' : missed[0]) : missed.length + ' banks') + ' this time. You’re welcome to try again anytime.');
       return;
     }
-    showNote('Refreshed', 'Alenjo updates automatically when your banks send something new. Waiting on something? You’re welcome to pull down anytime, and Alenjo will ask Plaid, the service that connects your banks, if anything new has come in.');
+    showNote('Checked your banks’ latest', 'Alenjo updates on its own, but you’re welcome to pull down anytime to check. If something’s missing, your bank just hasn’t sent it yet.');
   }
   tab.addEventListener('touchstart', function(e) {
     if (busy || e.touches.length !== 1 || tab.scrollTop > 0) { start = null; return; }

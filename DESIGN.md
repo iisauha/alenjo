@@ -405,8 +405,8 @@ Each component lists its look, its states, and the rules that keep it consistent
   for taking back what just happened.
 - As a note (`is-note`, `showNote()`): a soft card with a serif title and a few short sentences, up
   long enough to read (6 seconds or more) or until tapped. Used after pull to refresh. Friendly, and it explains what pulling does
-  without telling people not to. Keep it true: Alenjo asked Plaid, never that the banks sent something
-  new, and it says so when the refresh failed.
+  without telling people not to. Keep it true: Alenjo checked, never that the banks sent something new, and it
+  says so when the refresh failed.
 
 ### Confirm sheet (`#confirm-sheet`, `confirmSheet()`)
 - The one way to ask "are you sure?": a bottom sheet over every other popup with a serif
