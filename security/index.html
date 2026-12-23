@@ -176,53 +176,52 @@
       <article class="doc">
       <h1>Security</h1>
       <p class="updated">Last updated December 23, 2026</p>
-      <p>This page describes the technical safeguards Alenjo (the “Service”) currently uses to protect bank connections, authentication and stored data, and the limits of those safeguards. It is provided for information and is not a guarantee or warranty.</p>
+      <p>Alenjo (the “Service”) protects your information with multiple layers of security: read-only bank connections, encryption, strong authentication and access rules enforced by the database itself.</p>
 
-      <h2>1. Bank connections</h2>
+      <h2>1. Read-only bank connections</h2>
+      <p>The Service can view your account data but cannot move money. It uses Plaid’s Transactions, Liabilities and Investments products, which cannot initiate payments or transfers.</p>
       <ol>
         <li>You authenticate through Plaid Link or your financial institution’s own site. The Service never receives those credentials.</li>
-        <li>Plaid issues the application a short-lived, single-use public token.</li>
-        <li>The Service’s server exchanges that token for an access token, using a Plaid secret held only on the server.</li>
-        <li>The access token is encrypted and stored in the database. It is not transmitted to your browser or device.</li>
+        <li>Plaid issues a short-lived, single-use public token.</li>
+        <li>The Service’s server exchanges it for an access token, using a Plaid secret held only on the server.</li>
+        <li>The access token is encrypted and stored in the database. It is never transmitted to your browser or device.</li>
       </ol>
-      <p>The Service uses Plaid’s Transactions, Liabilities and Investments products, which provide read-only data and cannot initiate payments or transfers.</p>
 
-      <h2>2. Authentication</h2>
+      <h2>2. Encryption and data protection</h2>
+      <div class="tbl"><table><thead><tr><th>Safeguard</th><th>Description</th></tr></thead><tbody><tr><td data-label="Safeguard">Encryption in transit and at rest</td><td data-label="Description">Data is transmitted over HTTPS (TLS), and the underlying database storage is encrypted at rest.</td></tr><tr><td data-label="Safeguard">Column-level encryption</td><td data-label="Description">Account names, last four digits, balances, institution names and access tokens receive an additional layer of encryption with pgcrypto. The key is held in Supabase Vault, separate from the application code.</td></tr><tr><td data-label="Safeguard">Row-level security</td><td data-label="Description">PostgreSQL policies restrict each user to their own records. The database enforces this on every request from the application.</td></tr><tr><td data-label="Safeguard">Private object storage</td><td data-label="Description">Uploaded photos, card designs and logos are held in private storage and retrieved through signed URLs that expire.</td></tr><tr><td data-label="Safeguard">Account deletion</td><td data-label="Description">You can delete your account at any time. The Service requests that Plaid remove every connection, then permanently deletes your data, images and sign-in.</td></tr></tbody></table></div>
+
+      <h2>3. Authentication</h2>
       <ul>
-        <li><b>Passwords</b> are managed by Supabase Auth and stored as salted bcrypt hashes, not in readable form.</li>
-        <li><b>Face ID</b> uses a passkey (WebAuthn public-key credential). The private key remains with your device or its passkey manager, such as iCloud Keychain. The Service stores only the public key.</li>
-        <li><b>Two-step authentication</b> is optional and recommended. It uses time-based one-time passwords (TOTP) from an authenticator app. Once enabled, the database denies access to your financial data to any session that has not completed the second step.</li>
-        <li><b>Recovery</b> uses 10 single-use backup codes, stored encrypted, or an emailed link together with your password. Either method disables two-step authentication so that it can be set up again. Failed attempts are limited to five per hour.</li>
-        <li><b>Session controls:</b> opening the application requires Face ID or your password. A device may be trusted for 30 days, which skips the one-time password on that device. The application locks after 1, 5 or 15 minutes away.</li>
-        <li><b>Registration</b> is closed. Creating an account requires an invite code validated on the server.</li>
+        <li><b>Face ID</b> uses a passkey (WebAuthn public-key credential), which is resistant to phishing. The private key remains with your device or its passkey manager, such as iCloud Keychain. The Service stores only the public key.</li>
+        <li><b>Two-step authentication</b> uses time-based one-time passwords (TOTP) from an authenticator app. Once enabled, the database denies access to your financial data to any session that has not completed the second step. Encrypted, single-use backup codes let you regain access.</li>
+        <li><b>Passwords</b> are managed by Supabase Auth and stored as salted bcrypt hashes, never in readable form.</li>
+        <li><b>Automatic lock:</b> the application locks after 1, 5 or 15 minutes away, as you choose, and requires Face ID or your password to open.</li>
+        <li><b>Rate limiting</b> restricts repeated attempts to use a backup code or an invite code.</li>
+        <li><b>Registration</b> is by invitation only and validated on the server.</li>
       </ul>
-
-      <h2>3. Data protection</h2>
-      <div class="tbl"><table><thead><tr><th>Safeguard</th><th>Description</th></tr></thead><tbody><tr><td data-label="Safeguard">Row-level security</td><td data-label="Description">PostgreSQL policies restrict each authenticated user to their own records. They do not restrict the Owner, who administers the database and can access stored data.</td></tr><tr><td data-label="Safeguard">Column-level encryption</td><td data-label="Description">Account names, last four digits, balances, institution names and access tokens are additionally encrypted with pgcrypto. The key is held in Supabase Vault, separate from the application code, and the Owner can decrypt these fields. Transactions, edits, budgets, liability data and investment data do not have this additional layer.</td></tr><tr><td data-label="Safeguard">Encryption in transit and at rest</td><td data-label="Description">Data is transmitted over HTTPS (TLS). Supabase encrypts the underlying database storage at rest.</td></tr><tr><td data-label="Safeguard">Private object storage</td><td data-label="Description">Uploaded photos, card designs and logos are held in private storage and retrieved through signed URLs that expire after 7 days. Until expiry, anyone in possession of the exact URL could open that image.</td></tr><tr><td data-label="Safeguard">Account deletion</td><td data-label="Description">Requires your password and a typed confirmation. The Service requests that Plaid remove every connection, then deletes your data, images and sign-in.</td></tr></tbody></table></div>
 
       <h2>4. Application and server security</h2>
       <ul>
-        <li>Operations that use a bank connection run in server-side functions that verify the caller before proceeding. Plaid and logo search secrets are stored on the server and are not included in the application code.</li>
-        <li>Text received from financial institutions is escaped before display to reduce the risk of cross-site scripting (XSS).</li>
+        <li>Operations that use a bank connection run in server-side functions that verify the caller before proceeding. Plaid secrets are never included in the application code.</li>
         <li>A Content Security Policy restricts script execution to Alenjo and Plaid.</li>
+        <li>Text received from financial institutions is escaped before display to protect against cross-site scripting (XSS).</li>
         <li>Code changes undergo automated static analysis (CodeQL) for common vulnerabilities.</li>
+        <li>The Service contains no advertising, analytics or tracking scripts.</li>
       </ul>
 
       <h2>5. Administrative access</h2>
-      <p>The Service is operated by one individual (the “Owner”). The Owner, and artificial intelligence tools the Owner uses to operate and maintain the Service, can access stored data, including your transactions. See the <a href="/privacy">Privacy Policy</a> for details.</p>
+      <p>The individual who owns and operates the Service, with the assistance of artificial intelligence tools, can access stored data, including transactions and encrypted fields, to operate, maintain and support the Service. The <a href="/privacy">Privacy Policy</a> describes how information is used.</p>
 
-      <h2>6. Your responsibilities</h2>
+      <h2>6. How you can help</h2>
       <ul>
         <li>Use a strong, unique password and enable two-step authentication.</li>
-        <li>Safeguard your device, email account and backup codes. Anyone who obtains access to them may be able to access your account.</li>
-        <li>If a device is lost or you notice unfamiliar activity, change your Alenjo password. Report unauthorized charges to your financial institution immediately.</li>
-        <li>Report suspected vulnerabilities through Settings → Send feedback, and please refrain from public disclosure until they have been reviewed.</li>
+        <li>Keep your device, email account and backup codes secure.</li>
+        <li>If a device is lost or you notice unfamiliar activity, change your Alenjo password. Report unauthorized charges to your financial institution.</li>
+        <li>Report a suspected vulnerability through Settings → Send feedback.</li>
       </ul>
 
-      <h2>7. Limitations</h2>
-      <p>No application, network or storage system is completely secure. To the fullest extent permitted by applicable law, Alenjo does not warrant that these safeguards will prevent every loss, outage or unauthorized access, and is not responsible for the security of your device, your financial institution, Plaid or other third parties.</p>
-      <p>Alenjo does not maintain its own backups, and stored data, including your edits, could be lost. Your financial institution’s records are the official records.</p>
-      <p>The <a href="/privacy#disclaimers">disclaimers and limitation of liability</a> in the Privacy Policy also apply to this page. They do not limit obligations that cannot be waived under applicable law, including notice of a breach.</p>
+      <h2>7. Terms</h2>
+      <p>These safeguards are designed to protect your information, but no system can guarantee absolute security or uninterrupted availability. Alenjo does not guarantee the retention of stored data. Please keep your own records of anything important. The <a href="/privacy#disclaimers">disclaimers and limitation of liability</a> in the Privacy Policy apply to this page.</p>
       </article>
 
     </main>
