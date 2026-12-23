@@ -178,17 +178,17 @@
       <p class="updated">Last updated December 23, 2026</p>
       <p>Alenjo (the “Service”) protects your information with multiple layers of security: read-only bank connections, encryption, strong authentication and access rules enforced by the database itself.</p>
 
-      <h2>1. Read-only bank connections</h2>
+      <h2>1. Read-only access to your accounts</h2>
       <p>The Service can view your account data but cannot move money. It uses Plaid’s Transactions, Liabilities and Investments products, which cannot initiate payments or transfers.</p>
       <ol>
-        <li>You authenticate through Plaid Link or your financial institution’s own site. The Service never receives those credentials.</li>
+        <li>You authenticate through Plaid Link or your financial institution’s own site. The Service does not see or store your online banking credentials.</li>
         <li>Plaid issues a short-lived, single-use public token.</li>
         <li>The Service’s server exchanges it for an access token, using a Plaid secret held only on the server.</li>
         <li>The access token is encrypted and stored in the database. It is never transmitted to your browser or device.</li>
       </ol>
 
       <h2>2. Encryption and data protection</h2>
-      <div class="tbl"><table><thead><tr><th>Safeguard</th><th>Description</th></tr></thead><tbody><tr><td data-label="Safeguard">Encryption in transit and at rest</td><td data-label="Description">Data is transmitted over HTTPS (TLS), and the underlying database storage is encrypted at rest.</td></tr><tr><td data-label="Safeguard">Column-level encryption</td><td data-label="Description">Account names, last four digits, balances, institution names and access tokens receive an additional layer of encryption with pgcrypto. The key is held in Supabase Vault, separate from the application code.</td></tr><tr><td data-label="Safeguard">Row-level security</td><td data-label="Description">PostgreSQL policies restrict each user to their own records. The database enforces this on every request from the application.</td></tr><tr><td data-label="Safeguard">Private object storage</td><td data-label="Description">Uploaded photos, card designs and logos are held in private storage and retrieved through signed URLs that expire.</td></tr><tr><td data-label="Safeguard">Account deletion</td><td data-label="Description">You can delete your account at any time. The Service requests that Plaid remove every connection, then permanently deletes your data, images and sign-in.</td></tr></tbody></table></div>
+      <div class="tbl"><table><thead><tr><th>Safeguard</th><th>Description</th></tr></thead><tbody><tr><td data-label="Safeguard">Encryption in transit and at rest</td><td data-label="Description">Data is transmitted over HTTPS (TLS), and stored data is encrypted at rest with AES-256 by Supabase, the hosting provider.</td></tr><tr><td data-label="Safeguard">Column-level encryption</td><td data-label="Description">Account names, last four digits, balances, institution names and access tokens receive an additional layer of encryption with pgcrypto. The key is held in Supabase Vault, separate from the application code.</td></tr><tr><td data-label="Safeguard">Row-level security</td><td data-label="Description">PostgreSQL policies restrict each user to their own records. The database enforces this on every request from the application.</td></tr><tr><td data-label="Safeguard">Private object storage</td><td data-label="Description">Uploaded photos, card designs and logos are held in private storage and retrieved through signed URLs that expire.</td></tr><tr><td data-label="Safeguard">Account deletion</td><td data-label="Description">You can delete your account at any time. The Service requests that Plaid remove every connection, then permanently deletes your data, images and sign-in.</td></tr></tbody></table></div>
 
       <h2>3. Authentication</h2>
       <ul>
@@ -221,7 +221,7 @@
       </ul>
 
       <h2>7. Terms</h2>
-      <p>These safeguards are designed to protect your information, but no system can guarantee absolute security or uninterrupted availability. Alenjo does not guarantee the retention of stored data. Please keep your own records of anything important. The <a href="/privacy#disclaimers">disclaimers and limitation of liability</a> in the Privacy Policy apply to this page.</p>
+      <p>Alenjo maintains safeguards designed to protect your information. As with any online service, no method of transmission or storage is completely secure, and absolute security cannot be guaranteed. Alenjo does not guarantee the retention of stored data. Please keep your own records of anything important. The <a href="/privacy#disclaimers">disclaimers and limitation of liability</a> in the Privacy Policy apply to this page.</p>
       </article>
 
     </main>
