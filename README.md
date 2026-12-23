@@ -68,7 +68,7 @@ One file, split by `// ====` section headers, in this order:
 | Profile, Card designs, Balance toggle | Name and photo, card art (crop and clean up), long-press to hide amounts. |
 | Settings → Accounts, Appearance, Notifications | Account order and totals, Light / Dark / Adaptive, Web Push setup and switches. |
 | Plaid Link, Load accounts, Bank connection health | Connecting and reconnecting banks, loading accounts, banks that need you to sign in again. |
-| Logo.dev, Balance helpers, Render accounts | Logos, which balance to show, the Home card rows (swiping, Details) and Coming up (what's due, same rules as `_shared/bills.js`). |
+| Logo.dev, Balance helpers, Render accounts | Logos, which balance to show, the Home card rows (swiping, Details) and Coming up (what's due, same rules as `_shared/bills.js`, and card bonuses ending within two weeks). |
 | Home chart, Investment holdings | Available over time under the totals (drag to see a day, 1W to ALL), Assets and Liabilities, budgets, holdings and loans. |
 | Transactions | Activity: the day chart, its category names, the list, search across every month, export. |
 | Add manual transaction, Transaction action sheet | Adding one by hand, and the popup where you edit a single transaction. |
@@ -86,7 +86,7 @@ and writes need a session that passed two-step sign-in. The main tables:
 | `plaid_link_sessions` | Plaid Link sessions in progress (connect or reconnect). |
 | `accounts` | Each account: name, number and balances (encrypted, as Plaid sent them), your nickname, order, totals choice, card design, sign-up bonus and "counts from". |
 | `synced_transactions` | Transactions from Plaid (a posted one is kept, and still counts, if Plaid later removes it; `removed_at` is no longer used). |
-| `transaction_actions` | Your edits to one transaction: category, name, logo, amount (`amount_fixed`, the full amount corrected by hand; `amount_override` is your part once some was given back), date, split, breakdown by category (`category_parts`: `{category, amount, ways?}` per part, plus `{rest: true, ways}` when the rest is split), reimbursed, ignored, note. |
+| `transaction_actions` | Your edits to one transaction: category, name, logo, amount (`amount_fixed`, the full amount corrected by hand; `amount_override` is your part once some was given back), date, split, breakdown by category (`category_parts`: `{category, amount, ways?}` per part, plus `{rest: true, ways}` when the rest is split), reimbursed, ignored, note, and whether you asked for the rest on Venmo (`venmo_request`: `{on, amount, each}`). |
 | `user_category_map` | Your renamed, deleted and added categories. |
 | `category_budgets` | Monthly budgets per category, money out and money in. |
 | `liabilities` | Card and loan details from Plaid Liabilities (due dates, minimums, rates). |

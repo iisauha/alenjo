@@ -337,7 +337,9 @@ Each component lists its look, its states, and the rules that keep it consistent
   you", then the amount (typed in place) with a line under it ("of $60.00 · you're owed $30.00"),
   then All, Half, Third, Quarter and More (5 and up) in one row, each with its dollars. The row sets
   the number above it, whichever the switch says. "Your part" saves a split; "Given
-  back to you" saves an adjusted amount. Both show Request on Venmo for the other people's money. Money in has no
+  back to you" saves an adjusted amount. Both show Request on Venmo for the other people's money,
+  with a Requested switch under it in the same card. You turn it on yourself (Alenjo can't see what
+  happens in Venmo); it then shows the amount and day you asked. No reminders. Money in has no
   switch. The keyboard opens only when you tap an amount, and the sheet stays where it is.
 - Breakdown is only the lines: one purchase across categories ($60 at Target: $20 Home, the rest
   Food & drink). One quiet sentence on top says how the split applies. With one category, the ones you
@@ -425,11 +427,13 @@ Each component lists its look, its states, and the rules that keep it consistent
 
 ### Coming up (`#section-upcoming`)
 - A reminder, not a list to browse: it's only on Home when a payment is due within 5 days or overdue
-  (`UPCOMING_DAYS`). Otherwise the whole section is gone, with no empty message.
+  (`UPCOMING_DAYS`), or a card's sign-up bonus ends within 14 days and isn't reached (`BONUS_DAYS`). Otherwise the whole section is gone, with no empty message.
 - Card and loan payments still to pay, soonest first: the due date as a small calendar page
   (`calendarIcon`, 44px SVG: thin outline, month on an `--accent-subtle` band, day in serif), name, how
   soon and the minimum, amount right. How soon is in `--warning`,
   `--danger` within 3 days or overdue.
+- A bonus sits in the same list by its end date, with what's left to spend on the right. It goes once
+  the bonus is reached or the date passes.
 - A payment that covers it takes it off the list; a partial one shows what's left. The rules match
   the payment reminders in `_shared/bills.js`: change both together.
 - Three at most, then "Show 2 more".
