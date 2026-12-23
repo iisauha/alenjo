@@ -1710,15 +1710,14 @@ function updateHeaderProfile() {
 function updateSettingsProfile() {
   if (!userProfile) return;
   var nameInput = $('#settings-name');
-  var avatar = $('#settings-avatar');
-  if (nameInput) nameInput.value = userProfile.display_name || '';
+  if (nameInput && document.activeElement !== nameInput) nameInput.value = userProfile.display_name || '';
   var emailEl = $('#settings-email');
   if (emailEl && currentUser) emailEl.textContent = demo ? demo.email : (currentUser.email || '');
   var who = $('#set-profile-name');
   if (who) who.textContent = userProfile.display_name || 'Your profile';
   var since = $('#set-profile-since');
   if (since && currentUser && currentUser.created_at) since.textContent = 'Using Alenjo since ' + new Date(currentUser.created_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-  if (avatar && userProfile.avatar_url) setBg(avatar, pic(userProfile.avatar_url) || userProfile.avatar_url);
+  if (userProfile.avatar_url) [$('#settings-avatar'), $('#profile-avatar')].forEach(function(el) { if (el) setBg(el, pic(userProfile.avatar_url) || userProfile.avatar_url); });
 }
 
 // Show-off mode on/off (see SHOW-OFF MODE at the top)
@@ -1727,7 +1726,7 @@ function startShowOff() {
   demoStore = {};
   demo = buildDemo();
   // Your photo never shows; your name, email and money come from the fake data
-  [headerAvatar, $('#settings-avatar')].forEach(function(el) { if (el) { el._bg = null; el.style.backgroundImage = ''; } });
+  [headerAvatar, $('#settings-avatar'), $('#profile-avatar')].forEach(function(el) { if (el) { el._bg = null; el.style.backgroundImage = ''; } });
   cachedHoldings = null; cachedLiabilities = null;
   loadProfile();
   loadAccounts().then(function() { return loadTransactions(); }).catch(function(e) { console.error('Show-off load', e); });
@@ -1745,16 +1744,23 @@ function startShowOff() {
   });
 })();
 
-// Save name
-$('#btn-save-name').addEventListener('click', async function() {
-  var name = $('#settings-name').value.trim();
-  if (!name) return;
-  this.disabled = true;
-  await sb.from('profiles').update({ display_name: name }).eq('id', currentUser.id);
+// The name saves itself when you leave the field or press Done. Left empty, the old name comes back.
+$('#settings-name').addEventListener('keydown', function(e) { if (e.key === 'Enter' && !e.isComposing) this.blur(); });
+$('#settings-name').addEventListener('change', async function() {
+  var name = this.value.trim(), old = userProfile && userProfile.display_name || '';
+  if (!userProfile || !name || name === old) { this.value = old; return; }
+  var result = await sb.from('profiles').update({ display_name: name }).eq('id', currentUser.id);
+  if (result.error) {
+    console.error('Name save error:', result.error);
+    this.value = old;
+    showToast("Couldn't save your name. Try again.");
+    return;
+  }
   userProfile.display_name = name;
+  try { localStorage.setItem('alenjo_last_name', name); } catch (e) {}
   updateHeaderProfile();
   updateSettingsProfile();
-  flashSaved(this);
+  showToast('Name saved');
 });
 
 // Avatar upload
@@ -2760,6 +2766,16 @@ function accountKind(a) {
 }
 var EYE_ON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 var EYE_OFF = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10.7 10.7 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7c1.9 0 3.5-.6 4.9-1.4M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+// The small green icon tile at the start of a Settings row (same look as .set-nav-icon in index.html)
+function setIcon(paths) { return '<span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + paths + '</svg></span>'; }
+var ACCT_KIND_ICONS = {
+  'Banks': '<path d="M3 10l9-6 9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>',
+  'Credit cards': '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/>',
+  'Savings': '<ellipse cx="12" cy="6.5" rx="7.5" ry="3"/><path d="M4.5 6.5v5.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6.5"/><path d="M4.5 12v5.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V12"/>',
+  'Investments': '<path d="M3.5 17.5l5.5-6 4 3.5 7.5-9"/><path d="M15.5 6h5v5"/>',
+  'Loans': '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>'
+};
+var DEVICE_ICON = '<rect x="6.5" y="2.5" width="11" height="19" rx="2.8"/><path d="M10.8 18.5h2.4"/>';
 function renderAccountOrderList() {
   var list = $('#account-order-list');
   if (!list) return;
@@ -2774,19 +2790,19 @@ function renderAccountOrderList() {
     });
     if (!items.length) return;
     var hiddenCount = items.filter(function(a) { return a.is_hidden; }).length;
-    html += '<details class="acct-order-sec" data-kind="' + kind + '"' + (acctOrderOpen[kind] ? ' open' : '') + '><summary class="acct-order-kind"><span>' + kind + '</span><span class="acct-order-count">' + items.length + (hiddenCount ? ' · ' + hiddenCount + ' hidden' : '') + '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></summary><div class="acct-order-group" data-kind="' + kind + '">';
+    html += '<details class="acct-order-sec" data-kind="' + kind + '"' + (acctOrderOpen[kind] ? ' open' : '') + '><summary>' + setIcon(ACCT_KIND_ICONS[kind]) + '<span class="set-row-text">' + kind + '</span><span class="acct-order-count">' + items.length + (hiddenCount ? ' · ' + hiddenCount + ' hidden' : '') + '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></summary><div class="acct-order-group" data-kind="' + kind + '">';
     items.forEach(function(a) {
       var name = (a.nickname || a.name || 'Account').replace(/\s*[*•]+\s*\d{2,4}\s*$/, '');
       html += '<div class="acct-order-row' + (a.is_hidden ? ' is-hidden' : '') + '" data-id="' + esc(a.id) + '">' +
-        '<button type="button" class="acct-eye" data-toggle-hide aria-pressed="' + !a.is_hidden + '" aria-label="' + (a.is_hidden ? 'Show ' : 'Hide ') + esc(name) + '">' + (a.is_hidden ? EYE_OFF : EYE_ON) + '</button>' +
         '<span class="acct-order-name"><span>' + esc(name) + '</span><span class="set-hint">' + esc([a.institution, a.mask ? shownMask(a.mask) : ''].filter(Boolean).join(' · ')) + (a.is_hidden ? ' · hidden' : a.exclude_from_totals ? ' · not in totals' : '') + '</span></span>' +
+        '<button type="button" class="acct-eye" data-toggle-hide aria-pressed="' + !a.is_hidden + '" aria-label="' + (a.is_hidden ? 'Show ' : 'Hide ') + esc(name) + '">' + (a.is_hidden ? EYE_OFF : EYE_ON) + '</button>' +
         (items.length > 1 ? '<span class="acct-handle" role="button" tabindex="0" aria-label="Reorder ' + esc(name) + '. Use arrow keys to move."><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h16M4 12h16M4 16h16"/></svg></span>' : '') +
       '</div>';
     });
     html += '</div>';
     if (items.length > 1) {
       var custom = items.some(function(a) { return a.sort_order != null; });
-      html += '<div class="acct-order-foot"><span>' + (custom ? 'Your order' : 'Largest balance first') + '</span>' +
+      html += '<div class="acct-order-foot"><span>' + (custom ? 'Your order' : 'Largest balance first. Drag to change.') + '</span>' +
         (custom ? '<button type="button" class="acct-order-reset" data-reset-order="' + kind + '">Sort by balance</button>' : '') + '</div>';
     }
     html += '</details>';
@@ -3153,7 +3169,7 @@ async function renderNotifications() {
   view.devicesHtml = devices.map(function(d) {
     var mine = sub && d.endpoint === sub.endpoint;
     var when = new Date(d.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-    return '<div class="notif-device"><span class="set-row-text"><span>' + esc(d.label || 'Device') + '</span><span class="set-hint">' + (mine ? 'This device' : 'Added ' + esc(when)) + '</span></span>' +
+    return '<div class="notif-device">' + setIcon(DEVICE_ICON) + '<span class="set-row-text"><span>' + esc(d.label || 'Device') + '</span><span class="set-hint">' + (mine ? 'This device' : 'Added ' + esc(when)) + '</span></span>' +
       '<span class="notif-device-actions">' + (mine ? '<button type="button" class="notif-test" data-test-device="1">Test</button>' : '') +
       '<button type="button" class="notif-remove" data-remove-device="' + esc(d.id) + '"' + (mine ? ' data-mine="1"' : '') + '>Remove</button></span></div>';
   }).join('');
@@ -3529,7 +3545,7 @@ async function refreshMfaStatus() {
     var f = await sb.auth.mfa.listFactors();
     mfaFactor = (f.data && f.data.totp && f.data.totp.find(function(x) { return x.status === 'verified'; })) || null;
   } catch (e) { mfaFactor = null; }
-  st.textContent = mfaFactor ? 'On · Alenjo asks for a code after your password' : 'Off · a code from an authenticator app after your password';
+  st.textContent = mfaFactor ? 'On · a code after your password' : 'Off · a code after your password';
   btn.textContent = mfaFactor ? 'Turn off' : 'Turn on';
   $('#mfa-backup').hidden = !mfaFactor;
   if (mfaFactor) clearMfaReset();
@@ -6966,6 +6982,18 @@ var actRange = parseInt(localStorage.getItem('alenjo_act_range') || '7', 10) || 
     pages[slug] = await new Response(stream).text();
     return pages[slug];
   }
+  // Each page shows only itself in the app (no Privacy / Security / FAQ switcher), in the same soft
+  // cards as Settings: no outlines and no divider lines
+  var INFO_LOOK = '.embed .layout { padding-top: 0; }' +
+    '.embed h1 { margin: 8px 0 6px; font-size: 2rem; letter-spacing: 0; }' +
+    '.tile, .sec, .tbl, .tbl tr, .tbl th, .tbl td, pre, .rows, .rows > div, details.tech, .faq-search, .faq-list, .faq-list details + details { border: none !important; }' +
+    '.rows > div { padding: 8px 0; }' +
+    '.doc h2 { margin-top: 28px; padding-top: 0; border-top: none; }' +
+    '.faq-search { min-height: 48px; padding: 0 16px; border-radius: 16px; margin-bottom: 24px; }' +
+    '.faq-search:focus-within { box-shadow: 0 0 0 1.5px var(--accent) inset; }' +
+    '.faq-group { margin-bottom: 24px; }' +
+    '.faq-group h2 { letter-spacing: 0; text-transform: none; }' +
+    '.faq-list details[open] summary { font-weight: 600; }';
   async function show(slug, hash) {
     if (!currentUser) return;
     frame.classList.remove('loaded');
@@ -6988,6 +7016,10 @@ var actRange = parseInt(localStorage.getItem('alenjo_act_range') || '7', 10) || 
       root.setAttribute('data-theme', dark ? 'dark' : 'light');
       root.classList.add('embed');
       root.style.background = dark ? '#1C1B17' : '#E6E2D8';
+      page.querySelectorAll('nav.tabs').forEach(function(n) { n.remove(); });
+      var look = page.createElement('style');
+      look.textContent = ':root { --card: ' + getComputedStyle(document.documentElement).getPropertyValue('--group-bg').trim() + ' !important; } ' + INFO_LOOK;
+      page.head.appendChild(look);
       frame.srcdoc = '<!DOCTYPE html>' + root.outerHTML;
       frame.onload = function() {
         frame.classList.add('loaded');
@@ -8766,18 +8798,6 @@ function confirmSheet(o) {
   s.classList.add('visible'); s.setAttribute('aria-hidden', 'false');
   setTimeout(function() { cancel.focus({ preventScroll: true }); }, 50);
 }
-
-// Button save feedback (briefly shows "Saved" then reverts)
-function flashSaved(btn) {
-  var orig = btn.textContent;
-  btn.textContent = 'Saved';
-  btn.disabled = true;
-  setTimeout(function() {
-    btn.textContent = orig;
-    btn.disabled = false;
-  }, 1200);
-}
-
 
 // Tap outside a popup to close it, same as Cancel. Only counts when the tap also started
 // outside: a drag that begins inside (selecting text, moving a crop) and ends on the

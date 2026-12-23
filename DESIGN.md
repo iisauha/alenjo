@@ -258,6 +258,17 @@ Each component lists its look, its states, and the rules that keep it consistent
 - Action row: the label itself in `--accent` 600 ("Connect a bank").
 - Pressed: background `--text` at 5%.
 - A two-line row puts a 13px muted hint under the label.
+- On the pages inside Settings a row starts with the 30px icon tile (`.set-nav-icon`), one plain line
+  icon that says what the row is. Profile and lists of accounts or banks have none.
+- A text button in a row (`.set-act`: "Turn off", "Upload") is `--accent` 600, flush right, no box.
+  A small choice (`.set-pick`) is the muted value with a chevron.
+- Related rows share a group, groups sit 12px apart. Longer help goes under the rows in a "Good to
+  know" card (`.fee-tips`), never above them.
+- The name on Profile saves when you leave the field. There is no Save button.
+
+### Info pages (FAQs, Privacy, Security)
+- Each opens on its own from Settings, with no switcher between them. The app restyles the stored
+  page (`INFO_LOOK` in `app.js`) into the same borderless `--group-bg` cards.
 
 ### Settings link with icon (`.set-nav`)
 - 54 tall, 30px icon tile, label, an optional muted value (`.set-nav-end`: "$2.58/mo", "Light"),

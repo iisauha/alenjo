@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MwIhONDr9terlVgaDowJvFn9JMHPot58/xw+YcuJny8=' 'sha256-yvYH4vQhXKQUx2BdS0jID8RcuhoiygWYzIP5J2PP21c=' 'sha256-WvEh6WACgVlM9/shvfoweZtZMMCLE57IhrsPAEDmgU8=' 'sha256-m4Qymk0hT2QOE5dsh5LV3/aCTH+ogw4cvRSS5+YOTns=' 'sha256-wyxfoJWXHZkdi4Yx9mkcS18RXTiJ9LIZToVt4VqU8k0=' 'sha256-/V+OC+/fp3WYmF8W/dhv8jP1P6ME5WetM8tkoma7esc=' 'sha256-A+/zbYPBdij3C7AdfbaNCjVSxWFATh/M4hTXb+6YPDs=' https://cdn.plaid.com; worker-src 'self'; connect-src 'self' https://itkufrockebnlzcroigc.supabase.co wss://itkufrockebnlzcroigc.supabase.co https://*.plaid.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; frame-src https://cdn.plaid.com https://*.plaid.com; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MwIhONDr9terlVgaDowJvFn9JMHPot58/xw+YcuJny8=' 'sha256-yvYH4vQhXKQUx2BdS0jID8RcuhoiygWYzIP5J2PP21c=' 'sha256-WvEh6WACgVlM9/shvfoweZtZMMCLE57IhrsPAEDmgU8=' 'sha256-0qMPX22gKc1UMm2047nU4r0IzZn1ec4KjQMtO8MftTE=' 'sha256-wyxfoJWXHZkdi4Yx9mkcS18RXTiJ9LIZToVt4VqU8k0=' 'sha256-/V+OC+/fp3WYmF8W/dhv8jP1P6ME5WetM8tkoma7esc=' 'sha256-A+/zbYPBdij3C7AdfbaNCjVSxWFATh/M4hTXb+6YPDs=' https://cdn.plaid.com; worker-src 'self'; connect-src 'self' https://itkufrockebnlzcroigc.supabase.co wss://itkufrockebnlzcroigc.supabase.co https://*.plaid.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; frame-src https://cdn.plaid.com https://*.plaid.com; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -88,7 +88,7 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <!-- Version is stamped by ./release.sh; installed apps compare it with /version.json and update themselves -->
-  <script>var _v = '20261223020745';</script>
+  <script>var _v = '20261223021659';</script>
   <style>
     /* Paint the background and hide every screen until style.css arrives,
        so the raw page never flashes on load */
@@ -96,7 +96,7 @@
     html[data-theme="dark"], html[data-theme="dark"] body { background: #1C1B17; }
     .screen { display: none; }
   </style>
-  <link rel="stylesheet" href="style.css?v=20261223020745">
+  <link rel="stylesheet" href="style.css?v=20261223021659">
 </head>
 <body>
 
@@ -491,69 +491,43 @@
 
       <div class="set-page" data-page="profile" hidden>
         <h1 class="page-title set-page-title">Profile</h1>
-      <div class="set-group">
-        <div class="set-row set-row-stack set-profile-fields">
-          <label for="settings-name" class="set-label">Name</label>
-          <div class="set-name-row">
-            <input type="text" id="settings-name" class="app-input" placeholder="Your name" maxlength="40">
-            <button id="btn-save-name" class="btn-primary-sm">Save</button>
-          </div>
+        <button type="button" id="set-change-photo" class="set-photo">
+          <span id="profile-avatar" class="settings-avatar" aria-hidden="true"></span>
+          <span>Change photo</span>
+        </button>
+        <div class="set-group">
+          <label class="set-row manage-field"><span>Name</span><input type="text" id="settings-name" placeholder="Your name" maxlength="40" autocomplete="name" autocapitalize="words" enterkeyhint="done"></label>
+          <div class="set-row set-row-static"><span>Email</span><span id="settings-email" class="set-email-val"></span></div>
         </div>
-        <div class="set-row"><span>Email</span><span id="settings-email" class="set-hint set-email-val"></span></div>
-        <button type="button" class="set-row set-row-action" id="set-change-photo">Change profile photo</button>
-      </div>
       </div>
       <div class="set-page" data-page="notifications" hidden>
         <h1 class="page-title set-page-title">Notifications</h1>
-      <div class="set-group" id="notif-group">
-        <div class="set-intro">
-          <b id="notif-title">New purchases and deposits</b>
-          <span id="notif-status">Get a heads-up when something new shows up in Activity.</span>
-        </div>
-        <button type="button" class="set-row set-row-action" id="notif-enable" hidden>Turn on for this device</button>
+        <p class="set-lead" id="notif-status">Get a heads-up when something new shows up in Activity.</p>
+      <div id="notif-group">
+        <button type="button" class="set-group set-row set-row-action" id="notif-enable" hidden>Turn on for this device</button>
         <div id="notif-options" hidden>
-          <label class="set-row">
-            <span>Purchases</span>
-            <input type="checkbox" id="notif-purchases" class="set-switch" role="switch">
-          </label>
-          <label class="set-row">
-            <span>Deposits</span>
-            <input type="checkbox" id="notif-deposits" class="set-switch" role="switch">
-          </label>
-          <label class="set-row">
-            <span class="set-row-text"><span>Card payments</span><span class="set-hint">Paying off a card or loan</span></span>
-            <input type="checkbox" id="notif-card-payments" class="set-switch" role="switch">
-          </label>
-          <label class="set-row">
-            <span class="set-row-text"><span>Transfers</span><span class="set-hint">Between your own accounts</span></span>
-            <input type="checkbox" id="notif-transfers" class="set-switch" role="switch">
-          </label>
-          <label class="set-row">
-            <span>Minimum amount</span>
-            <span class="notif-min"><span>$</span><input type="text" id="notif-min" class="app-input" inputmode="decimal" placeholder="Any" maxlength="8" aria-label="Minimum amount in dollars"></span>
-          </label>
-          <label class="set-row">
-            <span class="set-row-text"><span>Payments due</span><span class="set-hint">Cards and loans, 2 days before and on the day</span></span>
-            <input type="checkbox" id="notif-bills" class="set-switch" role="switch">
-          </label>
-          <label class="set-row">
-            <span class="set-row-text"><span>Quiet overnight</span><span class="set-hint">10 PM to 7 AM, then one summary</span></span>
-            <input type="checkbox" id="notif-quiet" class="set-switch" role="switch">
-          </label>
-          <div id="notif-devices"></div>
+          <div class="set-group">
+          <label class="set-row"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l1 12.5H4z"/><path d="M8.5 11V7a3.5 3.5 0 0 1 7 0v4"/></svg></span><span class="set-row-text"><span>Purchases</span></span><input type="checkbox" id="notif-purchases" class="set-switch" role="switch"></label>
+          <label class="set-row"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M7.5 10.5l4.5 4.5 4.5-4.5"/><path d="M4 16.5v3a1.5 1.5 0 0 0 1.5 1.5h13a1.5 1.5 0 0 0 1.5-1.5v-3"/></svg></span><span class="set-row-text"><span>Deposits</span></span><input type="checkbox" id="notif-deposits" class="set-switch" role="switch"></label>
+          <label class="set-row"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/></svg></span><span class="set-row-text"><span>Card payments</span><span class="set-hint">Paying off a card or loan</span></span><input type="checkbox" id="notif-card-payments" class="set-switch" role="switch"></label>
+          <label class="set-row"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h15M15.5 5l3.5 3.5L15.5 12"/><path d="M20 15.5H5M8.5 12L5 15.5 8.5 19"/></svg></span><span class="set-row-text"><span>Transfers</span><span class="set-hint">Between your own accounts</span></span><input type="checkbox" id="notif-transfers" class="set-switch" role="switch"></label>
+          <label class="set-row"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M7 12h10M10.5 17h3"/></svg></span><span class="set-row-text"><span>Minimum amount</span></span><span class="notif-min"><span>$</span><input type="text" id="notif-min" class="app-input" inputmode="decimal" placeholder="Any" maxlength="8" aria-label="Minimum amount in dollars"></span></label>
+          </div>
+          <div class="set-group">
+          <label class="set-row"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="12" cy="15" r="1.1" fill="currentColor" stroke="none"/></svg></span><span class="set-row-text"><span>Payments due</span><span class="set-hint">2 days before and on the day</span></span><input type="checkbox" id="notif-bills" class="set-switch" role="switch"></label>
+          <label class="set-row"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg></span><span class="set-row-text"><span>Quiet overnight</span><span class="set-hint">10 PM to 7 AM, then one summary</span></span><input type="checkbox" id="notif-quiet" class="set-switch" role="switch"></label>
+          </div>
+          <div class="set-group" id="notif-devices"></div>
         </div>
       </div>
       </div>
       <div class="set-page" data-page="home" hidden>
         <h1 class="page-title set-page-title">Home screen</h1>
+      <h2 class="set-heading">Order and hide accounts</h2>
+      <div class="set-group" id="account-order-list"></div>
       <div class="set-group">
-        <div class="set-intro">
-          <b>Order and hide accounts</b>
-          <span>Largest balance shows first. Open a group and drag <span class="set-intro-icon" aria-hidden="true">≡</span> to reorder, or tap the eye to hide one.</span>
-        </div>
-        <div id="account-order-list"></div>
         <label class="set-row">
-          <span class="set-row-text"><span>Include pending charges</span><span class="set-hint">Show what you can spend now, not just what’s posted.</span></span>
+          <span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span><span class="set-row-text"><span>Include pending charges</span><span class="set-hint">Show what you can spend now</span></span>
           <input type="checkbox" id="pref-after-pending" class="set-switch" role="switch">
         </label>
       </div>
@@ -561,14 +535,8 @@
       <div class="set-page" data-page="banks" hidden>
         <h1 class="page-title set-page-title">Bank connections</h1>
       <div class="set-group">
-        <ul class="set-intro set-bullets">
-          <li>Got a new card at a bank that’s already here? Tap <b>Manage</b> on that bank and check it. Don’t add the bank again.</li>
-          <li><b>Reconnect</b> just means the bank wants you to sign in again. Your history stays.</li>
-          <li><b>Disconnect</b> stops syncing. Choose <b>keep history</b>: if you add the bank back later, it merges in with no duplicates.</li>
-          <li>New transactions come in on their own, no refreshing needed.</li>
-        </ul>
         <div id="accounts-list" class="accounts-manage-list"></div>
-        <button id="btn-add-account" class="set-row set-row-action" type="button">+ Add an institution</button>
+        <button id="btn-add-account" class="set-row set-row-action" type="button"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span><span class="set-row-text">Add an institution</span></button>
       </div>
 
       <div id="closed-section" hidden>
@@ -577,6 +545,14 @@
           <div class="set-row"><span class="set-row-text"><span>History kept</span><span class="set-hint">Still in Activity, left out of Home totals.</span></span></div>
           <div id="closed-list"></div>
         </div>
+      </div>
+
+      <h2 class="set-heading">Good to know</h2>
+      <div class="fee-tips">
+        <p><b>New card at a bank that’s already here?</b>Tap Manage on that bank and check it. Don’t add the bank again.</p>
+        <p><b>Reconnect</b>The bank wants you to sign in again. Your history stays.</p>
+        <p><b>Disconnect</b>Stops syncing. Choose keep history: if you add the bank back later, it merges in with no duplicates.</p>
+        <p><b>No refreshing needed</b>New transactions come in on their own.</p>
       </div>
       </div>
       <div class="set-page" data-page="billing" hidden>
@@ -600,43 +576,30 @@
 
       <div class="set-page" data-page="cards" hidden>
         <h1 class="page-title set-page-title">Card designs and logos</h1>
-      <h2 class="set-heading">Card designs</h2>
       <div class="set-group">
-        <ul class="set-intro set-bullets">
-          <li>Banks don’t provide art for every card, so add your own for the newest, sharpest look.</li>
-          <li>Screenshot the card in Apple Wallet, tap <b>Upload</b>, then tap the account on Home to apply it.</li>
-        </ul>
-        <div class="set-row">
-          <span>Add a card design</span>
-          <button id="btn-add-card-design" class="btn-secondary-sm" type="button">Upload</button>
-        </div>
+        <div class="set-row set-row-static"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/></svg></span><span class="set-row-text"><span>Add a card design</span></span><button id="btn-add-card-design" class="set-act" type="button">Upload</button></div>
         <div id="card-designs-status" class="card-designs-status" hidden></div>
         <details class="set-disclosure" id="card-designs-details">
-          <summary class="set-row"><span>Saved designs</span><span class="set-disclosure-end"><span id="card-designs-count" class="set-hint"></span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></summary>
+          <summary class="set-row"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4 3.5 2.5L16 12l4.5 4"/></svg></span><span class="set-row-text">Saved designs</span><span class="set-disclosure-end"><span id="card-designs-count" class="set-hint"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></summary>
           <div id="card-designs-list" class="card-designs-grid"></div>
+        </details>
+        <details class="set-disclosure" id="custom-logos-details" hidden>
+          <summary class="set-row"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v9.5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V10"/><path d="M3 9l2-5h14l2 5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/></svg></span><span class="set-row-text">Saved logos</span><span class="set-disclosure-end"><span id="custom-logos-count" class="set-hint"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></summary>
+          <div id="custom-logos-list" class="mylogos"></div>
         </details>
         <input type="file" id="card-design-upload" accept="image/png,image/webp,image/jpeg" hidden>
       </div>
 
-      <h2 class="set-heading" id="section-my-logos">Your logos</h2>
-      <div class="set-group">
-        <ul class="set-intro set-bullets">
-          <li>logo.dev doesn’t know every store. Fix a missing one once and it sticks.</li>
-          <li>In Activity, open the transaction, tap its logo, then <b>Upload</b>.</li>
-        </ul>
-        <details class="set-disclosure" id="custom-logos-details" hidden>
-          <summary class="set-row"><span>Saved logos</span><span class="set-disclosure-end"><span id="custom-logos-count" class="set-hint"></span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></summary>
-          <div id="custom-logos-list" class="mylogos"></div>
-        </details>
+      <h2 class="set-heading">Good to know</h2>
+      <div class="fee-tips">
+        <p><b>Card designs</b>Banks don’t provide art for every card. Screenshot yours in Apple Wallet, tap Upload, then tap the account on Home to apply it.</p>
+        <p><b>Store logos</b>If one is missing, open the transaction in Activity, tap its logo, then Upload. Fix it once and it sticks.</p>
       </div>
       </div>
       <div class="set-page" data-page="security" hidden>
         <h1 class="page-title set-page-title">Sign-in and lock</h1>
       <div class="set-group">
-        <div class="set-row">
-          <span class="set-row-text"><span>Two-step sign-in</span><span class="set-hint" id="mfa-status">Off · a code from an authenticator app after your password</span></span>
-          <button type="button" id="btn-mfa-toggle" class="btn-secondary-sm">Turn on</button>
-        </div>
+        <div class="set-row set-row-static"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span><span class="set-row-text"><span>Two-step sign-in</span><span class="set-hint" id="mfa-status">Off · a code after your password</span></span><button type="button" id="btn-mfa-toggle" class="set-act">Turn on</button></div>
         <div class="mfa-warn" id="mfa-reset-warn" role="alert" hidden>
           <p class="mfa-warn-title">Two-step sign-in was turned off by a recovery</p>
           <p>When you set up two-step again, you must delete the old Alenjo entry in your authenticator app and add the new one. The old entry’s codes won’t work anymore.</p>
@@ -644,8 +607,9 @@
         </div>
         <div class="mfa-backup" id="mfa-backup" hidden>
           <button type="button" class="mfa-backup-head" id="mfa-backup-toggle" aria-expanded="false" aria-controls="mfa-backup-body">
-            <span class="set-row-text"><span>Backup codes</span><span class="set-hint">For when you can’t use your authenticator</span></span>
-            <svg class="mfa-backup-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+            <span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15.5" r="4.5"/><path d="M11.3 12.2L20 3.5M16.5 7l3 3"/></svg></span>
+            <span class="set-row-text"><span>Backup codes</span><span class="set-hint">If you lose your authenticator</span></span>
+            <svg class="mfa-backup-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
           </button>
           <div class="mfa-backup-body" id="mfa-backup-body" hidden>
             <p class="mfa-backup-note">Can’t get a code from your authenticator app? At sign-in, tap “Use a backup code” and enter any one of these. It turns two-step off so you can get back in. Then set it up again here and you’ll get 10 new codes. Copy them into Notes or Passwords so you have them if you need them.</p>
@@ -673,22 +637,15 @@
           <button type="button" id="mfa-enroll-verify" class="btn-primary">Turn on two-step sign-in</button>
           <button type="button" id="mfa-enroll-cancel" class="signin-link mfa-cancel">Cancel</button>
         </div>
-        <div class="set-row">
-          <span class="set-row-text"><span>Face ID sign-in</span><span class="set-hint" id="faceid-status">Not set up on this device</span></span>
-          <button type="button" id="btn-setup-faceid" class="btn-secondary-sm">Set up</button>
-        </div>
-        <label class="set-row">
-          <span class="set-row-text"><span>Ask for Face ID on open</span><span class="set-hint">Start Face ID as soon as the app opens</span></span>
-          <input type="checkbox" id="pref-auto-faceid" class="set-switch" role="switch">
-        </label>
-        <label class="set-row">
-          <span class="set-row-text"><span>Auto-lock</span><span class="set-hint">With Face ID set up, the app locks instead of signing you out</span></span>
-          <select id="pref-lock-minutes" class="set-select" aria-label="Auto-lock after">
+      </div>
+      <div class="set-group">
+        <div class="set-row set-row-static"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8V6A2.5 2.5 0 0 1 6 3.5h2M16 3.5h2A2.5 2.5 0 0 1 20.5 6v2M20.5 16v2a2.5 2.5 0 0 1-2.5 2.5h-2M8 20.5H6A2.5 2.5 0 0 1 3.5 18v-2"/><path d="M8.5 9v1.5M15.5 9v1.5M12 9v3.8h-1M9 15.8c1.7 1.4 4.3 1.4 6 0"/></svg></span><span class="set-row-text"><span>Face ID sign-in</span><span class="set-hint" id="faceid-status">Not set up on this device</span></span><button type="button" id="btn-setup-faceid" class="set-act">Set up</button></div>
+        <label class="set-row"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.8"/><path d="M9.8 12.2l1.6 1.6 2.9-3.2"/></svg></span><span class="set-row-text"><span>Ask for Face ID on open</span><span class="set-hint">As soon as the app opens</span></span><input type="checkbox" id="pref-auto-faceid" class="set-switch" role="switch"></label>
+        <label class="set-row"><span class="set-nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4M12 14.8v2.4"/></svg></span><span class="set-row-text"><span>Auto-lock</span><span class="set-hint">After you step away</span></span><span class="set-pick"><select id="pref-lock-minutes" aria-label="Auto-lock after">
             <option value="1">1 minute</option>
             <option value="5">5 minutes</option>
             <option value="15">15 minutes</option>
-          </select>
-        </label>
+          </select><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></label>
       </div>
       </div>
       <div class="set-page" data-page="founder" hidden>

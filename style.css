@@ -1527,11 +1527,9 @@ body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; colo
 .set-group { background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 10px 16px; box-sizing: border-box; width: 100%; border: none; background: transparent; color: var(--text); font: 400 0.9375rem 'Inter', sans-serif; text-align: left; text-decoration: none; cursor: pointer; }
 .set-group > .set-row:first-child, .set-group > .accounts-manage-list:first-child + .set-row:empty { border-top: none; }
-.set-row-stack { display: block; }
 .set-row-text { display: flex; flex-direction: column; gap: 2px; }
 .set-row-action { color: var(--accent); font-weight: 600; }
 .set-hint { font-size: 0.8125rem; color: var(--text-muted); }
-.set-label { font-size: 0.8125rem; font-weight: 500; color: var(--text-muted); }
 .set-switch { appearance: none; -webkit-appearance: none; width: 46px; height: 28px; flex-shrink: 0; border-radius: 14px; background: var(--switch-off); position: relative; cursor: pointer; transition: background 0.2s; }
 .set-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; border-radius: 12px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,0.2); transition: transform 0.2s; }
 .set-switch:checked { background: var(--accent); }
@@ -1540,9 +1538,21 @@ body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; colo
 .set-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .set-avatar-btn { display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: none; padding: 0; color: var(--accent); font: 500 0.8125rem 'Inter', sans-serif; cursor: pointer; }
 .set-avatar-btn .settings-avatar { width: 64px; height: 64px; border-radius: 50%; background-color: var(--bg-elevated); background-size: cover; background-position: center; }
-.set-profile-fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.set-name-row { display: flex; gap: 8px; }
-.set-name-row .app-input { flex: 1; min-width: 0; }
+.set-photo { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 4px auto 20px; padding: 4px 12px; border: none; background: none; color: var(--accent); font: 600 0.9375rem 'Inter', sans-serif; cursor: pointer; }
+.set-photo .settings-avatar { width: 96px; height: 96px; }
+/* Rows inside a Settings page: icon, label, then a text button, value or switch flush right */
+.set-row > .set-row-text { flex: 1; min-width: 0; }
+.set-page .set-group + .set-group { margin-top: 12px; }
+.set-lead { margin: -8px 4px 16px; font-size: 0.875rem; line-height: 1.45; color: var(--text-muted); }
+.set-act { flex-shrink: 0; min-height: 44px; margin: -6px 0; padding: 0; border: none; background: none; color: var(--accent); font: 600 0.9375rem 'Inter', sans-serif; cursor: pointer; }
+.set-act:disabled { opacity: 0.5; }
+.set-pick { flex-shrink: 0; display: inline-flex; align-items: center; position: relative; color: var(--text-muted); }
+.set-pick select { appearance: none; -webkit-appearance: none; min-height: 44px; margin: -6px 0; padding: 0 24px 0 0; border: none; background: transparent; color: inherit; font: 400 max(16px, 0.9375rem) 'Inter', sans-serif; text-align: right; text-align-last: right; cursor: pointer; }
+.set-pick select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.set-pick option { background: var(--sheet-bg); color: var(--text); }
+.set-pick svg { position: absolute; right: 0; pointer-events: none; }
+.set-row-static { cursor: default; }
+.set-row-static:active { background: transparent; }
 .set-signout { display: block; width: 100%; margin: 28px 0 24px; min-height: 52px; border-radius: 14px; color: var(--danger); font: 600 1rem 'Inter', sans-serif; cursor: pointer; }
 
 /* Banks: a plain vertical list instead of a swipe carousel */
@@ -1554,9 +1564,9 @@ body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; colo
 #tab-settings .settings-inst-logo { width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0; background-size: cover; background-color: var(--bg-elevated); }
 #tab-settings .settings-inst-name { font-size: 0.9375rem; font-weight: 600; color: var(--text); }
 #tab-settings .settings-inst-detail { font-size: 0.8125rem; color: var(--text-muted); }
-#tab-settings .settings-inst-actions { display: flex; gap: 6px; flex-shrink: 0; margin: 0; }
-#tab-settings .settings-inst-actions button { min-height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--text); font: 500 0.8125rem 'Inter', sans-serif; width: auto; }
-#tab-settings .settings-inst-actions .btn-disconnect-inst { color: var(--danger); }
+#tab-settings .settings-inst-actions { display: flex; align-items: center; gap: 14px; flex-shrink: 0; margin: 0; }
+#tab-settings .settings-inst-actions button { min-height: 44px; padding: 0; border: none; background: none; color: var(--accent); font: 600 0.875rem 'Inter', sans-serif; width: auto; }
+#tab-settings .settings-inst-actions .btn-disconnect-inst { color: var(--text-muted); font-weight: 500; }
 #tab-settings .accounts-manage-list > p { padding: 14px 16px; margin: 0; }
 #tab-settings .settings-institution { flex-direction: row; justify-content: space-between; text-align: left; }
 #tab-settings .settings-inst-top { justify-content: flex-start; }
@@ -1596,7 +1606,6 @@ body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; colo
 .lock-screen .login-title { font-size: 1.75rem; margin: 6px 0 0; }
 .lock-screen .login-subtitle { margin: 0 0 20px; }
 .lock-unlock { max-width: 320px; min-height: 52px; }
-.set-select { min-height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text); font: 500 0.875rem 'Inter', sans-serif; }
 
 /* Keep hidden cards hidden (the reset form only shows from a reset link) */
 .signin-card[hidden] { display: none !important; }
@@ -1604,7 +1613,7 @@ body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; colo
 .account-apy { font-size: 0.8125rem; color: var(--success); font-weight: 500; }
 .account-flag { align-self: flex-start; margin-top: 2px; font-size: 0.6875rem; font-weight: 600; color: var(--text-muted); background: var(--bg-elevated); padding: 2px 6px; border-radius: 4px; }
 /* Settings → Accounts */
-.acct-eye { min-width: 52px; }
+.acct-eye { flex-shrink: 0; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: none; border-radius: 22px; background: transparent; color: var(--text); cursor: pointer; }
 .set-empty { padding: 14px 16px; margin: 0; color: var(--text-muted); font-size: 0.875rem; }
 #apy-field[hidden] { display: none; }
 
@@ -1790,20 +1799,18 @@ input, select, textarea, .app-input { font-size: max(16px, 1rem); }
 /* Transaction note */
 .act-row-note { font-size: 0.75rem; color: var(--text-muted); font-style: italic; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
-/* Account order: eye + drag handle */
+/* Account order: name, then eye + drag handle */
 .acct-order-group { position: relative; }
-.acct-order-row { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 6px 0 4px; background: var(--bg-card); position: relative; transition: box-shadow 0.15s, background 0.15s; }
-.acct-order-group .acct-order-row:first-child { border-top: none; }
+.acct-order-row { display: flex; align-items: center; min-height: 56px; padding: 0 5px 0 16px; background: var(--group-bg); position: relative; transition: box-shadow 0.15s, background 0.15s; }
 .acct-order-row.is-hidden .acct-order-name > span:first-child { color: var(--text-muted); }
 .acct-order-row.dragging { z-index: 2; background: var(--bg-elevated); box-shadow: 0 8px 24px rgba(0,0,0,0.25); border-radius: 10px; transition: none; }
-.acct-order-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.acct-order-name > span:first-child { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acct-order-name { flex: 1; min-width: 0; margin-right: 8px; display: flex; flex-direction: column; gap: 2px; font-size: 0.9375rem; }
+.acct-order-name > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .acct-eye { flex-shrink: 0; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: none; border-radius: 22px; background: transparent; color: var(--accent); cursor: pointer; }
 .acct-order-row.is-hidden .acct-eye { color: var(--text-muted); }
 .acct-handle { flex-shrink: 0; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--text-muted); cursor: grab; touch-action: none; border-radius: 10px; }
 .acct-handle:active { cursor: grabbing; }
 .acct-handle:focus-visible { outline: 2px solid var(--accent); }
-.acct-order-kind { padding: 12px 14px 4px; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); }
 
 /* Card designs: compact disclosure */
 .set-disclosure[hidden] { display: none; }
@@ -1832,7 +1839,7 @@ input, select, textarea, .app-input { font-size: max(16px, 1rem); }
 .info-panel { position: fixed; inset: 0; z-index: 2500; display: flex; flex-direction: column; background: var(--bg); transform: translateX(100%); transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
 .info-panel.open { transform: none; }
 .info-panel[hidden] { display: none; }
-.info-bar { display: flex; align-items: center; min-height: 52px; padding: env(safe-area-inset-top) 8px 0; border-bottom: 1px solid var(--border); background: var(--bg); }
+.info-bar { display: flex; align-items: center; min-height: 52px; padding: env(safe-area-inset-top) 8px 0; background: var(--bg); }
 .info-back { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 10px 0 4px; border: none; background: transparent; color: var(--accent); font: 500 1rem 'Inter', sans-serif; cursor: pointer; }
 #info-frame { flex: 1; width: 100%; border: 0; background: var(--bg); opacity: 0; transition: opacity 0.15s; }
 #info-frame.loaded { opacity: 1; }
@@ -1842,7 +1849,7 @@ input, select, textarea, .app-input { font-size: max(16px, 1rem); }
   .info-panel.open { opacity: 1; }
   .info-panel .info-bar, .info-panel #info-frame { width: min(860px, 100%); }
   .info-panel .info-bar { border: 1px solid var(--border); border-bottom: none; border-radius: 16px 16px 0 0; padding-top: 0; }
-  .info-panel #info-frame { flex: 0 1 auto; height: min(820px, calc(100vh - 116px)); border: 1px solid var(--border); border-top: 1px solid var(--border); border-radius: 0 0 16px 16px; box-shadow: 0 24px 60px rgba(0,0,0,0.3); }
+  .info-panel #info-frame { flex: 0 1 auto; height: min(820px, calc(100vh - 116px)); border: 1px solid var(--border); border-top: none; border-radius: 0 0 16px 16px; box-shadow: 0 24px 60px rgba(0,0,0,0.3); }
 }
 
 /* Amount colors: out = red, in = green, pending = orange until it posts */
@@ -1879,9 +1886,11 @@ input, select, textarea, .app-input { font-size: max(16px, 1rem); }
 #logo-reset { display: block; margin: 10px auto 0; min-height: 40px; font-size: 0.8125rem; }
 #logo-reset[hidden] { display: none; }
 /* Accounts: each group folds behind a chevron */
-.acct-order-sec > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 0 14px; cursor: pointer; }
+.acct-order-sec > summary { list-style: none; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px; box-sizing: border-box; font-size: 0.9375rem; cursor: pointer; }
+.acct-order-sec > summary .set-row-text { flex: 1; }
+.acct-order-sec[open] > summary .set-row-text { font-weight: 600; }
 .acct-order-sec > summary::-webkit-details-marker { display: none; }
-.acct-order-count { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; text-transform: none; letter-spacing: 0; }
+.acct-order-count { display: inline-flex; align-items: center; gap: 8px; color: var(--text-muted); }
 .acct-order-count svg { transition: transform 0.2s; }
 .acct-order-sec[open] .acct-order-count svg { transform: rotate(180deg); }
 /* From the founder */
@@ -1918,10 +1927,6 @@ input, select, textarea, .app-input { font-size: max(16px, 1rem); }
 body.update-required { overflow: hidden; }
 @keyframes update-in { from { opacity: 0; } to { opacity: 1; } }
 /* Settings: "Home screen" intro */
-.set-intro { display: flex; flex-direction: column; gap: 3px; padding: 14px 16px 12px; }
-.set-intro b { font-size: 0.9375rem; font-weight: 600; }
-.set-intro > span { font-size: 0.8125rem; color: var(--text-muted); line-height: 1.45; }
-.set-intro-icon { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 20px; padding: 0 4px; border-radius: 6px; background: var(--bg-elevated); color: var(--text); font-weight: 700; }
 
 /* Delete account */
 .set-delete-link { display: block; margin: 10px auto 24px; min-height: 44px; padding: 0 16px; border: none; background: transparent; color: var(--danger); font: 500 0.875rem 'Inter', sans-serif; cursor: pointer; }
@@ -1944,7 +1949,7 @@ body.update-required { overflow: hidden; }
 .account-apy .apy-est { color: var(--text-muted); font-weight: 400; }
 
 /* Footer under each reorder group: says how it's sorted, offers going back to balance order */
-.acct-order-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 14px; font-size: 0.8125rem; color: var(--text-muted); }
+.acct-order-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 16px 4px; font-size: 0.8125rem; color: var(--text-muted); }
 .acct-order-reset { min-height: 44px; padding: 0 2px; background: none; border: 0; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
 
 /* Your own logos: contained (not cropped), on the card colour so transparent PNGs look right */
@@ -2062,12 +2067,14 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 #notif-group .notif-min .app-input:focus { outline: none; box-shadow: none; background: transparent; }
 #notif-group .notif-min .app-input::placeholder { color: var(--text-muted); opacity: 1; }
 #notif-options[hidden], #notif-enable[hidden] { display: none; }
-.notif-device { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 10px 16px; }
+.notif-device { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 16px; }
+.notif-device .set-row-text { flex: 1; min-width: 0; font-size: 0.9375rem; }
 .notif-device .set-hint { display: block; }
 .notif-device-actions { display: flex; gap: 14px; flex: 0 0 auto; }
 .notif-device button { min-height: 44px; padding: 0 2px; border: none; background: none; font: 500 0.9375rem 'Inter', sans-serif; cursor: pointer; }
 .notif-test { color: var(--accent); }
 .notif-remove { color: var(--text-muted); }
+#notif-enable { min-height: 52px; margin-bottom: 12px; }
 
 /* ================================
    SETTINGS: compact list + pages
@@ -2080,7 +2087,7 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .set-edit-profile { flex-shrink: 0; min-height: 36px; padding: 0 16px; border-radius: 18px; border: none; background: var(--accent-subtle); color: var(--accent); font: 600 0.875rem 'Inter', sans-serif; cursor: pointer; }
 .set-profile-card + .set-nav-group { margin-top: 12px; }
 .set-nav-group + .set-nav-group { margin-top: 12px; }
-.set-email-val { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.set-email-val { color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .set-nav { display: flex; align-items: center; width: 100%; padding: 8px 14px; box-sizing: border-box; border: none; background: transparent; color: var(--text); font: 400 0.9375rem 'Inter', sans-serif; text-align: left; text-decoration: none; cursor: pointer; }
 .set-nav:first-child { border-top: none; }
 .set-nav-icon { flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: var(--accent-subtle); color: var(--accent); }
@@ -2092,7 +2099,8 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .set-page[hidden], #set-main[hidden] { display: none; }
 .set-back { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin: 0 0 0 -8px; padding: 0 8px 0 0; border: none; background: none; color: var(--accent); font: 500 1rem 'Inter', sans-serif; cursor: pointer; }
 .set-page .set-heading:first-of-type { margin-top: 4px; }
-.set-page .set-group + .set-heading { margin-top: 20px; }
+.set-page .set-group + .set-heading, .set-page #closed-section + .set-heading { margin-top: 24px; }
+#closed-section:not([hidden]) { margin-top: 24px; }
 
 /* Logo / card art sit level with the account name, and never make the card taller */
 .account-apy { column-gap: 6px; }
@@ -2112,11 +2120,7 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .theme-prev-adaptive { background: linear-gradient(135deg, #E6E2D8 50%, #1C1B17 50%); }
 .theme-prev-adaptive i { background: #8E887B; }
 
-.set-intro + .set-row, .set-intro + .set-disclosure { border-top: none; }
 
-.set-bullets { margin: 0; padding: 12px 16px 12px 32px; display: flex; flex-direction: column; gap: 5px; font-size: 0.8125rem; line-height: 1.4; color: var(--text-muted); }
-.set-bullets li::marker { color: var(--accent); }
-.set-bullets b { color: var(--text); font-weight: 600; font-size: inherit; }
 
 /* Settings header: title (or back) in place of the photo and name */
 .header-title, .header-back { display: none; }
@@ -2395,7 +2399,7 @@ html.boot-locked #screen-login { visibility: hidden; }
 .mfa-backup-input { text-align: center; font: 600 1.375rem ui-monospace, 'SF Mono', Menlo, monospace !important; letter-spacing: 0.08em !important; text-transform: uppercase; }
 .mfa-backup-input::placeholder { font: 400 1rem 'Inter', sans-serif; letter-spacing: normal; text-transform: none; color: var(--text-muted); }
 /* Settings */
-.mfa-backup { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 16px; }
+.mfa-backup { display: flex; flex-direction: column; gap: 10px; padding: 10px 16px; }
 .mfa-backup-head { gap: 12px; }
 .mfa-backup-note { margin: 0; font-size: 0.8125rem; line-height: 1.45; color: var(--text-muted); }
 .mfa-backup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -2413,7 +2417,7 @@ html.boot-locked #screen-login { visibility: hidden; }
 .mfa-warn .mfa-warn-title { font-weight: 600; font-size: 0.9375rem; }
 
 /* Backup codes: a tap-to-open row */
-.mfa-backup-head { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0; border: none; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.mfa-backup-head { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0; border: none; background: transparent; color: var(--text); font: 400 0.9375rem 'Inter', sans-serif; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .mfa-backup-chev { color: var(--text-muted); transition: transform 0.2s ease; }
 .mfa-backup-head[aria-expanded="true"] .mfa-backup-chev { transform: rotate(180deg); }
 .mfa-backup-body { display: flex; flex-direction: column; gap: 10px; }
@@ -2422,7 +2426,6 @@ html.boot-locked #screen-login { visibility: hidden; }
 /* Backup codes row matches the other Settings rows; three actions */
 .mfa-backup-head .set-row-text { flex: 1; min-width: 0; }
 .mfa-backup-head .mfa-backup-chev { flex: none; margin-left: 12px; }
-.mfa-backup-head { margin: -4px 0; }
 .mfa-backup-actions .mfa-backup-new { grid-column: 1 / -1; }
 .mfa-backup-btn { padding: 0 10px; line-height: 1.2; }
 
@@ -2599,7 +2602,7 @@ html.boot-locked #screen-login { visibility: hidden; }
 /* Settings: named groups, value on the right */
 .set-nav-end { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 #set-main .set-heading { margin: 22px 4px 8px; }
-.set-intro { padding-bottom: 6px; }
+
 
 /* Plaid fees: the total first, then what each bank adds to it */
 .fee-hero { display: flex; flex-direction: column; align-items: center; padding: 14px 0 22px; text-align: center; }
@@ -2621,7 +2624,6 @@ html.boot-locked #screen-login { visibility: hidden; }
 .fee-tips b { display: block; margin-bottom: 2px; font-size: 0.9375rem; font-weight: 500; color: var(--text); }
 
 .set-page[data-page="billing"] .set-heading:nth-of-type(n) { margin-top: 24px; }
-.acct-order-row { background: var(--group-bg); }
 
 /* First run: what Alenjo is and isn't, one button, and a way to look around first */
 #connect-cta { max-width: 520px; margin: 12px auto 0; padding: 0; text-align: left; }
