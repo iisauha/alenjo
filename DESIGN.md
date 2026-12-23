@@ -259,11 +259,14 @@ Each component lists its look, its states, and the rules that keep it consistent
 - Pressed: background `--text` at 5%.
 - A two-line row puts a 13px muted hint under the label.
 - On the pages inside Settings a row starts with the 30px icon tile (`.set-nav-icon`), one plain line
-  icon that says what the row is. Profile and lists of accounts or banks have none.
+  icon that says what the row is. Profile has none; accounts show their
+  card art, or the bank's logo when there is none (`accountBadge`).
 - A text button in a row (`.set-act`: "Turn off", "Upload") is `--accent` 600, flush right, no box.
   A small choice (`.set-pick`) is the muted value with a chevron.
 - Related rows share a group, groups sit 12px apart. Longer help goes under the rows in a "Good to
   know" card (`.fee-tips`), never above them.
+- Buttons beside a bank (Manage, Disconnect) are outlined pills like "All accounts" in Activity.
+  Disconnect is `--danger`, since it's rarely what you want.
 - The name on Profile saves when you leave the field. There is no Save button.
 
 ### Info pages (FAQs, Privacy, Security)

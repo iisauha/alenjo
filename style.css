@@ -1564,9 +1564,11 @@ body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; colo
 #tab-settings .settings-inst-logo { width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0; background-size: cover; background-color: var(--bg-elevated); }
 #tab-settings .settings-inst-name { font-size: 0.9375rem; font-weight: 600; color: var(--text); }
 #tab-settings .settings-inst-detail { font-size: 0.8125rem; color: var(--text-muted); }
-#tab-settings .settings-inst-actions { display: flex; align-items: center; gap: 14px; flex-shrink: 0; margin: 0; }
-#tab-settings .settings-inst-actions button { min-height: 44px; padding: 0; border: none; background: none; color: var(--accent); font: 600 0.875rem 'Inter', sans-serif; width: auto; }
-#tab-settings .settings-inst-actions .btn-disconnect-inst { color: var(--text-muted); font-weight: 500; }
+/* Outlined pills, the same as "All accounts" in Activity. Disconnect is red: not something you do often. */
+#tab-settings .settings-inst-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin: 0; }
+#tab-settings .settings-inst-actions button { min-height: 36px; padding: 0 11px; border: 1px solid color-mix(in srgb, var(--text) 24%, transparent); border-radius: 18px; background: transparent; color: var(--text); font: 600 0.8125rem 'Inter', sans-serif; width: auto; }
+#tab-settings .settings-inst-actions .btn-disconnect-inst { border-color: color-mix(in srgb, var(--danger) 45%, transparent); color: var(--danger); }
+#tab-settings .settings-inst-actions .btn-reconnect-inst { border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); }
 #tab-settings .accounts-manage-list > p { padding: 14px 16px; margin: 0; }
 #tab-settings .settings-institution { flex-direction: row; justify-content: space-between; text-align: left; }
 #tab-settings .settings-inst-top { justify-content: flex-start; }
@@ -1575,7 +1577,8 @@ body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; colo
 #tab-settings { padding-bottom: 96px; }
 #tab-settings .settings-inst-top { overflow: hidden; }
 #tab-settings .settings-inst-info { flex: 1; overflow: hidden; }
-#tab-settings .settings-inst-name, #tab-settings .settings-inst-detail { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tab-settings .settings-inst-name, #tab-settings .settings-inst-detail { display: block; max-width: 100%; }
+#tab-settings .settings-inst-name { line-height: 1.25; white-space: normal; }
 
 /* Calmer sign-in: anchored to the top so the keyboard and Face ID sheet
    don't re-center it, and a soft fade between screens */
@@ -1799,16 +1802,18 @@ input, select, textarea, .app-input { font-size: max(16px, 1rem); }
 /* Transaction note */
 .act-row-note { font-size: 0.75rem; color: var(--text-muted); font-style: italic; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
-/* Account order: name, then eye + drag handle */
+/* Account order: card art or bank logo, name, then eye + drag handle */
 .acct-order-group { position: relative; }
-.acct-order-row { display: flex; align-items: center; min-height: 56px; padding: 0 5px 0 16px; background: var(--group-bg); position: relative; transition: box-shadow 0.15s, background 0.15s; }
+.acct-order-row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 0 5px 0 16px; background: var(--group-bg); position: relative; transition: box-shadow 0.15s, background 0.15s; }
 .acct-order-row.is-hidden .acct-order-name > span:first-child { color: var(--text-muted); }
 .acct-order-row.dragging { z-index: 2; background: var(--bg-elevated); box-shadow: 0 8px 24px rgba(0,0,0,0.25); border-radius: 10px; transition: none; }
-.acct-order-name { flex: 1; min-width: 0; margin-right: 8px; display: flex; flex-direction: column; gap: 2px; font-size: 0.9375rem; }
+.acct-order-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 0.9375rem; }
 .acct-order-name > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .acct-eye { flex-shrink: 0; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: none; border-radius: 22px; background: transparent; color: var(--accent); cursor: pointer; }
 .acct-order-row.is-hidden .acct-eye { color: var(--text-muted); }
 .acct-handle { flex-shrink: 0; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--text-muted); cursor: grab; touch-action: none; border-radius: 10px; }
+.acct-order-row .acct-handle { margin-left: -12px; }
+.acct-order-row.is-hidden .acct-row-badge { opacity: 0.45; }
 .acct-handle:active { cursor: grabbing; }
 .acct-handle:focus-visible { outline: 2px solid var(--accent); }
 
@@ -2547,12 +2552,12 @@ html.boot-locked #screen-login { visibility: hidden; }
 @media (hover: hover) { .acct-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent); } }
 .acct-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .acct-row-badge { flex: none; display: flex; justify-content: center; width: 52px; }
-:is(.acct-row, .acct-card) .acct-badge { width: 40px; height: 40px; border-radius: 11px; margin: 0; }
-:is(.acct-row, .acct-card) :is(.acct-badge-art, .acct-badge.acct-badge-bank) { width: 52px; height: 33px; margin: 0; }
-:is(.acct-row, .acct-card) .acct-badge-art { border-radius: 0; }
-:is(.acct-row, .acct-card) .acct-badge-bank { border-radius: 5px; }
-:is(.acct-row, .acct-card) .acct-bank-logo { top: 4px; left: 4px; width: 13px; height: 13px; border-radius: 3px; }
-:is(.acct-row, .acct-card) .acct-bank-mask { left: 5px; bottom: 4px; font-size: 7px; }
+:is(.acct-row, .acct-card, .acct-order-row) .acct-badge { width: 40px; height: 40px; border-radius: 11px; margin: 0; }
+:is(.acct-row, .acct-card, .acct-order-row) :is(.acct-badge-art, .acct-badge.acct-badge-bank) { width: 52px; height: 33px; margin: 0; }
+:is(.acct-row, .acct-card, .acct-order-row) .acct-badge-art { border-radius: 0; }
+:is(.acct-row, .acct-card, .acct-order-row) .acct-badge-bank { border-radius: 5px; }
+:is(.acct-row, .acct-card, .acct-order-row) .acct-bank-logo { top: 4px; left: 4px; width: 13px; height: 13px; border-radius: 3px; }
+:is(.acct-row, .acct-card, .acct-order-row) .acct-bank-mask { left: 5px; bottom: 4px; font-size: 7px; }
 .acct-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 :is(.acct-row, .acct-card) .account-name { font-size: 0.9375rem; font-weight: 500; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :is(.acct-row, .acct-card) :is(.account-sub, .account-apy) { font-size: 0.8125rem; line-height: 1.3; }
