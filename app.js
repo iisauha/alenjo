@@ -6097,7 +6097,7 @@ async function loadTransactions() {
   }
 
   // Load user actions and ignore rules
-  var actionsResult = await fetchAllRows(function() { return sb.from('transaction_actions').select('transaction_id, action_type, split_ways, split_portion, amount_override, amount_fixed, category_override, nickname, note, date_override, logo_override, category_parts').order('transaction_id'); });
+  var actionsResult = await fetchAllRows(function() { return sb.from('transaction_actions').select('transaction_id, action_type, split_ways, split_portion, amount_override, amount_fixed, category_override, nickname, note, date_override, logo_override, category_parts, venmo_request').order('transaction_id'); });
   txActions = {};
   if (actionsResult.data) {
     actionsResult.data.forEach(function(a) { txActions[a.transaction_id] = a; });
@@ -7378,7 +7378,7 @@ function baseCategory(cat) {
   return cat;
 }
 // Money moved between your own accounts or to pay a card isn't spending
-// Split a purchase, then ask for the rest on Venmo: opens Venmo (app on iPhone) with a request
+// Split a purchase, then ask for the rest on Venmo: opens Venmo (the app on a phone) with a request
 // for the amount and the store as the note; you pick who in Venmo. Even split: each person's
 // share. Custom split: what you didn't keep.
 function venmoAsk(tx) {
@@ -7394,11 +7394,14 @@ function venmoAsk(tx) {
   }
   return venmoLink(tx, ask, each);
 }
+var VENMO_APP = /iPhone|iPad|iPod|Android/.test(navigator.userAgent);
 function venmoLink(tx, ask, each) {
   var action = txActions[tx.id] || {};
   if (!(ask >= 0.01)) return null;
   var note = String(action.nickname || tx.merchant_name || tx.name || 'Split').slice(0, 80);
-  return { url: 'https://venmo.com/?txn=charge&amount=' + ask.toFixed(2) + '&note=' + encodeURIComponent(note), text: 'Request ' + formatMoney(ask) + (each ? ' each' : '') + ' on Venmo' };
+  var q = 'txn=charge&amount=' + ask.toFixed(2) + '&note=' + encodeURIComponent(note), web = 'https://venmo.com/?' + q;
+  // On a phone, straight to the app: from a Home Screen app, venmo.com opens as a web page first
+  return { url: VENMO_APP ? 'venmo://paycharge?recipients=&' + q : web, web: web, amount: ask, each: !!each, text: 'Request ' + formatMoney(ask) + (each ? ' each' : '') + ' on Venmo' };
 }
 function isTransferCategory(name) {
   return name === 'Transfers in' || name === 'Transfers out' || name === 'Loan & card payments';
@@ -7595,7 +7598,7 @@ function renderTxSheet() {
   $('#txs-reimb').checked = a.action_type === 'reimbursed';
   $('#txs-ignore-sub').textContent = txIsTransfer(tx) ? 'Transfers are already out of every total' : 'Stays in the list, out of every total';
   $('#txs-reimb-sub').textContent = income ? 'This is someone paying you back' : 'Someone paid you back for all of it';
-  var changed = ['action_type', 'split_ways', 'split_portion', 'amount_override', 'amount_fixed', 'category_override', 'nickname', 'date_override', 'note', 'logo_override'].some(function(k) { return a[k] != null && a[k] !== ''; }) || cp.length > 0;
+  var changed = ['action_type', 'split_ways', 'split_portion', 'amount_override', 'amount_fixed', 'category_override', 'nickname', 'date_override', 'note', 'logo_override', 'venmo_request'].some(function(k) { return a[k] != null && a[k] !== ''; }) || cp.length > 0;
   $('#txs-undo-all').hidden = !changed;
   $('#btn-delete-tx').hidden = tx.id.indexOf('manual_') !== 0;
 
@@ -7610,6 +7613,7 @@ function txIsTransfer(tx) { var eff = getEffectiveTx(tx); return !eff.excluded &
 // ---- Saving ----
 function sameTxVal(k, a, b) {
   if (k === 'category_parts') return partsKey({ category_parts: a }) === partsKey({ category_parts: b });
+  if (k === 'venmo_request') return JSON.stringify(a || null) === JSON.stringify(b || null);
   if (a == null || a === '') a = null;
   if (b == null || b === '') b = null;
   if (a === null || b === null) return a === b;
@@ -7782,11 +7786,21 @@ function partError() {
   return v == null ? '' : isNaN(v) ? 'Enter an amount' : v > partTotal() + 0.004 ? 'Can’t be more than ' + formatMoney(partTotal()) : '';
 }
 function openSplit() {
-  partBack = actionTx.amount > 0 && txAct().amount_override != null; partWays = partPick = 0; partDirty = false;
+  partBack = actionTx.amount > 0 && txAct().amount_override != null; partWays = partPick = 0; partDirty = false; venmoMissed = false; clearTimeout(venmoTimer);
   $('#txs-body').innerHTML = '';
 }
+// The link, and a switch for whether you've asked. Alenjo can't see what happens in Venmo, so
+// opening it counts as asking, and the switch is there to take that back. It remembers the amount
+// and day you asked, even if the split changes later.
+var venmoMissed = false, venmoTimer = null;   // the app didn't open (not installed): offer the website
 function venmoRow(ask) {
-  return ask ? '<a class="txs-venmo" target="_blank" rel="noopener" href="' + esc(ask.url) + '"><span class="txs-venmo-mark" aria-hidden="true">V</span><span>' + esc(ask.text) + '</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg></a>' : '';
+  if (!ask) return '';
+  var was = txAct().venmo_request;
+  return '<div class="txs-group txs-ask"><a class="txs-venmo" data-venmo' + (VENMO_APP ? '' : ' target="_blank" rel="noopener"') + ' href="' + esc(ask.url) + '"><span class="txs-venmo-mark" aria-hidden="true">V</span><span>' + esc(ask.text) + '</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg></a>' +
+    '<label class="txs-row txs-field"><span class="txs-choice-text">Requested<small>' +
+      (was ? formatMoney(+was.amount) + (was.each ? ' each' : '') + ' on ' + formatLiabDate(was.on) : 'Turns on when you open Venmo') +
+    '</small></span><input type="checkbox" class="set-switch" role="switch" id="txs-asked" data-amount="' + ask.amount + '"' + (ask.each ? ' data-each' : '') + (was ? ' checked' : '') + '></label>' +
+    (venmoMissed ? '<a class="txs-row" data-venmo target="_blank" rel="noopener" href="' + esc(ask.web) + '"><span class="txs-choice-text is-link">Venmo didn’t open? Use the website</span></a>' : '') + '</div>';
 }
 // Lines in the breakdown have their own splits: say what that adds up to, and where to change it
 function renderSplitFromParts() {
@@ -7838,9 +7852,11 @@ function renderPart() {
   else math.innerHTML = 'of ' + formatMoney(total) + ' · ' + (tx.amount < 0 ? 'the rest is ' : partBack ? 'your part is ' : 'you’re owed ') + '<b>' + formatMoney(other) + '</b>';
   // Either way you can ask for it: the rest of a split, or the amount given back if it hasn't come yet
   var ask = err || all || tx.amount < 0 ? null : partBack ? (getEffectiveTx(tx).excluded ? null : venmoLink(tx, shown, false)) : typed ? venmoLink(tx, other, false) : venmoAsk(tx);
-  $('#txs-owed').innerHTML = venmoRow(ask);
+  // Only when it changes: putting the keyboard away redraws, and that would swallow the tap that did it
+  var row = venmoRow(ask), owed = $('#txs-owed');
+  if (owed._html !== row) { owed._html = row; owed.innerHTML = row; }
 }
-function savePart(share, ways) {
+function savePart(share, ways, more) {
   var a = txAct(), all = share >= partTotal() - 0.004, upd = { split_ways: null, split_portion: null, amount_override: null };
   partDirty = false; partWays = all ? 0 : ways || 0;
   if (!all) {
@@ -7849,6 +7865,9 @@ function savePart(share, ways) {
     else if (ways) upd.split_ways = ways;
     else upd.split_portion = share;
   }
+  // Nothing is owed any more, so there's no request to remember
+  if (all) upd.venmo_request = null;
+  Object.assign(upd, more);
   // One answer for the whole purchase replaces splits on each part of a breakdown
   if (hasPartSplits(a)) upd.category_parts = partsWithoutSplits(a);
   saveTx(upd, all ? 'All of it counts' : upd.split_ways ? 'Split ' + ways + ' ways' : 'Your part is ' + formatMoney(share), true);
@@ -7859,6 +7878,13 @@ function commitPart() {
   if (partRaw() != null) savePart(partShare(), null);
   partDirty = false;
   return true;
+}
+// Asked for on Venmo, or not. An amount typed but not saved yet is saved with it.
+function setAsked(on) {
+  var d = $('#txs-asked').dataset;
+  var asked = { venmo_request: on ? { on: new Date().toLocaleDateString('en-CA'), amount: +d.amount, each: 'each' in d } : null };
+  if ($('#txs-part-amt') && partRaw() != null && !partError()) savePart(partShare(), null, asked);
+  else saveTx(asked, on ? 'Marked as requested' : 'Not requested', true);
 }
 // An even share, of whichever the switch says: puts the keyboard away and saves
 function pickWays(n) {
@@ -7965,10 +7991,21 @@ function pickWays(n) {
       sheet.style.bottom = sheet.style.top ? -visualViewport.offsetTop + 'px' : '';
     });
   });
-  // The request leaves the app, so what you typed is saved first
-  body.addEventListener('click', function(e) { if (e.target.closest('.txs-venmo')) setTimeout(function() { if (actionTx && txPage === 'split') commitPart(); }, 0); });
+  // The request leaves the app, so it's marked (and what you typed saved) right away
+  body.addEventListener('click', function(e) {
+    var link = e.target.closest('[data-venmo]');
+    if (!link) return;
+    var toApp = link.protocol === 'venmo:';
+    clearTimeout(venmoTimer);
+    setTimeout(function() { if (actionTx && txPage === 'split' && $('#txs-asked')) setAsked(true); }, 0);
+    if (toApp) venmoTimer = setTimeout(function() { venmoMissed = true; if (actionTx && txPage === 'split') renderTxSheet(); }, 2500);
+  });
+  // Alenjo went behind something: Venmo opened
+  window.addEventListener('blur', function() { clearTimeout(venmoTimer); });
+  document.addEventListener('visibilitychange', function() { if (document.hidden) clearTimeout(venmoTimer); });
   body.addEventListener('change', function(e) {
     if (e.target.id === 'txs-more') pickWays(+e.target.value);
+    if (e.target.id === 'txs-asked' && actionTx) setAsked(e.target.checked);
   });
   // Return is the same as Done
   body.addEventListener('keydown', function(e) {
@@ -8523,11 +8560,12 @@ async function saveMultiAction(txId, updates, opts) {
     note: updates.hasOwnProperty('note') ? updates.note : (existing.note != null ? existing.note : null),
     date_override: updates.hasOwnProperty('date_override') ? updates.date_override : (existing.date_override != null ? existing.date_override : null),
     logo_override: updates.hasOwnProperty('logo_override') ? updates.logo_override : (existing.logo_override != null ? existing.logo_override : null),
-    category_parts: updates.hasOwnProperty('category_parts') ? updates.category_parts : (existing.category_parts != null ? existing.category_parts : null)
+    category_parts: updates.hasOwnProperty('category_parts') ? updates.category_parts : (existing.category_parts != null ? existing.category_parts : null),
+    venmo_request: updates.hasOwnProperty('venmo_request') ? updates.venmo_request : (existing.venmo_request != null ? existing.venmo_request : null)
   };
   if (row.category_parts && !categoryParts(row).length) row.category_parts = null;
   // Nothing left to remember: remove the record instead of saving an empty one
-  var hasAny = ['action_type','split_ways','split_portion','amount_override','amount_fixed','category_override','nickname','note','date_override','logo_override','category_parts'].some(function(k) { return row[k] != null && row[k] !== ''; });
+  var hasAny = ['action_type','split_ways','split_portion','amount_override','amount_fixed','category_override','nickname','note','date_override','logo_override','category_parts','venmo_request'].some(function(k) { return row[k] != null && row[k] !== ''; });
   if (!hasAny) {
     if (!opts.quiet) showToast('Saved');
     clearTxAction(txId);

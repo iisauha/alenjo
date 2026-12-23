@@ -86,7 +86,7 @@ and writes need a session that passed two-step sign-in. The main tables:
 | `plaid_link_sessions` | Plaid Link sessions in progress (connect or reconnect). |
 | `accounts` | Each account: name, number and balances (encrypted, as Plaid sent them), your nickname, order, totals choice, card design, sign-up bonus and "counts from". |
 | `synced_transactions` | Transactions from Plaid (a posted one is kept, and still counts, if Plaid later removes it; `removed_at` is no longer used). |
-| `transaction_actions` | Your edits to one transaction: category, name, logo, amount (`amount_fixed`, the full amount corrected by hand; `amount_override` is your part once some was given back), date, split, breakdown by category (`category_parts`: `{category, amount, ways?}` per part, plus `{rest: true, ways}` when the rest is split), reimbursed, ignored, note. |
+| `transaction_actions` | Your edits to one transaction: category, name, logo, amount (`amount_fixed`, the full amount corrected by hand; `amount_override` is your part once some was given back), date, split, breakdown by category (`category_parts`: `{category, amount, ways?}` per part, plus `{rest: true, ways}` when the rest is split), reimbursed, ignored, note, and whether you asked for the rest on Venmo (`venmo_request`: `{on, amount, each}`). |
 | `user_category_map` | Your renamed, deleted and added categories. |
 | `category_budgets` | Monthly budgets per category, money out and money in. |
 | `liabilities` | Card and loan details from Plaid Liabilities (due dates, minimums, rates). |

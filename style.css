@@ -2459,6 +2459,9 @@ html.boot-locked #screen-login { visibility: hidden; }
 /* Request your share of a split on Venmo */
 .txs-venmo { display: flex; align-items: center; gap: 12px; min-height: 52px; margin: 12px 0 0; padding: 0 16px; border-radius: 14px; background: var(--group-bg); color: var(--text); font-weight: 600; text-decoration: none; -webkit-tap-highlight-color: transparent; }
 .txs-venmo[hidden] { display: none; }
+.txs-ask { margin-top: 12px; }
+.txs-ask .txs-venmo { margin: 0; padding: 0 12px; background: none; }
+.txs-ask a { text-decoration: none; }
 .txs-venmo:active { opacity: 0.7; }
 .txs-venmo svg { margin-left: auto; color: var(--text-muted); }
 .txs-venmo-mark { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; background: #3D95CE; color: #FFFFFF; font-weight: 800; font-style: italic; font-size: 16px; }
