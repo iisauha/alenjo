@@ -208,7 +208,7 @@ Motion is short and quiet. It shows where something came from; it never decorate
 | Popup as a phone sheet, side pages | 0.28 to 0.35s, `cubic-bezier(0.22, 1, 0.36, 1)` (no overshoot) |
 | Card flip | 0.17s out, 0.24s in |
 | Toast | 0.15s fade, 0.4s spring up |
-| Pull to refresh | logo pulses, 1.1s loop |
+| Pull to refresh | Home slides back in 0.32s as soon as you let go; logo pulses, 1.1s loop, until the sync ends |
 | Spinner | 0.7s linear loop |
 
 `prefers-reduced-motion: reduce` cuts every animation and transition to almost nothing, and the
@@ -402,6 +402,9 @@ Each component lists its look, its states, and the rules that keep it consistent
   toast for anything the person must act on.
 - With a button (`has-action`): a full-width dark bar, one sentence and Undo, up for 6 seconds. Only
   for taking back what just happened.
+- As a note (`is-note`, `showNote()`): a soft card with a serif title and a sentence or two, up for 7
+  seconds or until tapped. Used after pull to refresh. It says only what happened: Alenjo asked Plaid,
+  never that the banks sent something new, and it says so when the refresh failed.
 
 ### Confirm sheet (`#confirm-sheet`, `confirmSheet()`)
 - The one way to ask "are you sure?": a bottom sheet over every other popup with a serif
