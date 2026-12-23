@@ -272,6 +272,7 @@ Each component lists its look, its states, and the rules that keep it consistent
 ### Info pages (FAQs, Privacy, Security)
 - Each opens on its own from Settings, with no switcher between them. The app restyles the stored
   page (`INFO_LOOK` in `app.js`) into the same borderless `--group-bg` cards.
+- These pages can't run scripts. The app does the FAQ search itself (`watchSearch`): matches open, the rest hide.
 
 ### Settings link with icon (`.set-nav`)
 - 54 tall, 30px icon tile, label, an optional muted value (`.set-nav-end`: "$2.58/mo", "Light"),
