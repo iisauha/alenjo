@@ -5474,7 +5474,7 @@ var NO_LOAN_PAYMENT = ['deferment', 'forbearance', 'in grace', 'in school', 'in 
   'cancelled', 'discharged', 'consolidated', 'transferred', 'refunded', 'charged off', 'claim', 'not fully disbursed'];
 
 // ============================================
-// COMING UP (card and loan payments, soonest first)
+// COMING UP (card and loan payments, and card bonuses about to end, soonest first)
 // ============================================
 // What's still to pay on one card or loan. Same rules as the payment reminders in
 // supabase/functions/_shared/bills.js (keep the two in step): a payment counts once it's after
@@ -5524,18 +5524,30 @@ function calendarIcon(ymd) {
     '<text class="up-cal-month" x="22" y="14.6">' + month + '</text><text class="up-cal-day" x="22" y="35.6">' + day + '</text></svg>';
 }
 var UPCOMING_DAYS = 5;   // Coming up is a reminder: it's only there when a payment is this close, or overdue
+var BONUS_DAYS = 14;     // A sign-up bonus you haven't reached yet gets two weeks, time to still spend it
+// A card's bonus that ends soon and still needs spending. Waits for your transactions to load, so
+// it never says you've spent less than you have.
+function bonusDue(account) {
+  var b = account.type === 'credit' && txData && txData.length ? bonusState(account) : null;
+  if (!b || b.reached) return null;
+  var days = daysUntil(b.endDate);
+  if (days < 0 || days > BONUS_DAYS) return null;
+  return { account: account, due: b.endDate, days: days, amount: b.target - b.earned, kind: 'left to spend', note: 'card bonus ends', bonus: true };
+}
 var upcomingAll = false;
 $('#upcoming-more').addEventListener('click', function() { upcomingAll = !upcomingAll; renderUpcoming(cachedAccounts || []); });
 function renderUpcoming(accounts) {
   var sec = $('#section-upcoming');
-  var all = accounts.filter(function(a) { return !a.is_hidden && !a.closed_at; }).map(function(a) {
+  var shown = accounts.filter(function(a) { return !a.is_hidden && !a.closed_at; });
+  var all = shown.map(function(a) {
     var l = (a.type === 'credit' || a.type === 'loan') && liabilityFor(a);
     return l ? billFor(a, l) : null;
   }).filter(Boolean);
-  var bills = all.filter(function(b) { return !b.paid && b.days <= UPCOMING_DAYS; }).sort(function(a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; });
+  var bills = all.filter(function(b) { return !b.paid && b.days <= UPCOMING_DAYS; }).concat(shown.map(bonusDue).filter(Boolean)).sort(function(a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; });
   sec.hidden = !bills.length;
   if (!bills.length) return;
-  $('#upcoming-count').textContent = bills.length + (bills.length === 1 ? ' payment' : ' payments');
+  var nBonus = bills.filter(function(b) { return b.bonus; }).length, nPay = bills.length - nBonus;
+  $('#upcoming-count').textContent = [nPay && nPay + (nPay === 1 ? ' payment' : ' payments'), nBonus && nBonus + (nBonus === 1 ? ' bonus' : ' bonuses')].filter(Boolean).join(' · ');
   // The three soonest; the rest are one tap away
   var more = $('#upcoming-more');
   more.hidden = bills.length <= 3;

@@ -68,7 +68,7 @@ One file, split by `// ====` section headers, in this order:
 | Profile, Card designs, Balance toggle | Name and photo, card art (crop and clean up), long-press to hide amounts. |
 | Settings → Accounts, Appearance, Notifications | Account order and totals, Light / Dark / Adaptive, Web Push setup and switches. |
 | Plaid Link, Load accounts, Bank connection health | Connecting and reconnecting banks, loading accounts, banks that need you to sign in again. |
-| Logo.dev, Balance helpers, Render accounts | Logos, which balance to show, the Home card rows (swiping, Details) and Coming up (what's due, same rules as `_shared/bills.js`). |
+| Logo.dev, Balance helpers, Render accounts | Logos, which balance to show, the Home card rows (swiping, Details) and Coming up (what's due, same rules as `_shared/bills.js`, and card bonuses ending within two weeks). |
 | Home chart, Investment holdings | Available over time under the totals (drag to see a day, 1W to ALL), Assets and Liabilities, budgets, holdings and loans. |
 | Transactions | Activity: the day chart, its category names, the list, search across every month, export. |
 | Add manual transaction, Transaction action sheet | Adding one by hand, and the popup where you edit a single transaction. |
