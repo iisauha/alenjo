@@ -4990,9 +4990,10 @@ function clearBudget(month, cat) {
 }
 
 // ---- Planned bills in Coming up
+var PLANNED_DAYS = 7;   // shown a week ahead; card and loan payments wait until UPCOMING_DAYS
 var PLANNED_KEEP = 3;   // days a planned bill stays after its date. Alenjo can't know if it was paid, so it never says overdue
 function plannedBills() {
-  var today = todayYmd(), t = ymdDay(today), from = dayYmd(t - PLANNED_KEEP), to = dayYmd(t + UPCOMING_DAYS), cats = {}, out = [];
+  var today = todayYmd(), t = ymdDay(today), from = dayYmd(t - PLANNED_KEEP), to = dayYmd(t + PLANNED_DAYS), cats = {}, out = [];
   Object.keys(budgets).forEach(function(m) { Object.keys(budgets[m].out).forEach(function(c) { cats[c] = true; }); });
   Object.keys(cats).forEach(function(cat) {
     var found = {};   // one line per item: the first date still to pay
@@ -5026,7 +5027,7 @@ function markPlanned(month, cat, id, due, paid) {
 $('#list-upcoming').addEventListener('click', function(e) {
   var row = e.target.closest('.up-planned'), b = e.target.closest('button');
   if (!row || !b) return;
-  var d = row.dataset;
+  var d = Object.assign({}, row.dataset);   // a copy: once it's paid, the row on screen is reused for the next bill
   if (!b.classList.contains('up-pay')) { openBudgetItem(d.month, d.cat, d.item); return; }
   var name = row.querySelector('.account-name').textContent;
   markPlanned(d.month, d.cat, d.item, d.due, true);
@@ -5132,7 +5133,7 @@ function renderBudgetCal() {
   $('#bp-cal').innerHTML = html + '</div><p aria-live="polite">' + note + '</p>';
   var sw = $('#bp-show');
   sw.disabled = !it.start; sw.checked = !!it.start && it.show;
-  $('#bp-show-sub').textContent = it.start ? 'From 5 days before' : 'Pick a day first';
+  $('#bp-show-sub').textContent = it.start ? 'From ' + PLANNED_DAYS + ' days before' : 'Pick a day first';
   var word = $('#bp-days-word'); if (word) word.textContent = it.every === 1 ? 'day' : 'days';
 }
 // Takes in what's typed on the item page
@@ -5945,7 +5946,7 @@ function calendarIcon(ymd) {
     '<path class="up-cal-line" d="M11 2.5v5M33 2.5v5"/>' +
     '<text class="up-cal-month" x="22" y="14.6">' + month + '</text><text class="up-cal-day" x="22" y="35.6">' + day + '</text></svg>';
 }
-var UPCOMING_DAYS = 5;   // Coming up is a reminder: it's only there when a payment is this close, or overdue
+var UPCOMING_DAYS = 5;   // Coming up is a reminder: a card or loan payment is only there this close, or overdue (planned bills: PLANNED_DAYS)
 var BONUS_DAYS = 14;     // A sign-up bonus you haven't reached yet gets two weeks, time to still spend it
 // A card's bonus that ends soon and still needs spending. Waits for your transactions to load, so
 // it never says you've spent less than you have.

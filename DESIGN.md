@@ -465,8 +465,8 @@ Each component lists its look, its states, and the rules that keep it consistent
   they're on Home.
 
 ### Coming up (`#section-upcoming`)
-- A reminder, not a list to browse: it's only on Home when a payment is due within 5 days or overdue
-  (`UPCOMING_DAYS`), or a card's sign-up bonus ends within 14 days and isn't reached (`BONUS_DAYS`). Otherwise the whole section is gone, with no empty message.
+- A reminder, not a list to browse: it's only on Home when a card or loan payment is due within 5 days or overdue
+  (`UPCOMING_DAYS`), a bill planned in Budgets is due within 7 (`PLANNED_DAYS`), or a card's sign-up bonus ends within 14 days and isn't reached (`BONUS_DAYS`). Otherwise the whole section is gone, with no empty message.
 - Card and loan payments still to pay, soonest first: the due date as a small calendar page
   (`calendarIcon`, 44px SVG: thin outline, month on an `--accent-subtle` band, day in serif), name, how
   soon and the minimum, amount right. How soon is in `--warning`,
