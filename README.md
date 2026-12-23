@@ -88,7 +88,7 @@ and writes need a session that passed two-step sign-in. The main tables:
 | `synced_transactions` | Transactions from Plaid (a posted one is kept, and still counts, if Plaid later removes it; `removed_at` is no longer used). |
 | `transaction_actions` | Your edits to one transaction: category, name, logo, amount (`amount_fixed`, the full amount corrected by hand; `amount_override` is your part once some was given back), date, split, breakdown by category (`category_parts`: `{category, amount, ways?}` per part, plus `{rest: true, ways}` when the rest is split), reimbursed, ignored, note, and whether you asked for the rest on Venmo (`venmo_request`: `{on, amount, each}`). |
 | `user_category_map` | Your renamed, deleted and added categories. |
-| `category_budgets` | Monthly budgets per category, money out and money in. |
+| `category_budgets` | Monthly budgets per category, money out and money in. `items` is what's in a budget ("Divvy it up"): `{id, name, amount, every, start, show, added, paid, stopped?}` each, where `every` is `'month'` or a number of days. |
 | `liabilities` | Card and loan details from Plaid Liabilities (due dates, minimums, rates). |
 | `investment_holdings`, `investment_securities` | Holdings and the securities they refer to. |
 | `card_designs`, `custom_logos`, `image_cache` | Card art, logos you uploaded, and cached pictures. |
