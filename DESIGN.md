@@ -479,6 +479,9 @@ Each component lists its look, its states, and the rules that keep it consistent
   toast). Tapping the name opens the item in Budgets. They're never matched to transactions, so they never say
   overdue: "Due yesterday", then gone 3 days after the date (`PLANNED_KEEP`). They keep showing in a new month
   before its budget is set up.
+- The heading's right side counts the payments and adds them up: "3 payments · $1,163.34", including any behind
+  "Show 2 more". Card bonuses aren't in the total ("· 1 bonus" follows it). If a lender sends no amount it says
+  "at least $1,163.34".
 - Three at most, then "Show 2 more".
 - A tap on a card or loan glides the page to that card and swipes its row to it (`goToCard`), about a second, then a
   green outline fades. It never opens the account sheet. Reduced motion jumps instead.

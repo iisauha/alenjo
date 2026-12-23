@@ -5969,7 +5969,11 @@ function renderUpcoming(accounts) {
   sec.hidden = !bills.length;
   if (!bills.length) return;
   var nBonus = bills.filter(function(b) { return b.bonus; }).length, nPay = bills.length - nBonus;
-  $('#upcoming-count').textContent = [nPay && nPay + (nPay === 1 ? ' payment' : ' payments'), nBonus && nBonus + (nBonus === 1 ? ' bonus' : ' bonuses')].filter(Boolean).join(' · ');
+  // What the payments add up to, "Show more" ones included. Bonuses aren't payments, and when a
+  // lender sends no amount the total is only a minimum.
+  var sums = bills.filter(function(b) { return !b.bonus && b.amount != null; });
+  var total = sums.length ? (sums.length < nPay ? 'at least ' : '') + formatMoney(sums.reduce(function(t, b) { return t + +b.amount; }, 0)) : '';
+  $('#upcoming-count').textContent = [nPay && nPay + (nPay === 1 ? ' payment' : ' payments'), total, nBonus && nBonus + (nBonus === 1 ? ' bonus' : ' bonuses')].filter(Boolean).join(' · ');
   // The three soonest; the rest are one tap away
   var more = $('#upcoming-more');
   more.hidden = bills.length <= 3;
