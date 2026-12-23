@@ -92,7 +92,7 @@ and writes need a session that passed two-step sign-in. The main tables:
 | `liabilities` | Card and loan details from Plaid Liabilities (due dates, minimums, rates). |
 | `investment_holdings`, `investment_securities` | Holdings and the securities they refer to. |
 | `card_designs`, `custom_logos`, `image_cache` | Card art, logos you uploaded, and cached pictures. |
-| `notification_settings`, `push_devices`, `push_queue`, `notified_transactions`, `bill_reminders_sent` | Notification switches, devices, held messages, and what was already sent. |
+| `notification_settings`, `push_devices`, `push_queue`, `notified_transactions`, `bill_reminders_sent`, `bank_alerts_sent` | Notification switches, devices, held messages, and what was already sent. |
 | `mfa_backup_codes`, `mfa_recovery_log` | Two-step sign-in backup codes (hashed) and the recovery log. |
 | `signup_tickets`, `beta_code_attempts` | Sign-up with an invite code, and its rate limit. |
 | `info_pages` | Privacy, Security and FAQ pages shown inside the app (signed in only). |
@@ -108,7 +108,7 @@ per-transaction logos on November 24, 2026) and `mfa_recovery_codes` (empty, rep
 | `plaid-link` | app | Connect a bank (Link token, token exchange) |
 | `sync-transactions` | app, `plaid-webhook` | Pull new transactions, balances, holdings, liabilities |
 | `plaid-webhook` | Plaid | Signed webhooks; runs the sync (tried twice), which notifies |
-| `push` | app, cron | Test push, quiet-hours flush, payment due reminders |
+| `push` | app, cron | Test push, quiet-hours flush, payment due reminders, bank connection alerts |
 | `cleanup-items` | app | Remove a bank connection |
 | `delete-account` | app | Delete your account and everything in it |
 | `mfa-recovery` | app | Backup codes and email recovery for two-step sign-in |
@@ -117,10 +117,12 @@ per-transaction logos on November 24, 2026) and `mfa_recovery_codes` (empty, rep
 
 Shared code lives in `supabase/functions/_shared/`: `plaid.js` (the only way the server talks to
 Plaid, with the billing guard below), `notify.js` (who gets notified, quiet hours, retries),
-`webpush.js` (Web Push encryption and VAPID) and `bills.js` (payment due reminders).
+`webpush.js` (Web Push encryption and VAPID), `bills.js` (payment due reminders) and `banks.js` (bank connection
+alerts).
 
 Scheduled jobs (pg_cron) call `push` with a secret from Vault: `push-flush-quiet-hours` every
-15 minutes and `bill-reminders` every hour (each person's reminders go out at 9 AM their time).
+15 minutes, `bill-reminders` every hour (each person's reminders go out at 9 AM their time) and
+`bank-alerts` every hour (only when a bank looks wrong).
 
 Function secrets (set in Supabase, never in this repo): `PLAID_CLIENT_ID`, `PLAID_SECRET`,
 `PLAID_ENV`, `PLAID_REDIRECT_URI`, `LOGO_DEV_SECRET`, `BETA_CODE`. Supabase provides `SUPABASE_URL`,
@@ -141,8 +143,8 @@ month. Settings → Plaid fees explains this in the app.
 Plaid webhook → `sync-transactions` → `notify.js`. Everything that shows up in Activity
 notifies (ignoring a transaction only hides it from totals), including money in that Plaid files
 as a transfer, such as a Venmo or Zelle deposit. Settings has switches for purchases, deposits,
-card payments, transfers between your own accounts, a minimum amount, payment due reminders and
-quiet hours (10 PM to 7 AM). What arrives in quiet hours waits for one "Overnight" summary when
+card payments, transfers between your own accounts, a minimum amount, payment due reminders,
+bank problems and quiet hours (10 PM to 7 AM). What arrives in quiet hours waits for one "Overnight" summary when
 they end. A send that doesn't reach the phone is tried again right away, then every 15 minutes for
 up to a day. `sync-transactions` sends them itself, whether Plaid or the open app started the sync,
 so having Alenjo open never swallows one. If the phone drops its subscription, the app restores it
@@ -151,6 +153,13 @@ the next time it opens.
 Payment due reminders (`bills.js`) cover credit cards and loans, using the due dates and amounts
 from Plaid Liabilities: one two days before the due date and one on the day, at 9 AM your time.
 A bill that is already paid, or has nothing owed, stays quiet.
+
+Bank connection alerts (`banks.js`) go out once per problem, within about an hour (after quiet
+hours): a bank needs you to sign in or give permission again, will disconnect within 7 days, or
+hasn't updated in 48 hours even though nothing reports an error. The saved check time can be old
+when nobody has opened the app, so the function asks Plaid (`/item/get`, free) before it says
+anything. A bank whose accounts are all hidden or closed stays quiet. Once a bank is healthy again,
+a later problem notifies again. Home shows the same problems.
 
 ## Sign-in and security
 

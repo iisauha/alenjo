@@ -3069,6 +3069,7 @@ if (pushSupported) navigator.serviceWorker.addEventListener('message', function(
   if (t === 'transactions' || t === 'snapshot') { try { localStorage.setItem('alenjo_active_tab', t); } catch (x) {} }
   if (currentUser && !appLocked && $('#screen-app').classList.contains('active')) {
     if (t === 'transactions') { switchTab('transactions'); loadTransactions(); } else switchTab(t);
+    if (t === 'snapshot') loadItemHealth();   // a bank notification: show what it's about
   }
 });
 
@@ -3149,6 +3150,7 @@ function paintNotifSettings(s) {
   $('#notif-card-payments').checked = s.card_payments !== false;
   $('#notif-transfers').checked = s.transfers !== false;
   $('#notif-bills').checked = s.bills !== false;
+  $('#notif-banks').checked = s.banks !== false;
   $('#notif-quiet').checked = !!s.quiet;
   if (document.activeElement !== $('#notif-min')) $('#notif-min').value = Number(s.min_amount) ? String(+s.min_amount) : '';
   fitNotifMin();
@@ -3209,7 +3211,7 @@ async function renderNotifications() {
       '<button type="button" class="notif-remove" data-remove-device="' + esc(d.id) + '"' + (mine ? ' data-mine="1"' : '') + '>Remove</button></span></div>';
   }).join('');
   notifSettingsLoaded = true;
-  notifSettings = st.data || { purchases: true, deposits: true, card_payments: true, transfers: true, bills: true, min_amount: 0, quiet: true };
+  notifSettings = st.data || { purchases: true, deposits: true, card_payments: true, transfers: true, bills: true, banks: true, min_amount: 0, quiet: true };
   try {
     localStorage.setItem(NOTIF_CACHE, JSON.stringify(notifSettings));
     localStorage.setItem(notifViewKey(), JSON.stringify(view));
@@ -3273,6 +3275,7 @@ async function sendTestPush(endpoint) {
   $('#notif-card-payments').addEventListener('change', function() { saveNotifSettings({ card_payments: this.checked }); });
   $('#notif-transfers').addEventListener('change', function() { saveNotifSettings({ transfers: this.checked }); });
   $('#notif-bills').addEventListener('change', function() { saveNotifSettings({ bills: this.checked }); });
+  $('#notif-banks').addEventListener('change', function() { saveNotifSettings({ banks: this.checked }); });
   $('#notif-quiet').addEventListener('change', function() { saveNotifSettings({ quiet: this.checked }); });
   $('#notif-min').addEventListener('change', function() {
     var v = parseFloat(String(this.value).replace(/[^0-9.]/g, ''));
@@ -3508,9 +3511,9 @@ async function loadAccounts() {
 // ============================================
 // BANK CONNECTION HEALTH (needs sign-in again, access expiring)
 // ============================================
-var itemHealth = {};   // plaid_item_id -> { error_code, consent_expires_at }
+var itemHealth = {};   // plaid_item_id -> { error_code, consent_expires_at, notice_code, plaid_last_checked_at }
 async function loadItemHealth() {
-  var r = await sb.from('plaid_items').select('id, error_code, consent_expires_at, notice_code').eq('status', 'active');
+  var r = await sb.from('plaid_items').select('id, error_code, consent_expires_at, notice_code, plaid_last_checked_at').eq('status', 'active');
   itemHealth = {};
   if (r.data) r.data.forEach(function(i) { itemHealth[i.id] = i; });
   renderBankAlerts();
@@ -3538,6 +3541,13 @@ function itemAttention(itemId) {
   if (h.consent_expires_at) {
     var days = Math.ceil((new Date(h.consent_expires_at) - new Date()) / 86400000);
     if (days <= 14) return { level: 'warn', text: days <= 0 ? 'access expired' : 'access expires in ' + days + ' day' + (days === 1 ? '' : 's'), canReconnect: true };
+  }
+  // No error, but Plaid hasn't got through to the bank in two days (it normally checks at least
+  // daily). The server refreshes this time every hour once it's 48 hours old; the extra 2 hours
+  // keep an old saved time from showing this by mistake.
+  if (h.plaid_last_checked_at && new Date() - new Date(h.plaid_last_checked_at) > 50 * 3600000) {
+    var last = new Date(h.plaid_last_checked_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    return { level: 'warn', text: 'hasn’t updated since ' + last + '. This usually clears up on its own' };
   }
   return null;
 }
