@@ -6769,19 +6769,48 @@ function renderTxSearch(q, cardId, accountMap) {
 
 // In-app picker sheet instead of the native select popup (keeps the app's look)
 var pickerSelect = null;
+var PICKED_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
 function openPicker(sel) {
   pickerSelect = sel;
   var label = sel.getAttribute('aria-label') || (sel.id && document.querySelector('label[for="' + sel.id + '"]') ? document.querySelector('label[for="' + sel.id + '"]').textContent : 'Choose');
   $('#picker-title').textContent = label;
-  $('#picker-list').innerHTML = Array.prototype.map.call(sel.options, function(o, i) {
+  var byAccount = sel.id === 'tx-card-filter' && cachedAccounts;
+  $('#picker-sheet').classList.toggle('by-account', !!byAccount);
+  $('#picker-list').innerHTML = byAccount ? accountPickerHtml(sel) : Array.prototype.map.call(sel.options, function(o, i) {
     var on = i === sel.selectedIndex;
     return '<button type="button" class="picker-row' + (on ? ' on' : '') + '" role="option" aria-selected="' + on + '" data-i="' + i + '"><span>' + esc(o.dataset.full || o.textContent) + '</span>' +
-      (on ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>' : '') + '</button>';
+      (on ? PICKED_SVG : '') + '</button>';
   }).join('');
   var ov = $('#picker-sheet');
   ov.classList.add('visible'); ov.setAttribute('aria-hidden', 'false');
-  var cur = ov.querySelector('.picker-row.on');
-  if (cur) { cur.scrollIntoView({ block: 'center' }); cur.focus({ preventScroll: true }); }
+  var cur = ov.querySelector('[data-i].on');
+  if (cur) { cur.scrollIntoView({ block: byAccount ? 'nearest' : 'center' }); cur.focus({ preventScroll: true }); }
+  ov.querySelectorAll('.adds-scroll').forEach(showAddsCount);
+}
+// Activity's account filter: the rows of "How it adds up" (card art, name, bank and digits), one box per
+// kind of account, three at a time. Every option shows up, whatever its type.
+function accountPickerHtml(sel) {
+  var byId = {}, groups = [
+    { title: 'Checking', rows: [] }, { title: 'Savings', rows: [] }, { title: 'Credit cards', rows: [] }, { title: 'Other accounts', rows: [] }
+  ], all = '';
+  cachedAccounts.forEach(function(a) { if (a.plaid_account_id) byId[a.plaid_account_id] = a; });
+  Array.prototype.forEach.call(sel.options, function(o, i) {
+    var a = byId[o.value], on = i === sel.selectedIndex;
+    var row = '<button type="button" class="acct-row adds-row' + (on ? ' on' : '') + '" role="option" aria-selected="' + on + '" data-i="' + i + '">' +
+      (a ? '<span class="acct-row-badge">' + accountBadge(a) + '</span>' : '') +
+      '<span class="acct-row-main"><span class="account-name">' + esc(a ? accountLabel(a) : o.textContent) + '</span>' +
+      (a ? '<span class="account-sub">' + esc([a.institution, a.mask ? shownMask(a.mask) : '', a.closed_at ? 'Closed' : ''].filter(Boolean).join(' · ')) + '</span>' : '') +
+      '</span>' + (on ? PICKED_SVG : '') + '</button>';
+    if (o.value === 'all') { all = '<div class="adds-group">' + row + '</div>'; return; }
+    var type = a && a.type;
+    groups[type === 'credit' ? 2 : type !== 'depository' ? 3 : a.subtype === 'savings' ? 1 : 0].rows.push(row);
+  });
+  return all + groups.map(function(g) {
+    if (!g.rows.length) return '';
+    var more = g.rows.length > ADDS_ROWS;
+    return '<div role="group" aria-label="' + g.title + '"><div class="adds-label"><span>' + g.title + '</span>' + (more ? '<span class="adds-count"></span>' : '') + '</div>' +
+      '<div class="adds-group"><div class="adds-scroll">' + g.rows.join('') + '</div></div></div>';
+  }).join('');
 }
 function closePicker() {
   var ov = $('#picker-sheet');
@@ -6793,7 +6822,7 @@ function closePicker() {
   var ov = $('#picker-sheet');
   if (!ov) return;
   ov.addEventListener('click', function(e) {
-    var row = e.target.closest('.picker-row');
+    var row = e.target.closest('[data-i]');
     if (row && pickerSelect) {
       var sel = pickerSelect, i = +row.dataset.i;
       closePicker();
@@ -6802,6 +6831,7 @@ function closePicker() {
     }
     if (e.target === ov) closePicker();
   });
+  ov.addEventListener('scroll', function(e) { if (e.target.classList.contains('adds-scroll')) showAddsCount(e.target); }, true);
   document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && ov.classList.contains('visible')) closePicker(); });
   // A transparent button over each select opens the picker
   document.querySelectorAll('select:not(.visually-hidden)').forEach(function(sel) {

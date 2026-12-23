@@ -315,6 +315,12 @@ Each component lists its look, its states, and the rules that keep it consistent
   view). Under 390 wide "so far" is dropped so it stays on one line. The row is 36 tall in every view,
   clear of "Updated today" above.
 
+### Account filter (All accounts)
+- The rows and boxes of "How it adds up", to tap: card design or bank logo, name, bank and last digits.
+  All accounts on top, then Checking, Savings, Credit cards and Other accounts (only the ones you have),
+  three at a time with "1–3 of 5" by the heading. The picked one has a green name and a check. Other
+  pickers stay a plain list.
+
 ### Add a transaction (`#add-tx-sheet`)
 - The transaction sheet's look on one screen, because everything is filled in at once: the amount on
   top (Newsreader 500, 44px, typed in place; "−$" for money out, green "+$" for money in), Money out /

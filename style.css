@@ -2734,6 +2734,17 @@ html.boot-locked #screen-login { visibility: hidden; }
 .adds-pending { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 16px; font-size: 0.9375rem; cursor: pointer; }
 .adds-foot .action-sheet-cancel { width: 100%; min-height: 52px; margin-top: 8px; }
 @media (max-height: 640px) { #adds-sheet .adds-foot { position: static; } }
+/* Activity's account filter: the same rows and boxes, to tap */
+.by-account .picker-sheet { padding-left: 1rem; padding-right: 1rem; background: var(--sheet-bg); }
+.by-account .action-sheet-header { padding: 0 4px; margin-bottom: 12px; }
+.by-account .action-sheet-title { font: 500 1.625rem/1.2 var(--serif); letter-spacing: -0.01em; }
+.by-account .picker-list { max-height: none; overflow: visible; }
+.by-account .adds-row { cursor: pointer; }
+.by-account .adds-row > svg { flex: none; color: var(--accent); }
+.by-account .adds-row.on .account-name { color: var(--accent); font-weight: 600; }
+/* The check already marks this row; a ring here would draw a second box inside the first */
+.by-account .adds-row.on:focus-visible { outline: none; }
+.by-account .account-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Accounts on Home: a swipe row per group, one card at a time, dots under it.
    The clip is as tall as the card in view (fitCarouselHeight in app.js). The row inside is never
