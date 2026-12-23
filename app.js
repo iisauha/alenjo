@@ -4955,6 +4955,14 @@ function queueBudget(query) {
   budgetQueue = r;
   return r;
 }
+// What's saved is checked on the way in, so an odd value can't break a page or a date
+function cleanItems(items) {
+  var date = function(d) { return /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d); };
+  return (Array.isArray(items) ? items : []).filter(function(it) { return it && it.id && it.name && +it.amount > 0; }).map(function(it) {
+    return Object.assign({}, it, { id: String(it.id), name: String(it.name), amount: +it.amount, every: it.every === 'month' ? 'month' : Math.max(1, Math.min(365, Math.round(+it.every) || 30)),
+      start: date(it.start) ? it.start : null, added: date(it.added) ? it.added : '', paid: (Array.isArray(it.paid) ? it.paid : []).filter(date) });
+  });
+}
 function saveItems(month, cat, items) {
   var b = monthBudgets(month, 'out')[cat];
   if (!b) return Promise.resolve({ error: new Error('No budget') });
@@ -5950,7 +5958,7 @@ function renderUpcoming(accounts) {
   more.textContent = upcomingAll ? 'Show less' : 'Show ' + (bills.length - 3) + ' more';
   morphInto($('#list-upcoming'), (upcomingAll ? bills : bills.slice(0, 3)).map(function(b) {
     // One you planned in Budgets: tap the name to change it, the amount to mark it paid
-    if (b.planned) return '<div class="acct-row up-planned" data-item="' + esc(b.item.id) + '" data-cat="' + esc(b.cat) + '" data-month="' + b.month + '" data-due="' + b.due + '">' +
+    if (b.planned) return '<div class="acct-row up-planned" data-item="' + esc(b.item.id) + '" data-cat="' + esc(b.cat) + '" data-month="' + esc(b.month) + '" data-due="' + esc(b.due) + '">' +
       '<button type="button" class="up-open">' + calendarIcon(b.due) + '<span class="acct-row-main"><span class="account-name">' + esc(b.item.name) + '</span>' +
         '<span class="account-sub"><span class="up-when' + (b.days <= 3 ? ' is-urgent' : '') + '">' + plannedWhen(b.days) + '</span> · planned</span></span></button>' +
       '<button type="button" class="up-pay acct-row-amt" aria-label="Mark ' + esc(b.item.name) + ' paid">' + formatMoney(b.amount) + '<small>Mark paid</small></button></div>';
@@ -6767,7 +6775,7 @@ function monthBudgets(month, side) {
 async function loadBudgets() {
   var r = await sb.from('category_budgets').select('month, category, kind, amount, direction, items');
   budgets = {};
-  (r.data || []).forEach(function(b) { monthBudgets(b.month, b.direction)[b.category] = { kind: b.kind, amount: parseFloat(b.amount), items: b.items || [] }; });
+  (r.data || []).forEach(function(b) { monthBudgets(b.month, b.direction)[b.category] = { kind: b.kind, amount: parseFloat(b.amount), items: cleanItems(b.items) }; });
   if (cachedAccounts) renderUpcoming(cachedAccounts);   // the bills in them
 }
 function prevMonthKey(month) {
