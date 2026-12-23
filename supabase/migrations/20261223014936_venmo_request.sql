@@ -7,7 +7,7 @@ alter table public.transaction_actions drop constraint if exists transaction_act
 alter table public.transaction_actions add constraint transaction_actions_venmo_request_check
   check (venmo_request is null or (jsonb_typeof(venmo_request) = 'object' and length(venmo_request::text) < 200));
 
--- Same as before (20261222213000), and a reconnect now also keeps whether you asked
+-- Same as before (20261222213705), and a reconnect now also keeps whether you asked
 create or replace function public.merge_reconnected_history(p_user_id uuid, p_item_id uuid)
 returns jsonb
 language plpgsql
