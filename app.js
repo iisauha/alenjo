@@ -1078,16 +1078,16 @@ var resumeRefreshInFlight = false;
     if (!result || appLocked || !currentUser || !tab.classList.contains('active')) return;
     if (document.querySelector('.modal-overlay.visible, .action-sheet-overlay.visible')) return;
     if (!result.ok) {
-      showNote('Couldn’t refresh', 'You’re still seeing the last numbers Alenjo saved. Check your connection and pull down again.');
+      showNote('Couldn’t refresh', 'Alenjo couldn’t get updates just now, so these are your last saved numbers. Check your connection and try again.');
       return;
     }
     var missed = result.missed.map(institutionForItem).filter(function(n, i, all) { return all.indexOf(n) === i; });
     if (missed.length) {
-      showNote('Checked for updates', 'Alenjo just asked Plaid for anything new, but couldn’t get updates from ' +
-        (missed.length === 1 ? (missed[0] === 'A bank' ? 'one bank' : missed[0]) : missed.length + ' banks') + '.');
+      showNote('Refreshed', 'Alenjo couldn’t get updates from ' +
+        (missed.length === 1 ? (missed[0] === 'A bank' ? 'one bank' : missed[0]) : missed.length + ' banks') + ' this time. You’re welcome to try again anytime.');
       return;
     }
-    showNote('Checked for updates', 'Alenjo just asked Plaid if your banks sent anything new. Updates usually come in on their own, so you rarely need to do this.');
+    showNote('Checked your banks’ latest', 'Alenjo updates on its own, but you’re welcome to pull down anytime to check. If something’s missing, your bank just hasn’t sent it yet.');
   }
   tab.addEventListener('touchstart', function(e) {
     if (busy || e.touches.length !== 1 || tab.scrollTop > 0) { start = null; return; }
@@ -8864,7 +8864,7 @@ function showNote(title, text) {
   var hide = function() { note.classList.remove('visible'); setTimeout(function() { note.remove(); }, 300); };
   note.addEventListener('click', function() { clearTimeout(toastTimer); hide(); });
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(hide, 7000);
+  toastTimer = setTimeout(hide, Math.max(6000, text.split(' ').length * 330));   // long enough to read
 }
 
 // The one way to ask "are you sure?": a bottom sheet over everything, the action spelled out on
