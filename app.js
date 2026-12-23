@@ -6691,8 +6691,9 @@ function txRowHtml(tx, opts) {
   else if (eff.date !== swipeDate(tx)) tags += '<span class="act-tag">Moved</span>';
   if (eff.actionType === 'reimbursed') tags += '<span class="act-tag">Reimbursed</span>';
   if (eff.actionType === 'ignored') tags += '<span class="act-tag">Ignored</span>';
-  if (!eff.excluded && (eff.isAdjusted || (eff.isFixed && !eff.isSplit))) tags += '<span class="act-tag act-tag-adjusted">Adjusted</span>';
-  else if (!eff.excluded && eff.isSplit) tags += '<span class="act-tag act-tag-split">' + (eff.splitWays ? 'Split ' + eff.splitWays + ' ways' : 'Split') + '</span>';
+  // Anything set on the Split page says Split, money given back too. Adjusted is an amount corrected by hand.
+  if (!eff.excluded && eff.isFixed && !eff.isSplit && !eff.isAdjusted) tags += '<span class="act-tag act-tag-adjusted">Adjusted</span>';
+  else if (!eff.excluded && (eff.isSplit || eff.isAdjusted)) tags += '<span class="act-tag act-tag-split">' + (eff.splitWays ? 'Split ' + eff.splitWays + ' ways' : 'Split') + '</span>';
   if (eff.nickname) tags += '<span class="act-tag">Renamed</span>';
   // Store logo (see txLogoUrl); the first letter shows underneath as a fallback
   var logoSrc = pic(txLogoUrl(tx, eff));
@@ -7094,8 +7095,8 @@ function exportRows(month) {
     if (eff.excluded) return;
     if (month && eff.date.slice(0, 7) !== month) return;
     var status = tx.pending ? 'Pending'
-      : eff.isAdjusted || (eff.isFixed && !eff.isSplit) ? 'Adjusted'
-      : eff.isSplit ? (eff.splitWays ? 'Split ' + eff.splitWays + ' ways' : 'Split')
+      : eff.isFixed && !eff.isSplit && !eff.isAdjusted ? 'Adjusted'
+      : eff.isSplit || eff.isAdjusted ? (eff.splitWays ? 'Split ' + eff.splitWays + ' ways' : 'Split')
       : !tx.plaid_account_id ? 'Manual' : '';
     // Broken up by category: one row per part, so each category's total is right
     effSlices(eff).forEach(function(sl) {

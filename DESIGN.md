@@ -360,7 +360,8 @@ Each component lists its look, its states, and the rules that keep it consistent
 - 11px Inter 600, about 2 by 6 padding, small radius.
 - Plain tags (Moved): `--bg-elevated` with muted text. Colored tags: their color at 16% behind
   text in that color. Pending: solid `--pending-fill`. Edited: `--accent` on `--accent-subtle`. Split: blue.
-  Adjusted: purple (purple because green is only for money in).
+  Adjusted: purple (purple because green is only for money in), only for an amount corrected by hand.
+  Anything set on the Split page, including "Given back to you", says Split.
 
 ### Bank alert (`.bank-alert`)
 - A row on Home when a bank needs attention: 8px dot, one sentence, and a small fully round green
