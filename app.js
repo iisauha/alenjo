@@ -4819,7 +4819,7 @@ function saveMonthBudget(month, side, cat, amount, items) {
   if (!sheet) return;
   function close() {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    if (!commitBudgetItem()) return;   // something on the item page needs fixing first
+    commitBudgetItem(true);
     budgetPage = null;
     sheet.classList.remove('visible'); sheet.setAttribute('aria-hidden', 'true');
     renderTransactionMonth(); renderUpcoming(cachedAccounts || []);
@@ -5048,7 +5048,7 @@ function showBudgetPage(page) {
   budgetPage = page;
   $('#budget-main').hidden = !!page; $('#budget-page').hidden = !page;
   $('#budget-sheet .budget-sheet').classList.toggle('paged', !!page);
-  if (page) { renderBudgetPage(); $('#budget-sheet .budget-sheet').scrollTop = 0; $('#budget-back').focus({ preventScroll: true }); }
+  if (page) { renderBudgetPage(); $('#budget-sheet .budget-sheet').scrollTop = 0; $(page.item ? '#budget-item-cancel' : '#budget-back').focus({ preventScroll: true }); }
 }
 function openBudgetItem(month, cat, id) {
   var b = monthBudgets(month, 'out')[cat], it = b && (b.items || []).find(function(x) { return x.id === id; });
@@ -5063,6 +5063,9 @@ function renderBudgetPage() {
   var p = budgetPage;
   $('#budget-page-title').textContent = p.item ? (p.isNew ? 'Add to ' + p.cat : p.item.name) : p.cat;
   $('#budget-remove').hidden = !p.item || p.isNew;
+  // An item has a Cancel instead of the back arrow, so it's clear that leaving that way saves nothing
+  $('#budget-back').hidden = !!p.item; $('#budget-item-cancel').hidden = !p.item; $('#budget-left').hidden = !p.item;
+  $('#budget-page-done').textContent = p.isNew ? 'Add' : 'Done';
   if (p.item) renderBudgetItem(); else renderBudgetCat();
 }
 function renderBudgetCat() {
@@ -5096,8 +5099,18 @@ function renderBudgetItem() {
     '<div class="txs-group"><label class="txs-row txs-field"><span class="txs-choice-text">Show in Coming up<small id="bp-show-sub"></small></span><input type="checkbox" class="set-switch" role="switch" id="bp-show"></label></div>';
   renderBudgetCal();
 }
+// Under the title, above the keyboard: what's left of the budget once this item is counted
+function renderBudgetLeft() {
+  var p = budgetPage, b = monthBudgets(budgetSheet.month, 'out')[p.cat], el = $('#budget-left');
+  if (!b) return;
+  var others = itemsTotal((b.items || []).filter(function(x) { return x.id !== p.item.id; }), budgetSheet.month);
+  var left = Math.round((b.amount - others - (p.item.amount ? itemTotal(p.item, budgetSheet.month) : 0)) * 100) / 100;
+  el.classList.toggle('is-over', left < 0);
+  el.innerHTML = '<b>$' + budgetAmtText(Math.abs(left)) + '</b> ' + (left < 0 ? 'over your' : 'left of') + ' $' + budgetAmtText(b.amount);
+}
 // The calendar picks the first date, and shows every date after it
 function renderBudgetCal() {
+  renderBudgetLeft();
   var it = budgetPage.item, view = budgetPage.view, last = monthLastDay(view), on = {}, p = view.split('-'), mName = MONTH_LONG[+p[1] - 1];
   var dates = itemDatesIn(it, view);
   dates.forEach(function(d) { on[d] = true; });
@@ -5130,12 +5143,13 @@ function readBudgetItem() {
   if (days && budgetPage.custom) it.every = Math.max(1, Math.min(365, parseInt(days.value, 10) || 1));
 }
 // Saves the item being edited. False if it needs fixing first.
-function commitBudgetItem() {
+function commitBudgetItem(quiet) {
   var p = budgetPage;
   if (!p || !p.item) return true;
   readBudgetItem();
   var it = p.item, items = (monthBudgets(budgetSheet.month, 'out')[p.cat] || {}).items || [];
   if (p.isNew && !it.name && it.amount === null) return true;   // nothing typed: nothing to add
+  if (quiet && (!it.name || !it.amount)) return true;   // tapped outside with it half filled in: same as Cancel
   if (!it.name) { showToast('Give it a name'); $('#bp-name').focus(); return false; }
   if (it.amount === null || it.amount !== it.amount) { showToast('Enter an amount'); $('#bp-each').focus(); return false; }
   var old = items.find(function(x) { return x.id === it.id; });
@@ -5149,13 +5163,17 @@ function commitBudgetItem() {
 function leaveBudgetPage() {
   var p = budgetPage;
   if (!commitBudgetItem()) return;
-  if (p.direct) { $('#budget-cancel').click(); return; }
+  if (p.direct) { budgetPage = null; $('#budget-cancel').click(); return; }
   if (p.item) showBudgetPage({ cat: p.cat }); else { showBudgetPage(null); renderBudgetSheet(); }
 }
 (function wireBudgetPage() {
   var body = $('#budget-page-body');
   $('#budget-back').addEventListener('click', leaveBudgetPage);
   $('#budget-page-done').addEventListener('click', leaveBudgetPage);
+  $('#budget-item-cancel').addEventListener('click', function() {
+    var p = budgetPage;
+    if (p.direct) { budgetPage = null; $('#budget-cancel').click(); } else showBudgetPage({ cat: p.cat });
+  });
   $('#budget-remove').addEventListener('click', function() {
     var p = budgetPage, cat = p.cat, month = budgetSheet.month, before = monthBudgets(month, 'out')[cat].items || [], name = p.item.name || 'Item';
     saveItems(month, cat, before.filter(function(x) { return x.id !== p.item.id; })).then(itemsSaved);
