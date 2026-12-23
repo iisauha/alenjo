@@ -175,41 +175,55 @@
 
       <article class="doc">
       <h1>Security</h1>
-      <p class="updated">Last updated December 22, 2026</p>
-      <p>How your bank connection, sign-in and data are protected, and what each protection actually does.</p>
+      <p class="updated">Last updated December 23, 2026</p>
+      <p>The safeguards Alenjo uses for your bank connections, sign-in and data, and their limits. This page describes how Alenjo works today. It is not a guarantee or a warranty.</p>
 
       <h2>Bank connections</h2>
-      <p>Connecting a bank works like this:</p>
       <ol>
-        <li>You sign in to your bank inside Plaid’s window. Alenjo never sees that password.</li>
+        <li>You sign in through Plaid’s window or your bank’s own site. Alenjo never sees that password.</li>
         <li>Plaid hands the app a one-time code.</li>
-        <li>Alenjo’s server trades that code for a connection key. The trade needs a Plaid secret that only exists on the server.</li>
-        <li>The key is encrypted and saved in the database. It never goes to your phone or browser.</li>
+        <li>Alenjo’s server trades that code for a connection key, using a Plaid secret kept on the server.</li>
+        <li>The key is encrypted and saved in the database. It isn’t sent to your phone or browser.</li>
       </ol>
-      <p>The key is read-only. Alenjo uses Plaid’s Transactions, Liabilities and Investments products, which can read data but not move money. It doesn’t use Plaid’s payment or transfer products.</p>
+      <p>Alenjo uses Plaid’s Transactions, Liabilities and Investments products, which read data and can’t move money. It doesn’t use Plaid’s payment or transfer products.</p>
 
       <h2>Signing in</h2>
       <ul>
-        <li>Passwords are handled by Supabase Auth and stored as bcrypt hashes, so they can’t be read back.</li>
-        <li>Face ID uses a passkey. Your phone makes a key pair, keeps the private half in iCloud Keychain, and gives Alenjo only the public half. Each sign-in signs a fresh one-time challenge, so there’s nothing reusable to steal.</li>
-        <li>Two-step sign-in (optional): after your password, a 6-digit code from an authenticator app. Once it’s on, the server refuses your data to any session that didn’t pass the code.</li>
-        <li>Each time the app opens, it starts signed out on that device, unless it’s only locked or you chose to trust the device for 30 days after entering a code. Either way, Face ID or your password is still needed to open it.</li>
-        <li>After 1, 5 or 15 minutes away it locks. With Face ID set up, Face ID unlocks it; otherwise you sign in again.</li>
-        <li>New sign-ups are closed. When they’re open, an invite code is checked on the server and the database refuses any new account without a one-time 15-minute ticket.</li>
+        <li><b>Passwords</b> are handled by Supabase and stored as one-way bcrypt hashes, not as readable text.</li>
+        <li><b>Face ID</b> uses a passkey. The private half stays with your device or its passkey manager, such as iCloud Keychain. Alenjo only gets the public half.</li>
+        <li><b>Two-step sign-in</b> is optional and recommended. It asks for a 6-digit code from an authenticator app. Once it’s on, the database refuses your financial data to a session that hasn’t passed the code.</li>
+        <li><b>Recovery:</b> you get 10 backup codes, stored encrypted. A backup code, or a link sent to your email plus your password, turns two-step sign-in off so you can set it up again. Wrong tries are limited to 5 an hour.</li>
+        <li><b>Opening the app</b> asks for Face ID or your password. You can trust a device for 30 days to skip the 6-digit code there.</li>
+        <li><b>Auto-lock</b> runs after 1, 5 or 15 minutes away.</li>
+        <li><b>New sign-ups</b> are closed. An account can’t be created without an invite code checked on the server.</li>
       </ul>
 
       <h2>Your data</h2>
-      <div class="tbl"><table><thead><tr><th>Protection</th><th>What it does</th></tr></thead><tbody><tr><td data-label="Protection">Row-level security</td><td data-label="What it does">Every table has a rule that only returns rows whose owner matches the signed-in user. It’s enforced by the database, so a bug in the app can’t show someone else’s data. This doesn’t apply to the owner, who runs the database and can see saved data.</td></tr><tr><td data-label="Protection">Column encryption</td><td data-label="What it does">Account names, last 4 digits, balances, bank names and connection keys are encrypted with pgcrypto. The key is kept in Supabase Vault, separate from the app and its code. The owner can unlock them. Transactions, edits, budgets, card and loan details, and investments aren’t encrypted this way.</td></tr><tr><td data-label="Protection">Private file storage</td><td data-label="What it does">Photos and card images only load through signed links that expire after 7 days and only work for the owner’s own files.</td></tr><tr><td data-label="Protection">HTTPS everywhere</td><td data-label="What it does">Every connection is encrypted in transit. Supabase also encrypts the disks the database runs on.</td></tr><tr><td data-label="Protection">Account deletion</td><td data-label="What it does">Needs your password and typing “I want to delete my account”. It disconnects every bank at Plaid, then deletes all your rows, files and your sign-in.</td></tr></tbody></table></div>
+      <div class="tbl"><table><thead><tr><th>Safeguard</th><th>What it does</th></tr></thead><tbody><tr><td data-label="Safeguard">Row-level security</td><td data-label="What it does">Database rules limit each signed-in person to their own rows. They don’t apply to the owner, who runs the database and can see saved data.</td></tr><tr><td data-label="Safeguard">Column encryption</td><td data-label="What it does">Account names, last 4 digits, balances, bank names and connection keys get an extra layer of encryption. The key is kept in Supabase Vault, apart from the app’s code, and the owner can unlock them. Transactions, edits, budgets, card and loan details, and investments don’t have this extra layer.</td></tr><tr><td data-label="Safeguard">Private images</td><td data-label="What it does">Photos, card designs and logos you upload are in private storage. The app opens them with links that expire after 7 days. Until then, anyone who has the exact link could open that image.</td></tr><tr><td data-label="Safeguard">Encrypted connections</td><td data-label="What it does">Data travels over HTTPS. Supabase also encrypts the disks the database runs on.</td></tr><tr><td data-label="Safeguard">Account deletion</td><td data-label="What it does">Needs your password and a typed confirmation. It asks Plaid to disconnect every bank, then deletes your data, images and sign-in.</td></tr></tbody></table></div>
 
-      <h2>Server code</h2>
-      <p>Anything that touches a bank runs on Supabase Edge Functions, not in your browser: connecting, syncing, reconnecting, disconnecting, deleting your account, logo search and invite codes. Each one checks your sign-in token before doing anything and only reads or writes your own rows. Plaid and logo.dev keys are stored as server settings and never appear in the app’s code.</p>
-
-      <h2>In the app</h2>
+      <h2>App and server</h2>
       <ul>
-        <li>All text from banks and from you is escaped before it’s shown, so a store name can’t run as code.</li>
-        <li>The only scripts that load are the app itself, the Supabase library and image cropping tool bundled with it, and Plaid’s connect window from cdn.plaid.com.</li>
+        <li>Work that uses your bank connection runs on the server, which checks who’s asking first. Plaid and logo search secrets stay there and aren’t in the app’s code.</li>
+        <li>Text from banks is treated as text, not code, when it’s shown.</li>
+        <li>The browser is told to run scripts only from Alenjo and Plaid.</li>
+        <li>Code changes are scanned automatically for common security problems.</li>
       </ul>
 
+      <h2>Who can see saved data</h2>
+      <p>Alenjo is run by one person. The owner, and AI tools the owner uses to run and fix Alenjo, can access saved data, including your transactions. <a href="/privacy">Privacy</a> has the details.</p>
+
+      <h2>Your part</h2>
+      <ul>
+        <li>Use a strong password you don’t use anywhere else, and turn on two-step sign-in.</li>
+        <li>Keep your phone, email and backup codes safe. Anyone who gets into them may be able to get into Alenjo.</li>
+        <li>If you lose a device or see something you don’t recognize, change your Alenjo password. For a charge you don’t recognize, contact your bank right away.</li>
+        <li>Found a security problem? Use Settings → Send feedback, and please don’t share it publicly first.</li>
+      </ul>
+
+      <h2>Limits</h2>
+      <p>No app, network or storage is completely secure. To the fullest extent the law allows, Alenjo makes no promise that these safeguards will prevent every loss, outage or unauthorized access, and is not responsible for the security of your device, your bank, Plaid or other outside companies.</p>
+      <p>Alenjo doesn’t make its own backups, so saved data, including your edits, could be lost. Your bank’s records are the official ones.</p>
+      <p>The full <a href="/privacy#disclaimers">disclaimers and limits of liability</a> apply here too. They don’t limit duties the law doesn’t allow to be waived, including notice of a breach.</p>
       </article>
 
     </main>
