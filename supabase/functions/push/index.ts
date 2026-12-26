@@ -3,12 +3,14 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import { sendToUser, flushQueues, vapidConfig } from "./notify.js";
 import { sendBillReminders } from "./bills.js";
 import { sendBankAlerts } from "./banks.js";
+import { sendStoppedAlerts } from "./stopped.js";
 
 // push: { action: 'test' }  signed-in user -> "Notifications are on" to this device (or all)
 //       { action: 'flush' } cron (x-cron-secret) -> send what quiet hours held
 //       { action: 'bills' } cron (x-cron-secret) -> card and loan payment due reminders
 //                           (dry: true reports what would go out; asOf: 'YYYY-MM-DD' with dry)
-//       { action: 'banks' } cron (x-cron-secret) -> banks that need you or stopped updating
+//       { action: 'banks' } cron (x-cron-secret) -> banks that need you or stopped updating,
+//                           and single accounts their bank stopped sending
 //                           (dry: true reports what would go out)
 //       { action: 'key' }   anyone -> the public key the app subscribes with
 const corsHeaders = {
@@ -51,7 +53,12 @@ Deno.serve(async (req: Request) => {
     if (body.action === 'banks') {
       const cfg = await vapidConfig(admin);
       if (!same(req.headers.get('x-cron-secret') || '', cfg.cronSecret)) return json({ error: 'Unauthorized' }, 401);
-      return json(await sendBankAlerts(admin, { dry: body.dry === true }));
+      const dry = body.dry === true;
+      // One failing must not hold back the other
+      const [banks, accounts] = await Promise.allSettled([sendBankAlerts(admin, { dry }), sendStoppedAlerts(admin, { dry })]);
+      for (const r of [banks, accounts]) if (r.status === 'rejected') console.error('alerts failed', r.reason);
+      const out = (r: PromiseSettledResult<unknown>) => r.status === 'fulfilled' ? r.value : { error: 'failed' };
+      return json({ ...(out(banks) as object), accounts: out(accounts) }, banks.status === 'rejected' && accounts.status === 'rejected' ? 500 : 200);
     }
 
     // Everything else needs the signed-in user

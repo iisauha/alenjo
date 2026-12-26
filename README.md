@@ -92,7 +92,7 @@ and writes need a session that passed two-step sign-in. The main tables:
 | `liabilities` | Card and loan details from Plaid Liabilities (due dates, minimums, rates). |
 | `investment_holdings`, `investment_securities` | Holdings and the securities they refer to. |
 | `card_designs`, `custom_logos`, `image_cache` | Card art, logos you uploaded, and cached pictures. |
-| `notification_settings`, `push_devices`, `push_queue`, `notified_transactions`, `bill_reminders_sent`, `bank_alerts_sent` | Notification switches, devices, held messages, and what was already sent. |
+| `notification_settings`, `push_devices`, `push_queue`, `notified_transactions`, `bill_reminders_sent`, `bank_alerts_sent`, `stopped_alerts_sent` | Notification switches, devices, held messages, and what was already sent. |
 | `mfa_backup_codes`, `mfa_recovery_log` | Two-step sign-in backup codes (hashed) and the recovery log. |
 | `signup_tickets`, `beta_code_attempts` | Sign-up with an invite code, and its rate limit. |
 | `info_pages` | Privacy, Security and FAQ pages shown inside the app (signed in only). |
@@ -117,12 +117,12 @@ per-transaction logos on November 24, 2026) and `mfa_recovery_codes` (empty, rep
 
 Shared code lives in `supabase/functions/_shared/`: `plaid.js` (the only way the server talks to
 Plaid, with the billing guard below), `notify.js` (who gets notified, quiet hours, retries),
-`webpush.js` (Web Push encryption and VAPID), `bills.js` (payment due reminders) and `banks.js` (bank connection
-alerts).
+`webpush.js` (Web Push encryption and VAPID), `bills.js` (payment due reminders), `banks.js` (bank connection
+alerts) and `stopped.js` (one card or account its bank stopped sending).
 
 Scheduled jobs (pg_cron) call `push` with a secret from Vault: `push-flush-quiet-hours` every
 15 minutes, `bill-reminders` every hour (each person's reminders go out at 9 AM their time) and
-`bank-alerts` every hour (only when a bank looks wrong).
+`bank-alerts` every hour (only when a bank or one of its accounts looks wrong).
 
 Function secrets (set in Supabase, never in this repo): `PLAID_CLIENT_ID`, `PLAID_SECRET`,
 `PLAID_ENV`, `PLAID_REDIRECT_URI`, `LOGO_DEV_SECRET`, `BETA_CODE`. Supabase provides `SUPABASE_URL`,
@@ -160,6 +160,15 @@ hasn't updated in 48 hours even though nothing reports an error. The saved check
 when nobody has opened the app, so the function asks Plaid (`/item/get`, free) before it says
 anything. A bank whose accounts are all hidden or closed stays quiet. Once a bank is healthy again,
 a later problem notifies again. Home shows the same problems.
+
+One card or account can also drop out while its bank keeps updating: when a bank replaces or closes a
+card, Plaid just stops sending it, with no error. Every sync stamps `accounts.balance_last_updated_at`
+on each account Plaid sends, used or not, so one that is 7 days behind the bank's other accounts (or,
+for a bank's only account, behind the bank's last sync) has dropped out. The rule is
+`stopped_accounts()` in the database and `stoppedSince()` in `app.js`; keep the two the same. Home
+asks if it was replaced: Fix adds the new one and hides the old one, or just hides it. `stopped.js`
+notifies once per account, under the same switch as bank problems, after checking with Plaid
+(`/accounts/get`, free) that it is really gone. Hidden, closed and manual accounts never warn.
 
 ## Sign-in and security
 
