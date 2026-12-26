@@ -3513,7 +3513,7 @@ async function loadAccounts() {
 // ============================================
 var itemHealth = {};   // plaid_item_id -> { error_code, consent_expires_at, notice_code, plaid_last_checked_at }
 async function loadItemHealth() {
-  var r = await sb.from('plaid_items').select('id, error_code, consent_expires_at, notice_code, plaid_last_checked_at').eq('status', 'active');
+  var r = await sb.from('plaid_items').select('id, error_code, consent_expires_at, notice_code, plaid_last_checked_at, tx_last_synced_at').eq('status', 'active');
   itemHealth = {};
   if (r.data) r.data.forEach(function(i) { itemHealth[i.id] = i; });
   renderBankAlerts();
@@ -3568,12 +3568,102 @@ function renderBankAlerts() {
       (att.canReconnect ? '<button type="button" class="bank-alert-btn" data-reconnect="' + esc(id) + '">Reconnect</button>' : '') +
       (att.canAdd ? '<button type="button" class="bank-alert-btn btn-add-card-inst" data-item="' + esc(id) + '">Add</button>' : '') + '</div>';
   });
+  (cachedAccounts || []).forEach(function(a) {
+    var since = stoppedSince(a);
+    if (!since) return;
+    var bank = a.institution || 'this bank', others = bankSiblings(a).length;
+    html += '<div class="bank-alert warn" role="status"><span class="bank-alert-dot" aria-hidden="true"></span>' +
+      '<span class="bank-alert-text"><b>' + esc(accountLabel(a)) + '</b> hasn’t updated since ' + stoppedDay(since) +
+      (others ? ', but your other ' + esc(bank) + ' account' + (others === 1 ? ' has' : 's have') : '') +
+      '. Was the ' + (a.type === 'credit' ? 'card' : 'account') + ' replaced?</span>' +
+      '<button type="button" class="bank-alert-btn" data-fix-account="' + esc(a.id) + '" aria-label="Fix ' + esc(accountLabel(a)) + '">Fix</button></div>';
+    // Its card on Home may have been drawn before this was known
+    var note = document.querySelector('.acct-card[data-id="' + a.id + '"] .acct-card-synced');
+    if (note) note.outerHTML = syncedNote(a);
+  });
   box.innerHTML = html;
   box.hidden = !html;
 }
+// ---- One account stopped updating while its bank keeps going. Plaid doesn't say when a bank
+// replaces or closes a card, it just leaves that account out from then on. Every sync saves the
+// balance (and the time) of each account Plaid does send, used or not, so an account a week behind
+// is one Plaid no longer sends. Same rule as stopped_accounts() in the database (notifications).
+var STOPPED_MS = 7 * 86400000;
+function bankSiblings(a) {
+  return (cachedAccounts || []).filter(function(b) { return b.id !== a.id && b.plaid_item_id === a.plaid_item_id && !b.is_manual && !b.closed_at; });
+}
+// The time it last updated, or null when all is well
+function stoppedSince(a) {
+  var h = itemHealth[a.plaid_item_id], last = a.balance_last_updated_at;
+  if (!h || h.error_code || !last || a.is_manual || a.is_hidden || a.closed_at) return null;
+  var sibs = bankSiblings(a), ref = 0;
+  // A bank's only account is compared with the bank's last sync instead
+  if (sibs.length) sibs.forEach(function(b) { ref = Math.max(ref, b.balance_last_updated_at ? +new Date(b.balance_last_updated_at) : 0); });
+  else ref = h.tx_last_synced_at ? +new Date(h.tx_last_synced_at) : 0;
+  return ref - new Date(last) >= STOPPED_MS ? last : null;
+}
+function stoppedDay(ts) { return new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
+
+// The old card waiting to be hidden once its replacement arrives. Kept on the phone because some
+// banks' sign-in leaves the app and comes back.
+function setReplacing(id) {
+  try { if (id) localStorage.setItem('alenjo_replacing', JSON.stringify({ id: id, at: Date.now() })); else localStorage.removeItem('alenjo_replacing'); } catch (e) {}
+}
+function takeReplacing(itemId) {
+  var r = null;
+  try { r = JSON.parse(localStorage.getItem('alenjo_replacing') || 'null'); } catch (e) {}
+  setReplacing(null);
+  if (!r || Date.now() - r.at > 3600000) return null;
+  return (cachedAccounts || []).find(function(a) { return a.id === r.id && a.plaid_item_id === itemId; }) || null;
+}
+// Off Home and out of totals; its transactions stay in Activity
+async function hideStoppedAccount(a) {
+  var r = await sb.from('accounts').update({ is_hidden: true }).eq('id', a.id);
+  if (r.error) { showToast('Couldn’t hide ' + accountLabel(a) + '. Try again.'); return false; }
+  var now = cachedAccounts.find(function(x) { return x.id === a.id; }) || a;
+  now.is_hidden = true;
+  rememberAcctEdit(a.id, { is_hidden: true });
+  renderAccounts(cachedAccounts);
+  renderBankAlerts();
+  return true;
+}
+(function wireStopped() {
+  var sheet = $('#stopped-sheet'), addBtn = $('#stopped-add'), hideBtn = $('#stopped-hide'), acct = null;
+  function close() { sheet.classList.remove('visible'); sheet.setAttribute('aria-hidden', 'true'); acct = null; hideBtn.disabled = false; }
+  document.addEventListener('click', function(e) {
+    var b = e.target.closest('[data-fix-account]');
+    if (!b) return;
+    acct = (cachedAccounts || []).find(function(a) { return a.id === b.dataset.fixAccount; });
+    var since = acct && stoppedSince(acct);
+    if (!since) { acct = null; return; }
+    var bank = acct.institution || 'Your bank', word = acct.type === 'credit' ? 'card' : 'account';
+    $('#stopped-title').textContent = 'Was this ' + word + ' replaced?';
+    $('#stopped-lead').textContent = bank + ' stopped sending ' + accountLabel(acct) + (acct.mask ? ' ' + shownMask(acct.mask) : '') + ' on ' + stoppedDay(since) + '. ' +
+      (word === 'card' ? 'New purchases on it may be missing.' : 'New activity on it may be missing.');
+    $('#stopped-add-title').textContent = 'Yes, add the new ' + word;
+    $('#stopped-add-sub').textContent = 'Opens ' + bank + ' so you can pick the new ' + word + '. The old one leaves Home, and its transactions stay in Activity.';
+    $('#stopped-hide-sub').textContent = 'Hides the ' + word + ' from Home. Its transactions stay in Activity.';
+    sheet.classList.add('visible'); sheet.setAttribute('aria-hidden', 'false');
+  });
+  $('#stopped-cancel').addEventListener('click', close);
+  addBtn.addEventListener('click', function() {
+    if (!acct) return;
+    var a = acct;
+    close();
+    openAddAccounts(a.plaid_item_id, null, a.id);
+  });
+  hideBtn.addEventListener('click', async function() {
+    if (!acct) return;
+    var a = acct;
+    hideBtn.disabled = true;
+    if (await hideStoppedAccount(a)) { close(); showToast('Hidden from Home'); }
+    else hideBtn.disabled = false;
+  });
+})();
 async function finishReconnect(itemId, headers) {
   showToast('Reconnected. Catching up…');
-  if (itemHealth[itemId]) { itemHealth[itemId].error_code = null; itemHealth[itemId].consent_expires_at = null; itemHealth[itemId].notice_code = null; }
+  if (itemHealth[itemId]) { itemHealth[itemId].error_code = null; itemHealth[itemId].consent_expires_at = null; itemHealth[itemId].notice_code = null;
+    itemHealth[itemId].tx_last_synced_at = null; }   // balances are still from before; the sync below brings them up to date
   clearItemNotice(itemId, headers);
   renderBankAlerts();
   localStorage.setItem('alenjo_last_tx_sync', String(Date.now()));
@@ -5331,16 +5421,23 @@ function askCountHistory() {
 
 async function finishAddAccounts(itemId, headers) {
   showLoading(true);
+  var old = takeReplacing(itemId);
   try {
-    await fetch(SUPABASE_URL + '/functions/v1/plaid-link', {
+    var res = await fetch(SUPABASE_URL + '/functions/v1/plaid-link', {
       method: 'POST',
       headers: headers,
       body: JSON.stringify({ action: 'sync_added_accounts', item_id: itemId })
     });
+    var added = res.ok ? (await res.json()).added : null;
+    if (added == null) throw new Error('status ' + res.status);
     clearItemNotice(itemId, headers);
     await loadAccounts();
     await loadItemHealth();
-    showToast('Card added');
+    // Replacing one that stopped updating: the old one leaves Home only once a new one is really here
+    if (old) {
+      if (!added) showToast('No new ' + (old.type === 'credit' ? 'card' : 'account') + ' was added');
+      else if (await hideStoppedAccount(old)) showToast('Added. The old one is off Home.');
+    } else showToast('Card added');
   } catch (err) {
     console.error('sync_added_accounts failed:', err);
     showError('Card linked but we couldn\'t finish syncing. Pull to refresh.');
@@ -5348,13 +5445,20 @@ async function finishAddAccounts(itemId, headers) {
   showLoading(false);
 }
 // + Add card to an existing institution (Plaid update mode with account selection)
-document.addEventListener('click', async function(e) {
+document.addEventListener('click', function(e) {
   var btn = e.target.closest('.btn-add-card-inst');
-  if (!btn) return;
-  var itemId = btn.dataset.item;
-  btn.disabled = true;
-  var originalText = btn.textContent;
-  btn.textContent = 'Opening...';
+  if (btn) openAddAccounts(btn.dataset.item, btn, null);
+});
+// replacing: the account that stopped updating, when this is for its replacement
+async function openAddAccounts(itemId, btn, replacing) {
+  setReplacing(replacing);
+  var originalText = btn ? btn.textContent : '';
+  var busy = function(on) {
+    if (!btn) { showLoading(on); return; }
+    btn.disabled = on;
+    btn.textContent = on ? 'Opening...' : originalText;
+  };
+  busy(true);
 
   try {
     var sessionResult = await sb.auth.getSession();
@@ -5374,18 +5478,18 @@ document.addEventListener('click', async function(e) {
 
     if (!res.ok || !data.link_token) {
       showError('Could not start add-card flow. ' + (data.detail || data.error || 'Check your connection and try again.'));
-      btn.textContent = originalText;
-      btn.disabled = false;
+      busy(false);
+      setReplacing(null);
       return;
     }
 
-    btn.textContent = originalText;
-    btn.disabled = false;
+    busy(false);
 
     var handler = plaidCreate({
       token: data.link_token,
       onSuccess: function() { return finishAddAccounts(itemId, headers); },
       onExit: function(err) {
+        setReplacing(null);
         if (err) showError('Add card failed: ' + (err.display_message || err.error_message || 'Try again.'));
       }
     });
@@ -5393,10 +5497,10 @@ document.addEventListener('click', async function(e) {
     handler.open();
   } catch (err) {
     showError('Could not start add-card flow. ' + err.message);
-    btn.textContent = originalText;
-    btn.disabled = false;
+    busy(false);
+    setReplacing(null);
   }
-});
+}
 
 // ============================================
 // INVESTMENT HOLDINGS
@@ -5801,6 +5905,8 @@ function accountCard(account, type) {
 }
 // When the bank was last checked, small under the balance. Kept current by the minute tick below.
 function syncedNote(account) {
+  var stopped = stoppedSince(account);
+  if (stopped) return '<small class="acct-card-synced is-stopped">Synced ' + stoppedDay(stopped) + '</small>';
   var t = account.is_manual ? null : account.plaid_last_checked_at || account.balance_last_updated_at;
   return t ? '<small class="acct-card-synced" data-ts="' + esc(t) + '" data-ts-prefix="Synced " data-ts-short>Synced ' + shortAgo(t) + '</small>' : '';
 }
@@ -9272,7 +9378,7 @@ function confirmSheet(o) {
     var t = e.target;
     if (!t.classList || !(t.classList.contains('modal-overlay') || t.classList.contains('action-sheet-overlay'))) return;
     if (downOn !== t) { e.stopImmediatePropagation(); return; }
-    if (t.classList.contains('modal-overlay') || t.id === 'disconnect-sheet' || t.id === 'purge-sheet' || t.id === 'budget-sheet' || t.id === 'export-sheet') {
+    if (t.classList.contains('modal-overlay') || t.id === 'disconnect-sheet' || t.id === 'stopped-sheet' || t.id === 'purge-sheet' || t.id === 'budget-sheet' || t.id === 'export-sheet') {
       var cancel = t.querySelector('[id$="-cancel"]');
       if (cancel) cancel.click();
     }

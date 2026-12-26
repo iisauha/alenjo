@@ -387,6 +387,8 @@ Each component lists its look, its states, and the rules that keep it consistent
 ### Bank alert (`.bank-alert`)
 - A row on Home when a bank needs attention: 8px dot, one sentence, and a small fully round green
   Reconnect button (36 tall). Radius 14. Error uses the `--danger` tint, warning the `--pending` tint.
+- One card that stopped updating uses the warning look with a Fix button, which opens a sheet with two choices
+  (`.disc-option`) and Not now. On its own card, "Synced Dec 19" turns `--pending`.
 
 ### Budgets, divvied up (`#budget-page`, `.bp-*`)
 - Every budget has a muted line under its name: "Divvy it up", or the names of what's in it. It opens a page in
