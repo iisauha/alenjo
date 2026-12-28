@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "jsr:@supabase/supabase-js@2";
+import { createClient } from "jsr:@supabase/supabase-js@2.120.1";
 
 // Brand search for the logo picker. The logo.dev search key is secret, so the
 // browser asks this function instead of calling logo.dev directly.

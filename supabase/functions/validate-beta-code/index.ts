@@ -1,5 +1,5 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
-import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { createClient } from 'jsr:@supabase/supabase-js@2.120.1';
 
 // validate-beta-code: checks the beta sign-up code. With an email, issues a one-time 15-minute
 // sign-up ticket (the database rejects any new account without one).

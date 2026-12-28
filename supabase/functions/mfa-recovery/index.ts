@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "jsr:@supabase/supabase-js@2";
+import { createClient } from "jsr:@supabase/supabase-js@2.120.1";
 
 // mfa-recovery: backup ways into two-step sign-in.
 //   { action: 'list' }               fully signed in (code done) -> your backup codes and which are used

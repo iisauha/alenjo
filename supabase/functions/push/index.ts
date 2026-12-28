@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "jsr:@supabase/supabase-js@2";
+import { createClient } from "jsr:@supabase/supabase-js@2.120.1";
 import { sendToUser, flushQueues, vapidConfig } from "./notify.js";
 import { sendBillReminders } from "./bills.js";
 import { sendBankAlerts } from "./banks.js";
