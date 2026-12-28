@@ -67,6 +67,9 @@ Deno.serve(async (req: Request) => {
     const userClient = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: authHeader } } });
     const { data: { user } } = await userClient.auth.getUser();
     if (!user) return json({ error: 'Unauthorized' }, 401);
+    // Password alone isn't enough once two-step sign-in is on
+    const { data: mfaOk } = await userClient.rpc('mfa_satisfied');
+    if (mfaOk !== true) return json({ error: 'Two-step sign-in required' }, 403);
 
     if (body.action === 'test') {
       const endpoint = typeof body.endpoint === 'string' ? body.endpoint : undefined;
