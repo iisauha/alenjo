@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "jsr:@supabase/supabase-js@2";
+import { createClient } from "jsr:@supabase/supabase-js@2.120.1";
 
 // mfa-recovery: backup ways into two-step sign-in.
 //   { action: 'list' }               fully signed in (code done) -> your backup codes and which are used
@@ -60,11 +60,13 @@ Deno.serve(async (req: Request) => {
     if (body.action === 'use-code' || body.action === 'use-email') {
       if (!factors.length) return json({ ok: true, off: true });   // nothing to turn off
       // Record the attempt first (as a miss), then count: tries sent all at once still count
-      const { data: row } = await admin.from('mfa_recovery_log').insert({ user_id: user.id, kind: body.action, ok: false }).select('id').single();
+      const { data: row, error: logError } = await admin.from('mfa_recovery_log').insert({ user_id: user.id, kind: body.action, ok: false }).select('id').single();
       const since = new Date(Date.now() - 3600_000).toISOString();
-      const { count } = await admin.from('mfa_recovery_log').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('ok', false).gte('at', since);
-      if ((count || 0) > 5) return json({ error: 'Too many tries. Wait an hour and try again.' }, 429);
-      const log = async (ok: boolean) => { if (ok && row) await admin.from('mfa_recovery_log').update({ ok: true }).eq('id', row.id); };
+      const { count, error: countError } = await admin.from('mfa_recovery_log').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('ok', false).gte('at', since);
+      // If a try can't be recorded or counted, refuse it: the limit must not switch off
+      if (logError || !row || countError || count === null) throw logError || countError || new Error('attempt limit unavailable');
+      if (count > 5) return json({ error: 'Too many tries. Wait an hour and try again.' }, 429);
+      const log = async (ok: boolean) => { if (ok) await admin.from('mfa_recovery_log').update({ ok: true }).eq('id', row.id); };
 
       if (body.action === 'use-code') {
         const code = typeof body.code === 'string' ? body.code.slice(0, 20) : '';
