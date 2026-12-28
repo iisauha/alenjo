@@ -34,20 +34,25 @@ Deno.serve(async (req: Request) => {
 
   const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown';
   const ipHash = await sha256(secret + '|' + ip);
-  const { data: row } = await admin.from('beta_code_attempts').insert({ ip_hash: ipHash }).select('id').single();
+  const { data: row, error: logError } = await admin.from('beta_code_attempts').insert({ ip_hash: ipHash }).select('id').single();
   const since = new Date(Date.now() - 3600_000).toISOString();
   const [mine, all] = await Promise.all([
     admin.from('beta_code_attempts').select('id', { count: 'exact', head: true }).eq('ip_hash', ipHash).eq('ok', false).gte('at', since),
     admin.from('beta_code_attempts').select('id', { count: 'exact', head: true }).eq('ok', false).gte('at', since),
   ]);
-  if ((mine.count || 0) > 10 || (all.count || 0) > 200) return respond({ valid: false, error: 'Too many tries. Try again in an hour.' }, 429);
+  // If a try can't be recorded or counted, refuse it: the limit must not switch off
+  if (logError || !row || mine.error || all.error || mine.count === null || all.count === null) {
+    console.error('Attempt limit unavailable:', logError || mine.error || all.error);
+    return respond({ valid: false, error: 'Something went wrong. Try again in a moment.' }, 503);
+  }
+  if (mine.count > 10 || all.count > 200) return respond({ valid: false, error: 'Too many tries. Try again in an hour.' }, 429);
 
   const valid = typeof body.code === 'string' && sameText(body.code.trim(), secret.trim());
   if (!valid) {
     await new Promise((r) => setTimeout(r, 1000));   // slow down guessing
     return respond({ valid: false });
   }
-  if (row) await admin.from('beta_code_attempts').update({ ok: true }).eq('id', row.id);
+  await admin.from('beta_code_attempts').update({ ok: true }).eq('id', row.id);
 
   if (typeof body.email === 'string' && body.email.includes('@')) {
     const { error } = await admin.from('signup_tickets').upsert({
