@@ -6173,6 +6173,26 @@ function refreshAfterCount() {
   if (txData && txData.length) renderTransactionMonth();
 }
 
+// Does this count toward a sign-up bonus? Purchases add; refunds and dispute credits (negative
+// amounts) take away. Card payments, cash back, perks, fees and interest do neither. Plaid files
+// disputes, perks and even some payments under the same "transfer in", so the bank's wording decides.
+var BONUS_DISPUTE = /\b(disputed?|fraud(ulent)?|charge ?backs?|provisional|(temporary|temp|conditional) credit)\b/i;
+var BONUS_REFUND = /\b(refund(ed)?|returns?|returned|reversal|adjustment)\b/i;
+var BONUS_PERK = /\b(rewards?|cash ?back|(statement|offers?|paze) credits?)\b/i;
+var BONUS_FEE = /\b(fees?|interest|finance charges?)\b/i;
+function countsTowardBonus(tx) {
+  var cat = tx.enriched_category_primary || tx.category, name = tx.name || '';
+  if (cat === 'LOAN_PAYMENTS') return false;
+  // A bank's own fee or interest. A shop Plaid files under bank fees by mistake is still a purchase
+  if (cat === 'BANK_FEES' && (BONUS_FEE.test(name) || (tx.enriched_category_detailed || 'BANK_FEES_OTHER_BANK_FEES') !== 'BANK_FEES_OTHER_BANK_FEES')) return false;
+  var transfer = cat === 'TRANSFER_IN' || cat === 'TRANSFER_OUT';
+  // Either way: a credit for a disputed charge, or the bank taking that credit back
+  if (BONUS_DISPUTE.test(name) && (transfer || +tx.amount < 0)) return true;
+  if (+tx.amount >= 0) return !transfer;
+  if (BONUS_PERK.test(name) || /\bpayment\b/i.test(name)) return false;
+  return BONUS_REFUND.test(name) || !(transfer || cat === 'INCOME');
+}
+
 function computeBonusProgress(account) {
   if (!account || !account.bonus_target_amount || !account.bonus_start_date || !account.bonus_months) return null;
   var target = parseFloat(account.bonus_target_amount);
@@ -6193,9 +6213,7 @@ function computeBonusProgress(account) {
       if (tx.pending) return;
       if (tx.plaid_account_id !== account.plaid_account_id) return;
       if (tx.date < startStr || tx.date > endStr) return;
-      var cat = tx.enriched_category_primary || tx.category;
-      if (cat === 'LOAN_PAYMENTS' || cat === 'TRANSFER_IN' || cat === 'TRANSFER_OUT') return;
-      earned += parseFloat(tx.amount || 0);
+      if (countsTowardBonus(tx)) earned += parseFloat(tx.amount || 0);
     });
   }
   if (earned < 0) earned = 0;
@@ -6425,7 +6443,7 @@ function updateBonusFields() {
   sizeBonusTarget();
   $('#bonus-start-row').classList.toggle('is-empty', !v.start);
   $('#bonus-edit-clear').hidden = v.empty;
-  var note = 'Purchases from the start date count toward it. Refunds count against the purchase they undo.';
+  var note = 'Purchases from the start date count toward it, minus refunds and disputed charges you got back. Card payments, cash back, fees and interest don’t count.';
   $('#bonus-note').textContent = note;
   $('#bonus-note').classList.remove('is-problem');
   renderBonusHero();

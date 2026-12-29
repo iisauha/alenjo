@@ -463,6 +463,8 @@ Each component lists its look, its states, and the rules that keep it consistent
   Switches say what's on, never what's off.
 - The sign-up bonus is set on the back of the card and has its own page: what's left in the big serif,
   progress, days left, what that is a day, then the fields, saved with Done.
+  Progress is purchases minus refunds and dispute credits; card payments, cash back, perks, fees and
+  interest don't count (`countsTowardBonus` goes by category and the bank's wording).
 - Without a card (savings, loans, investments) the sheet is just the settings. No balances here:
   they're on Home.
 
